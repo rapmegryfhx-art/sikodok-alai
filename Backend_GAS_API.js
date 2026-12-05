@@ -1,22 +1,26 @@
 /**
  * =========================================================================
- * SIKODOK ALAI - Google Apps Script Backend REST API (Vercel Edition)
+ * SIKODOK ALAI - Google Apps Script Backend REST API (Multi-User & RBAC)
  * BPS Kabupaten Empat Lawang
  * =========================================================================
  * 
- * Script ini berfungsi sebagai REST API untuk Website SIKODOK ALAI di Vercel.
- * Melayani permintaan GET dan POST dari frontend eksternal dengan format JSON.
+ * Mendukung:
+ * 1. Manajemen Hak Akses User (Admin, Ketua Tim, Anggota Tim).
+ * 2. Autentikasi Login Berbasis Sheet 'Users'.
+ * 3. Agenda Berbasis Tim & Agenda Privat (Hanya Admin & Pembuat yang bisa lihat).
+ * 4. Kolom Bukti Pekerjaan (BuktiUrl / Link Google Drive).
+ * 5. Full CORS Support untuk Website Vercel.
  */
 
-// 1. Handler Permintaan GET (Pengambilan Data & Web Fallback)
+// 1. Handler Permintaan GET
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "";
 
-  // Jika diakses tanpa parameter action, berikan status API atau fallback HTML
   if (!action) {
     return createJsonResponse({
       success: true,
       service: "SIKODOK ALAI API",
+      version: "2.5 RBAC",
       status: "Online",
       timestamp: new Date().toISOString(),
       institution: "BPS Kabupaten Empat Lawang"
@@ -32,6 +36,14 @@ function doGet(e) {
         result = { success: true, message: "Koneksi API berhasil!", time: new Date().toISOString() };
         break;
 
+      case "login":
+        result = loginUser(p.username, p.password);
+        break;
+
+      case "getUsers":
+        result = getUsers(p.requestUser, p.requestRole);
+        break;
+
       case "getTabHierarchy":
         result = { success: true, data: getTabHierarchy() };
         break;
@@ -41,32 +53,14 @@ function doGet(e) {
         break;
 
       case "getCalendarEvents":
-        result = { success: true, data: getCalendarEvents() };
+        result = { 
+          success: true, 
+          data: getCalendarEvents(p.requestUser, p.requestRole, p.filterTeam) 
+        };
         break;
 
       case "getCurrentUserEmail":
         result = { success: true, email: getCurrentUserEmail() };
-        break;
-
-      // Fallback action mutations via GET jika dibutuhkan
-      case "updateAgendaStatus":
-        result = updateAgendaStatus(p.taskId, p.newStatus);
-        break;
-
-      case "deleteAgenda":
-        result = deleteAgenda(p.taskId, p.pin);
-        break;
-
-      case "deleteLink":
-        result = deleteLinkFromWeb(p.mainTab, p.subTab, p.linkName, p.pin);
-        break;
-
-      case "deleteSubTab":
-        result = deleteSubTab(p.mainTab, p.subTab, p.pin);
-        break;
-
-      case "deleteMainTab":
-        result = deleteMainTab(p.mainTab, p.pin);
         break;
 
       default:
@@ -76,11 +70,11 @@ function doGet(e) {
 
     return createJsonResponse(result);
   } catch (err) {
-    return createJsonResponse({ success: false, message: "Server Error: " + err.toString() });
+    return createJsonResponse({ success: false, message: "Server Error GET: " + err.toString() });
   }
 }
 
-// 2. Handler Permintaan POST (Penambahan, Update, & Penghapusan Data)
+// 2. Handler Permintaan POST
 function doPost(e) {
   try {
     var reqData = {};
@@ -102,18 +96,41 @@ function doPost(e) {
         result = { success: true, message: "Koneksi POST API berhasil!" };
         break;
 
+      case "login":
+        result = loginUser(reqData.username, reqData.password);
+        break;
+
+      // User Management (Admin Only)
+      case "getUsers":
+        result = getUsers(reqData.requestUser, reqData.requestRole);
+        break;
+
+      case "addUser":
+        result = addUser(reqData);
+        break;
+
+      case "deleteUser":
+        result = deleteUser(reqData.targetUsername, reqData.pin, reqData.requestRole);
+        break;
+
+      // Agenda Operations
       case "addAgenda":
         result = addAgendaFromWeb(reqData);
         break;
 
       case "deleteAgenda":
-        result = deleteAgenda(reqData.taskId, reqData.pin);
+        result = deleteAgenda(reqData.taskId, reqData.pin, reqData.requestUser, reqData.requestRole);
         break;
 
       case "updateAgendaStatus":
         result = updateAgendaStatus(reqData.taskId, reqData.newStatus);
         break;
 
+      case "updateBuktiUrl":
+        result = updateBuktiUrl(reqData.taskId, reqData.buktiUrl);
+        break;
+
+      // Link & Panel Operations
       case "addLink":
         result = addLinkFromWeb(reqData);
         break;
@@ -145,27 +162,422 @@ function doPost(e) {
   }
 }
 
-// Helper untuk membuat output JSON terstandarisasi dengan Header CORS
+// Helper untuk output JSON dengan MIME Type JSON
 function createJsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 // =========================================================================
-// LOGIKA DATABASE GOOGLE SHEETS
+// SISTEM AUTENTIKASI & MANAJEMEN USER (SHEET: Users)
 // =========================================================================
 
-// 3. Mendapatkan Email User Aktif
-function getCurrentUserEmail() {
+function getUsersSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Users");
+  if (!sheet) {
+    sheet = ss.insertSheet("Users");
+    sheet.appendRow(["Username", "Password", "NamaLengkap", "Email", "Role", "Tim", "Status"]);
+    
+    // Seed default user awal
+    sheet.appendRow(["admin", "admin1611", "Administrator BPS", "admin.1611@bps.go.id", "Admin", "Semua Tim", "Aktif"]);
+    sheet.appendRow(["ketua.distribusi", "bps1611", "Ketua Tim Distribusi", "distribusi.1611@bps.go.id", "Ketua Tim", "Tim Distribusi", "Aktif"]);
+    sheet.appendRow(["staff.umum", "bps1611", "Pelaksana Subbag Umum", "umum.1611@bps.go.id", "Anggota Tim", "Subbag Umum", "Aktif"]);
+    SpreadsheetApp.flush();
+  }
+  return sheet;
+}
+
+// Login verification
+function loginUser(username, password) {
+  if (!username || !password) {
+    return { success: false, message: "Username dan password wajib diisi." };
+  }
+
+  var sheet = getUsersSheet();
+  var data = sheet.getDataRange().getValues();
+  var uClean = String(username).trim().toLowerCase();
+  var pClean = String(password).trim();
+
+  for (var i = 1; i < data.length; i++) {
+    var rowUser = String(data[i][0]).trim().toLowerCase();
+    var rowPass = String(data[i][1]).trim();
+    var rowStatus = String(data[i][6] || "Aktif").trim();
+
+    if (rowUser === uClean) {
+      if (rowStatus !== "Aktif") {
+        return { success: false, message: "Akun Anda berstatus non-aktif. Hubungi Admin." };
+      }
+
+      if (rowPass === pClean) {
+        return {
+          success: true,
+          message: "Login berhasil! Selamat datang.",
+          user: {
+            username: String(data[i][0]),
+            fullName: String(data[i][2]),
+            email: String(data[i][3]),
+            role: String(data[i][4]), // "Admin" | "Ketua Tim" | "Anggota Tim"
+            team: String(data[i][5]), // e.g. "Subbag Umum", "Tim Distribusi", "Semua Tim"
+            status: rowStatus
+          }
+        };
+      } else {
+        return { success: false, message: "Kata sandi salah. Silakan coba lagi." };
+      }
+    }
+  }
+
+  return { success: false, message: "Username '" + username + "' tidak ditemukan." };
+}
+
+// Mendapatkan daftar user (Hanya Admin)
+function getUsers(requestUser, requestRole) {
+  if (requestRole !== "Admin") {
+    return { success: false, message: "Hanya Admin yang berwenang melihat daftar user." };
+  }
+
+  var sheet = getUsersSheet();
+  var data = sheet.getDataRange().getValues();
+  var usersList = [];
+
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0]) {
+      usersList.push({
+        username: String(data[i][0]),
+        fullName: String(data[i][2]),
+        email: String(data[i][3]),
+        role: String(data[i][4]),
+        team: String(data[i][5]),
+        status: String(data[i][6] || "Aktif")
+      });
+    }
+  }
+
+  return { success: true, data: usersList };
+}
+
+// Mendaftarkan user baru (Admin Only)
+function addUser(formObj) {
+  if (formObj.requestRole !== "Admin") {
+    return { success: false, message: "Hanya Admin yang berwenang mendaftarkan user baru." };
+  }
+
+  var sheet = getUsersSheet();
+  var data = sheet.getDataRange().getValues();
+  var targetUser = String(formObj.username || "").trim().toLowerCase();
+
+  if (!targetUser || !formObj.password || !formObj.fullName) {
+    return { success: false, message: "Semua kolom wajib diisi lengkap." };
+  }
+
+  // Cek duplikasi username
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim().toLowerCase() === targetUser) {
+      return { success: false, message: "Username '" + targetUser + "' sudah digunakan. Pilih username lain." };
+    }
+  }
+
+  sheet.appendRow([
+    formObj.username.trim(),
+    formObj.password.trim(),
+    formObj.fullName.trim(),
+    formObj.email ? formObj.email.trim() : (targetUser + "@bps.go.id"),
+    formObj.role || "Anggota Tim",
+    formObj.team || "Umum",
+    "Aktif"
+  ]);
+
+  SpreadsheetApp.flush();
+  return { success: true, message: "User baru '" + formObj.username + "' berhasil didaftarkan!" };
+}
+
+// Hapus User (Admin Only + PIN 1611)
+function deleteUser(targetUsername, pin, requestRole) {
+  if (requestRole !== "Admin") {
+    return { success: false, message: "Hanya Admin yang berhak menghapus user." };
+  }
+  if (String(pin).trim() !== "1611") {
+    return { success: false, message: "PIN konfirmasi salah! Masukkan angka 1611." };
+  }
+  if (String(targetUsername).trim().toLowerCase() === "admin") {
+    return { success: false, message: "Akun Super Admin utama tidak boleh dihapus!" };
+  }
+
+  var sheet = getUsersSheet();
+  var data = sheet.getDataRange().getValues();
+  var deleted = false;
+
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim().toLowerCase() === String(targetUsername).trim().toLowerCase()) {
+      sheet.deleteRow(i + 1);
+      deleted = true;
+      break;
+    }
+  }
+
+  SpreadsheetApp.flush();
+  if (deleted) {
+    return { success: true, message: "User '" + targetUsername + "' berhasil dihapus!" };
+  }
+  return { success: false, message: "User tidak ditemukan." };
+}
+
+// =========================================================================
+// SISTEM KALENDER & AGENDA (SHEET: Agenda)
+// =========================================================================
+
+function getAgendaSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Agenda");
+  if (!sheet) {
+    sheet = ss.insertSheet("Agenda");
+    sheet.appendRow(["ID", "Nama Pekerjaan", "PIC Email", "Deadline", "Kategori", "Status", "Pengulangan", "Tim", "Sifat", "CreatedBy", "BuktiUrl"]);
+  }
+  return sheet;
+}
+
+// Mengambil Agenda dengan Filter Tim & Privasi Individu
+function getCalendarEvents(requestUser, requestRole, filterTeam) {
+  var events = [];
+  var addedKeys = {};
+  var sheet = getAgendaSheet();
+  var data = sheet.getDataRange().getValues();
+  var currentYear = new Date().getFullYear();
+
+  var reqUserClean = String(requestUser || "").trim().toLowerCase();
+  var isAdmin = (requestRole === "Admin");
+  var filterTeamClean = String(filterTeam || "ALL").trim();
+
+  for (var j = 1; j < data.length; j++) {
+    if (data[j][0]) {
+      var taskId = String(data[j][0]);
+      var taskName = String(data[j][1]);
+      var pic = String(data[j][2]);
+      var dateVal = data[j][3];
+      var category = String(data[j][4]);
+      var status = String(data[j][5]);
+      var repeat = String(data[j][6] || "").toLowerCase().trim();
+      var eventTeam = String(data[j][7] || "Semua Tim").trim();
+      var sifat = String(data[j][8] || "Publik").trim(); // "Publik" | "Privat"
+      var createdBy = String(data[j][9] || "").trim().toLowerCase();
+      var buktiUrl = String(data[j][10] || "").trim();
+
+      // Aturan Privasi Individu:
+      // Jika Privat, HANYA Admin dan Pembuat (CreatedBy / PIC) yang berhak melihat!
+      if (sifat.toLowerCase() === "privat") {
+        if (!isAdmin && createdBy !== reqUserClean && pic.toLowerCase() !== reqUserClean) {
+          continue; // Lewati, anggota lain tidak boleh melihat agenda privat orang lain
+        }
+      }
+
+      // Filter Tim
+      if (filterTeamClean !== "ALL" && filterTeamClean !== "") {
+        if (eventTeam !== filterTeamClean && eventTeam !== "Semua Tim" && eventTeam !== "Umum") {
+          continue;
+        }
+      }
+
+      var baseDate = dateVal instanceof Date ? dateVal : new Date(dateVal);
+      if (isNaN(baseDate.getTime())) continue;
+
+      var startYear = baseDate.getFullYear();
+      var startMonth = baseDate.getMonth();
+      var startDay = baseDate.getDate();
+
+      // Extended Props lengkap
+      var extProps = {
+        rawTitle: taskName,
+        pic: pic,
+        category: category,
+        status: status,
+        repeatLabel: repeat === "monthly" ? "Rutin Bulanan" : (repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja"),
+        team: eventTeam,
+        sifat: sifat,
+        createdBy: createdBy,
+        buktiUrl: buktiUrl
+      };
+
+      // 6a. Rutin Bulanan
+      if (repeat === "monthly") {
+        var targetYear = (startYear >= currentYear) ? startYear : currentYear;
+        var sMonth = (startYear === targetYear) ? startMonth : 0;
+
+        for (var m = sMonth; m <= 11; m++) {
+          var d = new Date(targetYear, m, startDay);
+          if (d.getMonth() !== m) d = new Date(targetYear, m + 1, 0);
+
+          var formattedDate = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+          var key = taskId + "_" + formattedDate;
+
+          if (!addedKeys[key]) {
+            addedKeys[key] = true;
+            events.push({
+              id: taskId,
+              title: taskName,
+              start: formattedDate,
+              backgroundColor: status === "Completed" ? "#059669" : (status === "In Progress" ? "#D97706" : "#DC2626"),
+              extendedProps: extProps
+            });
+          }
+        }
+      } 
+      // 6b. Rutin Mingguan
+      else if (repeat === "weekly") {
+        var currDate = new Date(baseDate.getTime());
+        var limitDate = new Date(currentYear + 1, 11, 31);
+        while (currDate <= limitDate) {
+          var formattedDate = Utilities.formatDate(currDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+          var key = taskId + "_" + formattedDate;
+
+          if (!addedKeys[key]) {
+            addedKeys[key] = true;
+            events.push({
+              id: taskId,
+              title: taskName,
+              start: formattedDate,
+              backgroundColor: status === "Completed" ? "#059669" : (status === "In Progress" ? "#D97706" : "#DC2626"),
+              extendedProps: extProps
+            });
+          }
+          currDate.setDate(currDate.getDate() + 7);
+        }
+      } 
+      // 6c. Sekali Saja
+      else {
+        var formattedDate = Utilities.formatDate(baseDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+        var key = taskId + "_" + formattedDate;
+
+        if (!addedKeys[key]) {
+          addedKeys[key] = true;
+          events.push({
+            id: taskId,
+            title: taskName,
+            start: formattedDate,
+            backgroundColor: status === "Completed" ? "#059669" : (status === "In Progress" ? "#D97706" : "#DC2626"),
+            extendedProps: extProps
+          });
+        }
+      }
+    }
+  }
+
+  return events;
+}
+
+// Tambah Agenda dari Web
+function addAgendaFromWeb(formObj) {
   try {
-    var email = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();
-    return email || "User BPS Empat Lawang";
+    var sheet = getAgendaSheet();
+    var newId = "TASK-" + new Date().getTime();
+
+    sheet.appendRow([
+      newId,
+      formObj.taskName,
+      formObj.emailRecipient || formObj.pic || "-",
+      formObj.deadline,
+      formObj.category || "Agenda Utama",
+      formObj.status || "Pending",
+      formObj.repeat || "none",
+      formObj.team || "Semua Tim",
+      formObj.sifat || (formObj.isPrivate ? "Privat" : "Publik"),
+      formObj.createdBy || "-",
+      formObj.buktiUrl || ""
+    ]);
+
+    // Sinkron ke Google Calendar jika publik
+    try {
+      if (formObj.sifat !== "Privat") {
+        var cal = CalendarApp.getDefaultCalendar();
+        cal.createAllDayEvent(formObj.taskName, new Date(formObj.deadline), {
+          description: "PIC: " + (formObj.emailRecipient || "-") + " | Tim: " + (formObj.team || "-") + "\n[Status: " + formObj.status + "]"
+        });
+      }
+    } catch (errCal) {}
+
+    SpreadsheetApp.flush();
+    return { success: true, message: "Agenda berhasil dijadwalkan!", id: newId };
   } catch (e) {
-    return "User Aktif";
+    return { success: false, message: "Gagal menyimpan agenda: " + e.toString() };
   }
 }
 
-// 4. Mendapatkan Hierarki Tab Utama & Sub-Tab dari Google Sheets
+// Hapus Agenda dengan PIN 1611 (Hanya Admin / Pembuat)
+function deleteAgenda(taskId, pin, requestUser, requestRole) {
+  if (String(pin).trim() !== "1611") {
+    return { success: false, message: "PIN konfirmasi salah! Masukkan angka 1611." };
+  }
+
+  try {
+    var sheet = getAgendaSheet();
+    var data = sheet.getDataRange().getValues();
+    var found = false;
+
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(taskId)) {
+        var eventCreator = String(data[i][9] || "").trim().toLowerCase();
+        var reqUserClean = String(requestUser || "").trim().toLowerCase();
+
+        // Validasi hak hapus: Admin atau Pembuat asli
+        if (requestRole !== "Admin" && eventCreator && eventCreator !== reqUserClean) {
+          return { success: false, message: "Anda tidak berhak menghapus agenda milik pegawai lain." };
+        }
+
+        sheet.deleteRow(i + 1);
+        found = true;
+        break;
+      }
+    }
+
+    SpreadsheetApp.flush();
+    return { success: true, message: found ? "Agenda berhasil dihapus!" : "Agenda berhasil diproses." };
+  } catch (err) {
+    return { success: false, message: "Gagal menghapus agenda: " + err.toString() };
+  }
+}
+
+// Update Status Agenda
+function updateAgendaStatus(taskId, newStatus) {
+  try {
+    var sheet = getAgendaSheet();
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(taskId)) {
+        sheet.getRange(i + 1, 6).setValue(newStatus);
+        break;
+      }
+    }
+    SpreadsheetApp.flush();
+    return { success: true, message: "Status agenda diperbarui menjadi: " + newStatus };
+  } catch (e) {
+    return { success: false, message: "Gagal memperbarui status: " + e.toString() };
+  }
+}
+
+// Update Link Bukti Dukung Agenda (Kolom BuktiUrl)
+function updateBuktiUrl(taskId, buktiUrl) {
+  try {
+    var sheet = getAgendaSheet();
+    var data = sheet.getDataRange().getValues();
+    var found = false;
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(taskId)) {
+        sheet.getRange(i + 1, 11).setValue(buktiUrl); // Kolom 11 = BuktiUrl
+        found = true;
+        break;
+      }
+    }
+    SpreadsheetApp.flush();
+    return { success: true, message: found ? "Link bukti dukung berhasil disimpan ke Spreadsheet!" : "Agenda diproses." };
+  } catch (e) {
+    return { success: false, message: "Gagal menyimpan link bukti: " + e.toString() };
+  }
+}
+
+// =========================================================================
+// SISTEM DIREKTORI LINK & TAB HIERARKI
+// =========================================================================
+
 function getTabHierarchy() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Hierarchy") || ss.getSheetByName("Config");
@@ -177,12 +589,8 @@ function getTabHierarchy() {
       var mainTab = String(data[i][0] || "").trim();
       var subTab = String(data[i][1] || "").trim();
       if (mainTab && subTab) {
-        if (!hierarchy[mainTab]) {
-          hierarchy[mainTab] = [];
-        }
-        if (hierarchy[mainTab].indexOf(subTab) === -1) {
-          hierarchy[mainTab].push(subTab);
-        }
+        if (!hierarchy[mainTab]) hierarchy[mainTab] = [];
+        if (hierarchy[mainTab].indexOf(subTab) === -1) hierarchy[mainTab].push(subTab);
       }
     }
   } else {
@@ -190,23 +598,19 @@ function getTabHierarchy() {
     sheet.appendRow(["MainTab", "SubTab"]);
     sheet.appendRow(["Subbag Umum", "Keuangan"]);
     sheet.appendRow(["Subbag Umum", "Kepegawaian"]);
-    sheet.appendRow(["Subbag Umum", "Umum"]);
     sheet.appendRow(["Tim Distribusi", "Kategori A"]);
-    sheet.appendRow(["Tim Distribusi", "Kategori B"]);
     hierarchy = {
-      "Subbag Umum": ["Keuangan", "Kepegawaian", "Umum"],
-      "Tim Distribusi": ["Kategori A", "Kategori B"]
+      "Subbag Umum": ["Keuangan", "Kepegawaian"],
+      "Tim Distribusi": ["Kategori A"]
     };
   }
   return hierarchy;
 }
 
-// 5. Mendapatkan Daftar Link berdasarkan Main Tab & Sub-Tab
 function getLinksBySubTab(mainTab, subTab) {
   if (!mainTab || !subTab) return [];
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheetName = mainTab + "_" + subTab;
-  var sheet = ss.getSheetByName(sheetName);
+  var sheet = ss.getSheetByName(mainTab + "_" + subTab);
   var links = [];
 
   if (sheet) {
@@ -232,249 +636,6 @@ function getLinksBySubTab(mainTab, subTab) {
   return links;
 }
 
-// 6. Mendapatkan Daftar Event Agenda Kalender (Dengan Rekursif Bulanan & Mingguan)
-function getCalendarEvents() {
-  var events = [];
-  var addedKeys = {};
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName("Agenda");
-
-  if (sheet) {
-    var data = sheet.getDataRange().getValues();
-    var currentYear = new Date().getFullYear();
-
-    for (var j = 1; j < data.length; j++) {
-      if (data[j][0]) {
-        var taskId = String(data[j][0]);
-        var taskName = String(data[j][1]);
-        var pic = String(data[j][2]);
-        var dateVal = data[j][3];
-        var category = String(data[j][4]);
-        var status = String(data[j][5]);
-        var repeat = String(data[j][6] || "").toLowerCase().trim();
-
-        var baseDate = dateVal instanceof Date ? dateVal : new Date(dateVal);
-        if (isNaN(baseDate.getTime())) continue;
-
-        var startYear = baseDate.getFullYear();
-        var startMonth = baseDate.getMonth();
-        var startDay = baseDate.getDate();
-
-        // 6a. Pengulangan Bulanan (monthly)
-        if (repeat === "monthly") {
-          var targetYear = (startYear >= currentYear) ? startYear : currentYear;
-          var sMonth = (startYear === targetYear) ? startMonth : 0;
-
-          for (var m = sMonth; m <= 11; m++) {
-            var d = new Date(targetYear, m, startDay);
-            if (d.getMonth() !== m) {
-              d = new Date(targetYear, m + 1, 0); // Penyesuaian akhir bulan
-            }
-            var formattedDate = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
-            var key = taskId + "_" + formattedDate;
-
-            if (!addedKeys[key]) {
-              addedKeys[key] = true;
-              events.push({
-                id: taskId,
-                title: taskName,
-                start: formattedDate,
-                backgroundColor: status === "Completed" ? "#10B981" : (status === "In Progress" ? "#F59E0B" : "#EF4444"),
-                extendedProps: {
-                  rawTitle: taskName,
-                  pic: pic,
-                  category: category,
-                  status: status,
-                  repeatLabel: "Rutin Bulanan"
-                }
-              });
-            }
-          }
-        } 
-        // 6b. Pengulangan Mingguan (weekly)
-        else if (repeat === "weekly") {
-          var currDate = new Date(baseDate.getTime());
-          var limitDate = new Date(currentYear + 1, 11, 31);
-          while (currDate <= limitDate) {
-            var formattedDate = Utilities.formatDate(currDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
-            var key = taskId + "_" + formattedDate;
-
-            if (!addedKeys[key]) {
-              addedKeys[key] = true;
-              events.push({
-                id: taskId,
-                title: taskName,
-                start: formattedDate,
-                backgroundColor: status === "Completed" ? "#10B981" : (status === "In Progress" ? "#F59E0B" : "#EF4444"),
-                extendedProps: {
-                  rawTitle: taskName,
-                  pic: pic,
-                  category: category,
-                  status: status,
-                  repeatLabel: "Rutin Mingguan"
-                }
-              });
-            }
-            currDate.setDate(currDate.getDate() + 7);
-          }
-        } 
-        // 6c. Sekali saja (none)
-        else {
-          var formattedDate = Utilities.formatDate(baseDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
-          var key = taskId + "_" + formattedDate;
-
-          if (!addedKeys[key]) {
-            addedKeys[key] = true;
-            events.push({
-              id: taskId,
-              title: taskName,
-              start: formattedDate,
-              backgroundColor: status === "Completed" ? "#10B981" : (status === "In Progress" ? "#F59E0B" : "#EF4444"),
-              extendedProps: {
-                rawTitle: taskName,
-                pic: pic,
-                category: category,
-                status: status,
-                repeatLabel: "Sekali saja"
-              }
-            });
-          }
-        }
-      }
-    }
-  }
-
-  // Ambil juga agenda dari Google Calendar default jika ada
-  try {
-    var calEvents = CalendarApp.getDefaultCalendar().getEvents(new Date(2025, 0, 1), new Date(2030, 11, 31));
-    for (var k = 0; k < calEvents.length; k++) {
-      var ev = calEvents[k];
-      var desc = ev.getDescription() || "";
-      var cStatus = "Pending";
-      
-      if (desc.indexOf("[Status: Completed]") !== -1) cStatus = "Completed";
-      else if (desc.indexOf("[Status: In Progress]") !== -1) cStatus = "In Progress";
-
-      var calDateStr = Utilities.formatDate(ev.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd");
-      var calKey = "CAL_" + ev.getId() + "_" + calDateStr;
-
-      if (!addedKeys[calKey]) {
-        addedKeys[calKey] = true;
-        events.push({
-          id: ev.getId(),
-          title: ev.getTitle(),
-          start: calDateStr,
-          backgroundColor: cStatus === "Completed" ? "#10B981" : (cStatus === "In Progress" ? "#F59E0B" : "#EF4444"),
-          extendedProps: {
-            rawTitle: ev.getTitle(),
-            status: cStatus,
-            category: "Agenda Utama",
-            pic: ev.getCreators() ? ev.getCreators().join(", ") : "-",
-            repeatLabel: "Sekali saja"
-          }
-        });
-      }
-    }
-  } catch (eCal) {}
-
-  return events;
-}
-
-// 7. Tambah Agenda Baru
-function addAgendaFromWeb(formObj) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("Agenda");
-    if (!sheet) {
-      sheet = ss.insertSheet("Agenda");
-      sheet.appendRow(["ID", "Nama Pekerjaan", "PIC Email", "Deadline", "Kategori", "Status", "Pengulangan"]);
-    }
-
-    var newId = "TASK-" + new Date().getTime();
-    sheet.appendRow([
-      newId,
-      formObj.taskName,
-      formObj.emailRecipient,
-      formObj.deadline,
-      formObj.category,
-      formObj.status,
-      formObj.repeat
-    ]);
-
-    try {
-      var cal = CalendarApp.getDefaultCalendar();
-      cal.createAllDayEvent(formObj.taskName, new Date(formObj.deadline), {
-        description: "PIC: " + formObj.emailRecipient + "\n[Status: " + formObj.status + "]"
-      });
-    } catch (errCal) {}
-
-    SpreadsheetApp.flush();
-    return { success: true, message: "Agenda berhasil ditambahkan!", id: newId };
-  } catch (e) {
-    return { success: false, message: "Gagal menyimpan agenda: " + e.toString() };
-  }
-}
-
-// 8. Hapus Agenda dengan Konfirmasi PIN 1611
-function deleteAgenda(taskId, pin) {
-  if (String(pin).trim() !== "1611") {
-    return { success: false, message: "Kode konfirmasi PIN salah! Masukkan angka 1611." };
-  }
-
-  try {
-    try {
-      var event = CalendarApp.getDefaultCalendar().getEventById(taskId);
-      if (event) {
-        event.deleteEvent();
-      }
-    } catch (e) {}
-
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("Agenda");
-    var found = false;
-
-    if (sheet) {
-      var data = sheet.getDataRange().getValues();
-      for (var i = 1; i < data.length; i++) {
-        if (String(data[i][0]) === String(taskId)) {
-          sheet.deleteRow(i + 1);
-          found = true;
-          break;
-        }
-      }
-    }
-    SpreadsheetApp.flush();
-    return { success: true, message: found ? "Agenda berhasil dihapus!" : "Agenda berhasil diproses." };
-  } catch (err) {
-    return { success: false, message: "Gagal menghapus agenda: " + err.toString() };
-  }
-}
-
-// 9. Update Status Agenda
-function updateAgendaStatus(taskId, newStatus) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("Agenda");
-    var found = false;
-
-    if (sheet) {
-      var data = sheet.getDataRange().getValues();
-      for (var i = 1; i < data.length; i++) {
-        if (String(data[i][0]) === String(taskId)) {
-          sheet.getRange(i + 1, 6).setValue(newStatus);
-          found = true;
-          break;
-        }
-      }
-    }
-    SpreadsheetApp.flush();
-    return { success: true, message: "Status agenda berhasil diperbarui menjadi: " + newStatus };
-  } catch (e) {
-    return { success: false, message: "Gagal memperbarui status: " + e.toString() };
-  }
-}
-
-// 10. Tambah Link Aplikasi Baru
 function addLinkFromWeb(formObj) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -507,40 +668,30 @@ function addLinkFromWeb(formObj) {
   }
 }
 
-// 11. Hapus Link Aplikasi (Dengan Konfirmasi PIN 1611)
 function deleteLinkFromWeb(mainTab, subTab, linkName, pin) {
   if (String(pin).trim() !== "1611") {
-    return { success: false, message: "Kode konfirmasi PIN salah! Masukkan angka 1611." };
+    return { success: false, message: "PIN konfirmasi salah! Masukkan angka 1611." };
   }
 
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheetName = mainTab + "_" + subTab;
-    var sheet = ss.getSheetByName(sheetName);
-
+    var sheet = ss.getSheetByName(mainTab + "_" + subTab);
     if (sheet) {
       var data = sheet.getDataRange().getValues();
-      var deleted = false;
       for (var i = data.length - 1; i >= 1; i--) {
         if (String(data[i][0]).trim() === String(linkName).trim()) {
           sheet.deleteRow(i + 1);
-          deleted = true;
-          break;
+          SpreadsheetApp.flush();
+          return { success: true, message: "Link '" + linkName + "' berhasil dihapus!" };
         }
       }
-      SpreadsheetApp.flush();
-      if (deleted) {
-        return { success: true, message: "Link '" + linkName + "' berhasil dihapus!" };
-      }
-      return { success: false, message: "Link tidak ditemukan di sheet." };
     }
-    return { success: false, message: "Sub-tab / sheet tidak ditemukan!" };
+    return { success: false, message: "Link tidak ditemukan." };
   } catch (e) {
     return { success: false, message: "Gagal menghapus link: " + e.toString() };
   }
 }
 
-// 12. Tambah Sub-Tab Baru
 function addSubTab(mainTab, subTab) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -558,16 +709,15 @@ function addSubTab(mainTab, subTab) {
     }
 
     SpreadsheetApp.flush();
-    return { success: true, message: "Sub-Tab '" + subTab + "' di bawah '" + mainTab + "' berhasil dibuat!" };
+    return { success: true, message: "Sub-Tab '" + subTab + "' berhasil dibuat!" };
   } catch (e) {
     return { success: false, message: "Gagal membuat Sub-Tab: " + e.toString() };
   }
 }
 
-// 13. Hapus Sub-Tab (Dengan Konfirmasi PIN 1611)
 function deleteSubTab(mainTab, subTab, pin) {
   if (String(pin).trim() !== "1611") {
-    return { success: false, message: "Kode konfirmasi PIN salah! Masukkan angka 1611." };
+    return { success: false, message: "PIN konfirmasi salah! Masukkan angka 1611." };
   }
 
   try {
@@ -583,21 +733,18 @@ function deleteSubTab(mainTab, subTab, pin) {
     }
 
     var targetSheet = ss.getSheetByName(mainTab + "_" + subTab);
-    if (targetSheet) {
-      ss.deleteSheet(targetSheet);
-    }
+    if (targetSheet) ss.deleteSheet(targetSheet);
 
     SpreadsheetApp.flush();
-    return { success: true, message: "Sub-Tab '" + subTab + "' beserta seluruh datanya berhasil dihapus!" };
+    return { success: true, message: "Sub-Tab '" + subTab + "' berhasil dihapus!" };
   } catch (e) {
     return { success: false, message: "Gagal menghapus Sub-Tab: " + e.toString() };
   }
 }
 
-// 14. Hapus Kategori Utama Beserta Seluruh Sub-Tab di Dalamnya (Dengan Konfirmasi PIN 1611)
 function deleteMainTab(mainTab, pin) {
   if (String(pin).trim() !== "1611") {
-    return { success: false, message: "Kode konfirmasi PIN salah! Masukkan angka 1611." };
+    return { success: false, message: "PIN konfirmasi salah! Masukkan angka 1611." };
   }
 
   try {
@@ -607,19 +754,24 @@ function deleteMainTab(mainTab, pin) {
       var data = sheet.getDataRange().getValues();
       for (var i = data.length - 1; i >= 1; i--) {
         if (String(data[i][0]).trim() === String(mainTab).trim()) {
-          var subTab = data[i][1];
-          var targetSheet = ss.getSheetByName(mainTab + "_" + subTab);
-          if (targetSheet) {
-            ss.deleteSheet(targetSheet);
-          }
+          var targetSheet = ss.getSheetByName(mainTab + "_" + data[i][1]);
+          if (targetSheet) ss.deleteSheet(targetSheet);
           sheet.deleteRow(i + 1);
         }
       }
     }
 
     SpreadsheetApp.flush();
-    return { success: true, message: "Kategori Utama '" + mainTab + "' dan seluruh sub-tab di dalamnya berhasil dihapus!" };
+    return { success: true, message: "Kategori Utama '" + mainTab + "' berhasil dihapus!" };
   } catch (e) {
     return { success: false, message: "Gagal menghapus Kategori Utama: " + e.toString() };
+  }
+}
+
+function getCurrentUserEmail() {
+  try {
+    return Session.getActiveUser().getEmail() || "User BPS";
+  } catch (e) {
+    return "User Aktif";
   }
 }

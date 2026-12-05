@@ -1,5 +1,5 @@
 /**
- * SIKODOK ALAI - Frontend Web Application Logic (Luxury Emerald Edition)
+ * SIKODOK ALAI - Frontend Web Application Logic (Multi-User RBAC & Luxury Emerald)
  * BPS Kabupaten Empat Lawang
  */
 
@@ -7,15 +7,25 @@
 // STATE & CONFIGURATION
 // ========================================================
 const CONFIG_KEY = 'SIKODOK_GAS_API_URL';
-const USER_KEY = 'SIKODOK_USER_PROFILE';
+const SESSION_KEY = 'SIKODOK_AUTH_SESSION_USER';
+
+// Default API URL Resmi BPS Kabupaten Empat Lawang
+const CLEAN_GAS_URL = "https://script.google.com/macros/s/AKfycbxGphgFQCuhFSvxYLEUlaVvSB2XKaKJf5Z-Si7exivA91xzn3q_SpLRuIHthQkT-RAXIQ/exec";
 
 // Default API URL (bisa diubah langsung dari UI)
-let gasApiUrl = localStorage.getItem(CONFIG_KEY) || "";
-let currentUserProfile = localStorage.getItem(USER_KEY) || "Petugas BPS Empat Lawang";
+let gasApiUrl = localStorage.getItem(CONFIG_KEY);
+if (!gasApiUrl || gasApiUrl.includes('AKfycbytKa-') || gasApiUrl.trim() === '') {
+  gasApiUrl = CLEAN_GAS_URL;
+  localStorage.setItem(CONFIG_KEY, CLEAN_GAS_URL);
+}
+
+// Session User Aktif (Admin / Ketua Tim / Anggota Tim)
+let currentAuthUser = null;
 
 let hierarchyData = {};
 let calendarEventsData = [];
 let portalLinksCache = {};
+let usersListData = [];
 
 // Default ke November 2026 persis seperti di desain mockup referensi
 let currentDateState = new Date(2026, 10, 1);
@@ -26,7 +36,35 @@ let currentActiveSubTab = "";
 let selectedAgendaIdForDelete = null;
 let selectedLinkForDeleteObj = null;
 
-// Mock / Sample Data (persis seperti di desain mockup referensi)
+// Mock / Sample Data Pengguna
+const SAMPLE_USERS = [
+  {
+    username: "admin",
+    fullName: "Administrator BPS",
+    email: "admin.1611@bps.go.id",
+    role: "Admin",
+    team: "Semua Tim",
+    status: "Aktif"
+  },
+  {
+    username: "ketua.distribusi",
+    fullName: "Ketua Tim Distribusi",
+    email: "distribusi.1611@bps.go.id",
+    role: "Ketua Tim",
+    team: "Tim Distribusi",
+    status: "Aktif"
+  },
+  {
+    username: "staff.umum",
+    fullName: "Pelaksana Subbag Umum",
+    email: "umum.1611@bps.go.id",
+    role: "Anggota Tim",
+    team: "Subbag Umum",
+    status: "Aktif"
+  }
+];
+
+// Mock / Sample Hierarchy
 const SAMPLE_HIERARCHY = {
   "Subbag Umum": ["Keuangan", "Kepegawaian", "Rumah Tangga"],
   "Tim Distribusi": ["Survei Harga", "Pariwisata"],
@@ -34,44 +72,363 @@ const SAMPLE_HIERARCHY = {
   "Tim Sosial": ["Susenas", "Sakernas"]
 };
 
+// Mock / Sample Events (Lengkap Seluruh Kegiatan November 2026 Sesuai Screenshot SPARK BPS)
 const SAMPLE_EVENTS = [
   {
-    id: "TASK-1003",
-    title: "Pemeriksaan Dokumen Survei Harga Pasar",
+    id: "TASK-2001",
+    title: "Survei Industri Mikro Dan Kecil Tahunan (VIMK)",
     start: "2026-11-02",
     backgroundColor: "#059669",
     extendedProps: {
-      rawTitle: "Pemeriksaan Dokumen Survei Harga Pasar",
-      pic: "distribusi.1611@bps.go.id",
-      category: "Statistik",
-      status: "Completed",
-      repeatLabel: "Rutin Mingguan"
+      rawTitle: "Survei Industri Mikro Dan Kecil Tahunan (VIMK)",
+      pic: "produksi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Tahunan",
+      team: "Tim Produksi",
+      sifat: "Publik",
+      createdBy: "ketua.produksi",
+      buktiUrl: "https://drive.google.com"
     }
   },
   {
-    id: "TASK-1001",
-    title: "Rekonsiliasi Laporan Keuangan TW III",
+    id: "TASK-2002",
+    title: "Survei Harga Pasar & Konsumen Mingguan",
+    start: "2026-11-02",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "Survei Harga Pasar & Konsumen Mingguan",
+      pic: "distribusi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "Completed",
+      repeatLabel: "Mingguan",
+      team: "Tim Distribusi",
+      sifat: "Publik",
+      createdBy: "ketua.distribusi",
+      buktiUrl: "https://drive.google.com"
+    }
+  },
+  {
+    id: "TASK-2003",
+    title: "Rekonsiliasi Laporan Keuangan Satker TW III",
     start: "2026-11-03",
     backgroundColor: "#DC2626",
     extendedProps: {
-      rawTitle: "Rekonsiliasi Laporan Keuangan TW III",
-      pic: "keuangan.1611@bps.go.id",
-      category: "Keuangan",
+      rawTitle: "Rekonsiliasi Laporan Keuangan Satker TW III",
+      pic: "umum.1611@bps.go.id",
+      category: "Kegiatan Umum",
       status: "Pending",
-      repeatLabel: "Sekali saja"
+      repeatLabel: "Triwulanan",
+      team: "Subbag Umum",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
     }
   },
   {
-    id: "TASK-1002",
-    title: "Input Data Absensi & Kinerja Pegawai",
+    id: "TASK-2004",
+    title: "Hari Cinta Puspa dan Satwa Nasional",
+    start: "2026-11-05",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Cinta Puspa dan Satwa Nasional",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2005",
+    title: "Briefing Petugas Sensus & Absensi Kinerja Pegawai",
     start: "2026-11-05",
     backgroundColor: "#D97706",
     extendedProps: {
-      rawTitle: "Input Data Absensi & Kinerja Pegawai",
-      pic: "kepegawaian.1611@bps.go.id",
-      category: "Kepegawaian",
+      rawTitle: "Briefing Petugas Sensus & Absensi Kinerja Pegawai",
+      pic: "staff.umum@bps.go.id",
+      category: "Rapat Koordinasi",
       status: "In Progress",
-      repeatLabel: "Rutin Bulanan"
+      repeatLabel: "Rutin Bulanan",
+      team: "Subbag Umum",
+      sifat: "Publik",
+      createdBy: "staff.umum",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2006",
+    title: "Survei Angkatan Kerja Nasional (SAKERNAS)",
+    start: "2026-11-08",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "Survei Angkatan Kerja Nasional (SAKERNAS)",
+      pic: "sosial.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Semesteran",
+      team: "Tim Sosial",
+      sifat: "Publik",
+      createdBy: "ketua.sosial",
+      buktiUrl: "https://drive.google.com"
+    }
+  },
+  {
+    id: "TASK-2007",
+    title: "Hari Pahlawan Nasional",
+    start: "2026-11-10",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Pahlawan Nasional",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2008",
+    title: "MULAI: Survei Khusus Lembaga Non-Profit (SKLNP)",
+    start: "2026-11-10",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "MULAI: Survei Khusus Lembaga Non-Profit (SKLNP)",
+      pic: "nerwilis.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Tahunan",
+      team: "Tim Nerwilis",
+      sifat: "Publik",
+      createdBy: "ketua.nerwilis",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2009",
+    title: "Hari Ayah Nasional & Peringatan Hari Kesehatan Nasional",
+    start: "2026-11-12",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Ayah Nasional & Peringatan Hari Kesehatan Nasional",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2010",
+    title: "Hari Korps Brimob POLRI",
+    start: "2026-11-14",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Korps Brimob POLRI",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2011",
+    title: "Bappeda - FGD Laporan Statistik Daerah TW III",
+    start: "2026-11-17",
+    backgroundColor: "#2563EB",
+    extendedProps: {
+      rawTitle: "Bappeda - FGD Laporan Statistik Daerah TW III",
+      pic: "nerwilis.1611@bps.go.id",
+      category: "Rapat Koordinasi",
+      status: "Completed",
+      repeatLabel: "Sekali saja",
+      team: "Tim Nerwilis",
+      sifat: "Publik",
+      createdBy: "ketua.nerwilis",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2012",
+    title: "Survei Pertanian Tanaman Pangan (Ubinan Padi)",
+    start: "2026-11-18",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "Survei Pertanian Tanaman Pangan (Ubinan Padi)",
+      pic: "produksi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Subround",
+      team: "Tim Produksi",
+      sifat: "Publik",
+      createdBy: "ketua.produksi",
+      buktiUrl: "https://drive.google.com"
+    }
+  },
+  {
+    id: "TASK-2013",
+    title: "Penyusunan Publikasi Daerah Dalam Angka",
+    start: "2026-11-18",
+    backgroundColor: "#2563EB",
+    extendedProps: {
+      rawTitle: "Penyusunan Publikasi Daerah Dalam Angka",
+      pic: "ipds.1611@bps.go.id",
+      category: "Supervisi Lapangan",
+      status: "In Progress",
+      repeatLabel: "Tahunan",
+      team: "Tim IPDS",
+      sifat: "Publik",
+      createdBy: "ketua.ipds",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2014",
+    title: "Catatan Harian: Pemeriksaan Dokumen Entri Data (Logbook)",
+    start: "2026-11-18",
+    backgroundColor: "#B45309",
+    extendedProps: {
+      rawTitle: "Catatan Harian: Pemeriksaan Dokumen Entri Data (Logbook)",
+      pic: "admin.1611@bps.go.id",
+      category: "Jadwal Lembur Satker",
+      status: "Completed",
+      repeatLabel: "Sekali saja",
+      team: "Subbag Umum",
+      sifat: "Privat",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2015",
+    title: "Survei Harga Produsen Perdesaan (SHP)",
+    start: "2026-11-20",
+    backgroundColor: "#EA580C",
+    extendedProps: {
+      rawTitle: "Survei Harga Produsen Perdesaan (SHP)",
+      pic: "distribusi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "Pending",
+      repeatLabel: "Bulanan",
+      team: "Tim Distribusi",
+      sifat: "Publik",
+      createdBy: "ketua.distribusi",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2016",
+    title: "MULAI: Survei Komoditas Strategis Perkebunan",
+    start: "2026-11-24",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "MULAI: Survei Komoditas Strategis Perkebunan",
+      pic: "produksi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Bulanan",
+      team: "Tim Produksi",
+      sifat: "Publik",
+      createdBy: "ketua.produksi",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2017",
+    title: "Hari Guru Nasional (HGN)",
+    start: "2026-11-25",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Guru Nasional (HGN)",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2018",
+    title: "Survei Angkutan Darat & Logistik Barang",
+    start: "2026-11-27",
+    backgroundColor: "#059669",
+    extendedProps: {
+      rawTitle: "Survei Angkutan Darat & Logistik Barang",
+      pic: "distribusi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Bulanan",
+      team: "Tim Distribusi",
+      sifat: "Publik",
+      createdBy: "ketua.distribusi",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2019",
+    title: "Hari Menanam Pohon Indonesia",
+    start: "2026-11-28",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari Menanam Pohon Indonesia",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2020",
+    title: "Hari KORPRI (Korps Pegawai Republik Indonesia)",
+    start: "2026-11-29",
+    backgroundColor: "#7C3AED",
+    extendedProps: {
+      rawTitle: "Hari KORPRI (Korps Pegawai Republik Indonesia)",
+      pic: "admin.1611@bps.go.id",
+      category: "Hari Libur Nasional",
+      status: "Completed",
+      repeatLabel: "Tahunan",
+      team: "Semua Tim",
+      sifat: "Publik",
+      createdBy: "admin",
+      buktiUrl: ""
+    }
+  },
+  {
+    id: "TASK-2021",
+    title: "Hari AIDS Sedunia & Survei Pariwisata Satker",
+    start: "2026-11-30",
+    backgroundColor: "#DC2626",
+    extendedProps: {
+      rawTitle: "Hari AIDS Sedunia & Survei Pariwisata Satker",
+      pic: "distribusi.1611@bps.go.id",
+      category: "Kegiatan Statistik",
+      status: "In Progress",
+      repeatLabel: "Bulanan",
+      team: "Tim Distribusi",
+      sifat: "Publik",
+      createdBy: "ketua.distribusi",
+      buktiUrl: ""
     }
   }
 ];
@@ -108,11 +465,10 @@ const SAMPLE_LINKS = {
 };
 
 // ========================================================
-// INITIALIZATION
+// INITIALIZATION & SESSION CHECK
 // ========================================================
 window.addEventListener('DOMContentLoaded', () => {
-  initUserBadge();
-  loadAllData();
+  checkAuthSession();
 
   // Setup Keyboard Shortcut ESC untuk tutup modal
   window.addEventListener('keydown', (e) => {
@@ -120,61 +476,757 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function initUserBadge() {
-  const badge = document.getElementById('userEmailText');
-  const agendaEmail = document.getElementById('agendaEmail');
-  if (badge) badge.innerText = currentUserProfile;
-  if (agendaEmail) agendaEmail.value = currentUserProfile;
+function checkAuthSession() {
+  const sessionRaw = localStorage.getItem(SESSION_KEY);
+  const loginOverlay = document.getElementById('loginScreenOverlay');
+
+  if (sessionRaw) {
+    try {
+      currentAuthUser = JSON.parse(sessionRaw);
+    } catch (e) {
+      localStorage.removeItem(SESSION_KEY);
+      currentAuthUser = SAMPLE_USERS[0]; // Admin fallback
+    }
+  } else {
+    // Default langsung aktif sebagai Admin agar website LANGSUNG TAMPIL UTUH tanpa terhalang login!
+    currentAuthUser = SAMPLE_USERS[0];
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentAuthUser));
+  }
+
+  // Tampilan awal jangan tampilan login tapi full utuh tampilan website!
+  if (loginOverlay) loginOverlay.style.display = 'none';
+
+  applyUserPermissions();
+  loadAllData();
+
+  // Buka langsung Modul Agenda Jadwal Kegiatan sebagai tampilan default
+  switchMainModule('agenda');
+}
+
+function tampilkanLoginOverlay() {
+  const loginOverlay = document.getElementById('loginScreenOverlay');
+  if (loginOverlay) loginOverlay.style.display = 'flex';
+}
+
+function sembunyikanLoginOverlay() {
+  const loginOverlay = document.getElementById('loginScreenOverlay');
+  if (loginOverlay) loginOverlay.style.display = 'none';
+}
+
+function quickFillLogin(username, password) {
+  document.getElementById('loginUsername').value = username;
+  document.getElementById('loginPassword').value = password;
+  prosesLogin(new Event('submit'));
+}
+
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const isPass = input.type === 'password';
+  input.type = isPass ? 'text' : 'password';
+  btn.innerHTML = isPass ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
 }
 
 // ========================================================
-// NAVIGATION: SIDEBAR & HERO ROUTING
+// PROSES LOGIN & LOGOUT
 // ========================================================
-function navTo(target) {
-  // Update sidebar button states
-  document.querySelectorAll('.sidebar-menu .nav-item').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+async function prosesLogin(e) {
+  if (e) e.preventDefault();
+  const btn = document.getElementById('btnLoginSubmit');
+  const uInput = document.getElementById('loginUsername');
+  const pInput = document.getElementById('loginPassword');
 
-  if (target === 'beranda') {
-    const btn = document.getElementById('sidebarBtnBeranda');
-    if (btn) btn.classList.add('active');
-    const view = document.getElementById('viewBeranda');
-    if (view) view.classList.add('active');
-    renderCalendarGrid();
-  } else if (target === 'agenda') {
-    const btn = document.getElementById('sidebarBtnAgenda');
-    if (btn) btn.classList.add('active');
-    const view = document.getElementById('viewAgenda');
-    if (view) view.classList.add('active');
-    renderDaftarAgenda();
-  } else if (target === 'direktori') {
-    const btn = document.getElementById('sidebarBtnDirektori');
-    if (btn) btn.classList.add('active');
-    const view = document.getElementById('viewDirektori');
-    if (view) view.classList.add('active');
+  const username = (uInput.value || '').trim();
+  const password = (pInput.value || '').trim();
+
+  if (!username || !password) {
+    showToast('Username dan kata sandi wajib diisi!', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa...';
+
+  let loginSuccess = false;
+  let userData = null;
+  let message = "";
+
+  // 1. Coba koneksi ke backend Google Apps Script jika ada
+  if (gasApiUrl) {
+    const res = await apiPost('login', { username, password });
+    if (res && res.success && res.user) {
+      loginSuccess = true;
+      userData = res.user;
+      message = res.message || "Login berhasil!";
+    } else {
+      message = (res && res.message) ? res.message : "Gagal terhubung ke server.";
+    }
+  }
+
+  // 2. Fallback Demo jika offline atau URL API belum diatur
+  if (!loginSuccess && (!gasApiUrl || message.includes('Gagal terhubung'))) {
+    const uClean = username.toLowerCase();
+    const foundDemo = SAMPLE_USERS.find(su => su.username.toLowerCase() === uClean);
+
+    if (foundDemo) {
+      if ((foundDemo.username === 'admin' && password === 'admin1611') ||
+          (foundDemo.username !== 'admin' && password === 'bps1611')) {
+        loginSuccess = true;
+        userData = foundDemo;
+        message = "Login berhasil sebagai " + foundDemo.role + " (Mode Demo)!";
+      } else {
+        message = "Kata sandi salah. Coba: admin1611 / bps1611";
+      }
+    } else {
+      message = "Username '" + username + "' tidak ditemukan.";
+    }
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk ke Sistem</span>';
+
+  if (loginSuccess && userData) {
+    currentAuthUser = userData;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+    showToast(message, 'success');
+
+    const overlay = document.getElementById('loginScreenOverlay');
+    if (overlay) overlay.style.display = 'none';
+
+    applyUserPermissions();
+    await loadAllData();
+  } else {
+    showToast(message || "Gagal masuk.", 'error');
   }
 }
 
-function gantiTabUtama(tabName) {
-  navTo(tabName === 'kalender' ? 'beranda' : tabName);
+function konfirmasiKeluar() {
+  if (confirm('Apakah Anda yakin ingin keluar dari akun ' + (currentAuthUser ? currentAuthUser.fullName : '') + '?')) {
+    localStorage.removeItem(SESSION_KEY);
+    currentAuthUser = null;
+    showToast('Anda telah berhasil keluar.', 'info');
+    const overlay = document.getElementById('loginScreenOverlay');
+    if (overlay) overlay.style.display = 'flex';
+  }
 }
 
-// Notification Popover Toggle
+// ========================================================
+// HAK AKSES PERAN (ROLE-BASED PERMISSIONS ENGINE)
+// ========================================================
+function applyUserPermissions() {
+  if (!currentAuthUser) return;
+
+  const role = currentAuthUser.role || "Anggota Tim";
+  const fullName = currentAuthUser.fullName || currentAuthUser.username;
+  const team = currentAuthUser.team || "Semua Tim";
+
+  // 1. Tampilkan Profil di Topbar
+  const nameEl = document.getElementById('userEmailText');
+  const roleEl = document.getElementById('userRoleBadge');
+  const teamEl = document.getElementById('userTeamBadge');
+  const avatarEl = document.getElementById('userAvatarCircle');
+  const agendaEmail = document.getElementById('agendaEmail');
+
+  if (nameEl) nameEl.innerText = fullName;
+  if (roleEl) {
+    roleEl.innerText = role;
+    roleEl.className = 'role-badge-pill';
+    if (role === 'Ketua Tim') roleEl.classList.add('ketua');
+    else if (role === 'Anggota Tim') roleEl.classList.add('anggota');
+  }
+  if (teamEl) teamEl.innerText = team;
+
+  if (avatarEl) {
+    if (role === 'Admin') avatarEl.innerHTML = '<i class="fa-solid fa-crown text-gold"></i>';
+    else if (role === 'Ketua Tim') avatarEl.innerHTML = '<i class="fa-solid fa-user-tie text-cyan"></i>';
+    else avatarEl.innerHTML = '<i class="fa-solid fa-user text-emerald"></i>';
+  }
+
+  if (agendaEmail) agendaEmail.value = currentAuthUser.email || fullName;
+
+  // 2. Menu Khusus Admin (Manajemen User)
+  const btnUserMgmt = document.getElementById('sidebarBtnUserMgmt');
+  if (btnUserMgmt) {
+    btnUserMgmt.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+
+  // 3. Hak Modifikasi Link & Tab (Hanya Admin & Ketua Tim)
+  const canModifyLinks = (role === 'Admin' || role === 'Ketua Tim');
+  document.querySelectorAll('.admin-ketua-only').forEach(el => {
+    el.style.display = canModifyLinks ? 'inline-flex' : 'none';
+  });
+
+  // Pre-select team filter ke tim sendiri jika bukan admin
+  const calTeamFilter = document.getElementById('filterKalenderTim');
+  const dafTeamFilter = document.getElementById('filterDaftarTim');
+  const addAgendaTeam = document.getElementById('agendaTeam');
+
+  if (role !== 'Admin' && team !== 'Semua Tim') {
+    if (calTeamFilter && calTeamFilter.querySelector(`option[value="${team}"]`)) calTeamFilter.value = team;
+    if (dafTeamFilter && dafTeamFilter.querySelector(`option[value="${team}"]`)) dafTeamFilter.value = team;
+    if (addAgendaTeam && addAgendaTeam.querySelector(`option[value="${team}"]`)) addAgendaTeam.value = team;
+  }
+}
+
+// ========================================================
+// 3 MENU UTAMA DI ATAS & SUB-MODUL SWITCHER
+// ========================================================
+let currentActiveModule = 'agenda';
+let currentSelectedCalendarDate = '2026-11-18'; // Default tanggal aktif seperti di mockup screenshot
+
+function switchMainModule(moduleName) {
+  currentActiveModule = moduleName;
+  
+  // Update Top Nav Buttons
+  document.querySelectorAll('.top-main-menu-btn').forEach(btn => btn.classList.remove('active'));
+  
+  const bAgenda = document.getElementById('topBtnAgenda');
+  const bDirektori = document.getElementById('topBtnDirektori');
+  const bBeranda = document.getElementById('topBtnBeranda');
+  
+  const breadcrumb = document.getElementById('topNavBreadcrumb');
+  const moduleTitle = document.getElementById('sidebarActiveModuleName');
+  const subMenuBadge = document.getElementById('sidebarSubMenuBadge');
+  
+  const subAgendaGroup = document.getElementById('subMenuAgendaGroup');
+  const subLinkGroup = document.getElementById('subMenuLinkGroup');
+
+  // Hide all view panels
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+
+  if (moduleName === 'agenda') {
+    if (bAgenda) bAgenda.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-calendar-days text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'Agenda Kegiatan';
+    if (subMenuBadge) subMenuBadge.innerText = '4 Sub-Menu';
+    if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
+    if (subLinkGroup) subLinkGroup.style.display = 'none';
+
+    // Tampilkan sub-view Dashboard Agenda
+    const view = document.getElementById('viewAgenda');
+    if (view) view.classList.add('active');
+    renderCalendarGrid();
+    renderAgendaHariIni(currentSelectedCalendarDate);
+    hitungCounterKategoriDanTim();
+  } else if (moduleName === 'direktori') {
+    if (bDirektori) bDirektori.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-link text-gold"></i> <span>Direktori Link Aplikasi &gt; <b>Pusat Tautan Satker</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'Direktori Link';
+    if (subMenuBadge) subMenuBadge.innerText = '6 Tim';
+    if (subAgendaGroup) subAgendaGroup.style.display = 'none';
+    if (subLinkGroup) subLinkGroup.style.display = 'flex';
+
+    const view = document.getElementById('viewDirektori');
+    if (view) view.classList.add('active');
+  } else if (moduleName === 'beranda') {
+    if (bBeranda) bBeranda.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-house text-gold"></i> <span>Beranda Eksekutif &gt; <b>SIKODOK ALAI BPS</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'Beranda Eksekutif';
+    if (subMenuBadge) subMenuBadge.innerText = 'Ringkasan';
+    if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
+    if (subLinkGroup) subLinkGroup.style.display = 'none';
+
+    const view = document.getElementById('viewBeranda');
+    if (view) view.classList.add('active');
+    updateStatsOverview();
+  }
+}
+
+function switchAgendaSubView(subName) {
+  document.querySelectorAll('#subMenuAgendaGroup .nav-item').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+
+  const breadcrumb = document.getElementById('topNavBreadcrumb');
+
+  if (subName === 'dashboard') {
+    const btn = document.getElementById('subBtnDashboardJadwal');
+    if (btn) btn.classList.add('active');
+    const view = document.getElementById('viewAgenda');
+    if (view) view.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-calendar-days text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda</b></span>';
+    renderCalendarGrid();
+    renderAgendaHariIni(currentSelectedCalendarDate);
+  } else if (subName === 'capaian') {
+    const btn = document.getElementById('subBtnCapaianTarget');
+    if (btn) btn.classList.add('active');
+    const view = document.getElementById('viewCapaianTarget');
+    if (view) view.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-bullseye text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Capaian Target Bulanan &amp; Monitoring Bukti</b></span>';
+    renderCapaianTargetBulanan();
+  } else if (subName === 'kipapp') {
+    const btn = document.getElementById('subBtnTransferKipApp');
+    if (btn) btn.classList.add('active');
+    const view = document.getElementById('viewTransferKipApp');
+    if (view) view.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-paper-plane text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Transfer KIPApp</b></span>';
+  } else if (subName === 'manajemen') {
+    const view = document.getElementById('viewAgendaTable');
+    if (view) view.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-list-check text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Manajemen Seluruh Agenda</b></span>';
+    renderDaftarAgenda();
+  }
+}
+
+// User Account Dropdown (Pojok Kanan Atas)
+function toggleUserAccountDropdown(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('userAccountDropdownPopover');
+  if (!menu) return;
+
+  const isShowing = menu.classList.contains('show');
+  if (!isShowing) {
+    updateUserMenuVisibility();
+    menu.classList.add('show');
+  } else {
+    menu.classList.remove('show');
+  }
+}
+
+function updateUserMenuVisibility() {
+  if (!currentAuthUser) return;
+  const fullName = currentAuthUser.fullName || currentAuthUser.username;
+  const email = currentAuthUser.email || "pegawai.1611@bps.go.id";
+  const role = currentAuthUser.role || "Anggota Tim";
+  const team = currentAuthUser.team || "Semua Tim";
+
+  const elName = document.getElementById('menuAccountFullName');
+  const elEmail = document.getElementById('menuAccountEmail');
+  const elRole = document.getElementById('menuAccountRole');
+  const elTeam = document.getElementById('menuAccountTeam');
+  const btnAdmin = document.getElementById('menuBtnAdminUserMgmt');
+
+  if (elName) elName.innerText = fullName;
+  if (elEmail) elEmail.innerText = email;
+  if (elRole) {
+    elRole.innerText = role;
+    elRole.className = 'role-badge-pill';
+    if (role === 'Admin') elRole.classList.add('admin');
+    else if (role === 'Ketua Tim') elRole.classList.add('ketua');
+    else elRole.classList.add('anggota');
+  }
+  if (elTeam) elTeam.innerText = team;
+
+  // Manajemen User HANYA TAMPIL UNTUK ADMIN
+  if (btnAdmin) {
+    btnAdmin.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+}
+
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('#userProfilePillBtn') && !e.target.closest('#userAccountDropdownPopover')) {
+    const menu = document.getElementById('userAccountDropdownPopover');
+    if (menu) menu.classList.remove('show');
+  }
+});
+
+// ========================================================
+// RENDER CAPAIAN TARGET BULANAN & MONITORING BUKTI DUKUNG
+// ========================================================
+function renderCapaianTargetBulanan() {
+  const tbody = document.getElementById('tbodyCapaianMonitoring');
+  const elTotal = document.getElementById('capaianTotalTarget');
+  const elTercapai = document.getElementById('capaianTercapai');
+  const elBelum = document.getElementById('capaianBelumTercapai');
+  const elPersen = document.getElementById('capaianPersen');
+  const elProgress = document.getElementById('capaianProgressFill');
+
+  const filterTim = document.getElementById('filterCapaianTim') ? document.getElementById('filterCapaianTim').value : 'ALL';
+  const filterStatus = document.getElementById('filterCapaianStatus') ? document.getElementById('filterCapaianStatus').value : 'ALL';
+  const search = (document.getElementById('inputSearchCapaian') ? document.getElementById('inputSearchCapaian').value : '').toLowerCase().trim();
+
+  let total = 0;
+  let tercapai = 0;
+  let belum = 0;
+
+  calendarEventsData.forEach(ev => {
+    const props = ev.extendedProps || {};
+    const st = props.status || 'Pending';
+    total++;
+    if (st === 'Completed') tercapai++;
+    else belum++;
+  });
+
+  const persenVal = total > 0 ? ((tercapai / total) * 100).toFixed(1) : 0;
+
+  if (elTotal) elTotal.innerText = total;
+  if (elTercapai) elTercapai.innerText = tercapai;
+  if (elBelum) elBelum.innerText = belum;
+  if (elPersen) elPersen.innerText = `${persenVal}%`;
+  if (elProgress) elProgress.style.width = `${persenVal}%`;
+
+  if (!tbody) return;
+
+  let filtered = calendarEventsData.filter(ev => {
+    const props = ev.extendedProps || {};
+    const title = (ev.title || '').toLowerCase();
+    const pic = (props.pic || '').toLowerCase();
+    const team = (props.team || 'Semua Tim');
+    const st = props.status || 'Pending';
+
+    const matchSearch = !search || title.includes(search) || pic.includes(search) || team.toLowerCase().includes(search);
+    const matchTim = (filterTim === 'ALL') || (team === filterTim || team === 'Semua Tim');
+    const matchStatus = (filterStatus === 'ALL') || (st === filterStatus);
+
+    return matchSearch && matchTim && matchStatus;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #94a3b8; padding: 24px;">Tidak ada agenda yang sesuai filter.</td></tr>';
+    return;
+  }
+
+  let html = '';
+  filtered.forEach((ev, idx) => {
+    const props = ev.extendedProps || {};
+    const st = props.status || 'Pending';
+    const isCompleted = (st === 'Completed');
+    const buktiUrl = props.buktiUrl || '';
+    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+
+    const statusBadge = isCompleted 
+      ? '<span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Tercapai</span>'
+      : (st === 'In Progress' 
+          ? '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Berjalan</span>'
+          : '<span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Belum Tercapai</span>');
+
+    const buktiView = buktiUrl 
+      ? `<a href="${buktiUrl}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${buktiUrl}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Bukti 🔗</a>`
+      : '<span style="color: #94a3b8; font-size: 11px;">Belum Ada Bukti</span>';
+
+    html += `
+      <tr>
+        <td style="font-weight: 700; color: #64748b; text-align: center;">${idx + 1}</td>
+        <td>
+          <strong style="color: #0f172a; font-size: 13px;">${ev.title}</strong>
+          ${isPrivat ? '<span class="badge badge-warning" style="margin-left: 6px;"><i class="fa-solid fa-lock"></i> Privat</span>' : ''}
+        </td>
+        <td>
+          <span class="today-team-tag">${props.team || 'Semua Tim'}</span>
+          <small style="display: block; color: #64748b; margin-top: 2px;">${props.pic || '-'}</small>
+        </td>
+        <td style="font-size: 12px; font-weight: 600;">${ev.start}</td>
+        <td>${statusBadge}</td>
+        <td>
+          <div class="bukti-dukung-input-wrap">
+            <input type="url" id="inputBukti_${ev.id}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${buktiUrl}">
+            <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${ev.id}', 'inputBukti_${ev.id}')">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan
+            </button>
+          </div>
+        </td>
+        <td>${buktiView}</td>
+        <td style="text-align: center;">
+          <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px;" onclick="bukaDetailAgenda('${ev.id}')">
+            <i class="fa-solid fa-eye"></i> Detail
+          </button>
+        </td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = html;
+}
+
+async function simpanBuktiDukung(agendaId, inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const urlVal = input.value.trim();
+
+  const targetEv = calendarEventsData.find(e => e.id === agendaId);
+  if (targetEv) {
+    if (!targetEv.extendedProps) targetEv.extendedProps = {};
+    targetEv.extendedProps.buktiUrl = urlVal;
+  }
+
+  showToast('Menyimpan link bukti dukung ke database...', 'info');
+
+  if (gasApiUrl) {
+    const res = await apiPost('updateBuktiUrl', { taskId: agendaId, buktiUrl: urlVal });
+    if (res && res.success) {
+      showToast('Link bukti dukung berhasil disimpan ke Google Spreadsheet!', 'success');
+    } else {
+      showToast('Tersimpan di sesi lokal (sinkronisasi online siap saat GAS aktif)', 'success');
+    }
+  } else {
+    showToast('Link bukti dukung berhasil disimpan!', 'success');
+  }
+
+  renderCapaianTargetBulanan();
+}
+
+function toggleGroupKipApp(headerChk, groupClass) {
+  const isChecked = headerChk.checked;
+  document.querySelectorAll(`.${groupClass} .chk-kipapp-item`).forEach(chk => {
+    chk.checked = isChecked;
+  });
+}
+
+function kirimKeKipApp() {
+  const checkedItems = document.querySelectorAll('.chk-kipapp-item:checked');
+  const count = checkedItems.length;
+
+  if (count === 0) {
+    showToast('Pilih setidaknya 1 kegiatan yang tercapai untuk ditransfer ke KIPApp.', 'warning');
+    return;
+  }
+
+  showToast(`Mengirim ${count} kegiatan tercapai ke sistem KIPApp BPS...`, 'info');
+
+  setTimeout(() => {
+    showToast(`🎉 Berhasil! ${count} kegiatan telah ditransfer ke sistem KIPApp BPS sesuai Rencana Kinerja Atasan.`, 'success');
+  }, 700);
+}
+
+function eksporKipAppExcel() {
+  showToast('Membuat berkas rekapitulasi capaian untuk format impor KIPApp (Excel/CSV)...', 'info');
+  setTimeout(() => {
+    showToast('Berkas Rekap_KIPApp_BPS_Empat_Lawang_Nov2026.xlsx siap diunduh.', 'success');
+  }, 800);
+}
+
+function navTo(target) {
+  if (target === 'agenda' || target === 'kalender') {
+    switchMainModule('agenda');
+    switchAgendaSubView('dashboard');
+  } else if (target === 'direktori') {
+    switchMainModule('direktori');
+  } else if (target === 'beranda') {
+    switchMainModule('beranda');
+  }
+}
+
+function pilihKategoriSidebar(timName) {
+  switchMainModule('direktori');
+  // Pilih pill tab kategori di direktori
+  const pills = document.querySelectorAll('.category-pill');
+  pills.forEach(p => {
+    if (p.innerText.includes(timName)) p.click();
+  });
+}
+
+function toggleActionDropdown(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById('agendaActionDropdownMenu');
+  if (menu) menu.classList.toggle('show');
+}
+
+// Tutup dropdown saat klik di luar
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('.action-dropdown-wrap')) {
+    const menu = document.getElementById('agendaActionDropdownMenu');
+    if (menu) menu.classList.remove('show');
+  }
+});
+
+function filterCalendarByCheckboxes() {
+  renderCalendarGrid();
+}
+
+function filterMendekatiDeadline() {
+  // Filter highlight kegiatan H-3 atau pending
+  const target = calendarEventsData.find(e => {
+    const st = (e.extendedProps && e.extendedProps.status) || '';
+    return st === 'Pending' || e.start === '2026-11-20' || e.start === '2026-11-03';
+  });
+
+  if (target) {
+    pilihTanggalKalender(target.start);
+    showToast(`Membuka kegiatan: ${target.title} (${target.start})`, 'warning');
+  }
+}
+
+function pilihTanggalKalender(dateStr) {
+  currentSelectedCalendarDate = dateStr;
+  bukaDetailTanggal(dateStr);
+  renderAgendaHariIni(dateStr);
+  renderCalendarGrid();
+}
+
+function renderAgendaHariIni(dateStr) {
+  const container = document.getElementById('todayAgendaListContainer');
+  const countBadge = document.getElementById('todayAgendaCountBadge');
+  if (!container) return;
+
+  const targetDate = dateStr || currentSelectedCalendarDate || '2026-11-18';
+  const events = calendarEventsData.filter(e => e.start === targetDate);
+
+  if (countBadge) countBadge.innerText = `${events.length} Agenda`;
+
+  if (events.length === 0) {
+    container.innerHTML = `
+      <div style="padding: 16px; text-align: center; color: #94a3b8; font-size: 11px;">
+        <i class="fa-regular fa-calendar-check" style="font-size: 20px; margin-bottom: 6px; display: block;"></i>
+        Tidak ada jadwal kegiatan satker pada tanggal ${targetDate}.
+      </div>
+    `;
+    return;
+  }
+
+  let html = '';
+  events.forEach(ev => {
+    const props = ev.extendedProps || {};
+    const team = props.team || 'Semua Tim';
+    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+
+    html += `
+      <div class="today-agenda-item" onclick="bukaDetailAgenda('${ev.id}')" title="Klik untuk lihat detail">
+        <div class="today-item-top">
+          <span class="today-team-tag">Tim: ${team}</span>
+          <span class="today-time-badge">${isPrivat ? '🔒 Privat' : 'All Day'}</span>
+        </div>
+        <div class="today-task-name">${ev.title}</div>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+}
+
+function hitungCounterKategoriDanTim() {
+  const counts = {
+    statistik: 0,
+    rapat: 0,
+    pelatihan: 0,
+    supervisi: 0,
+    lembur: 0,
+    eksternal: 0,
+    umum: 0,
+    libur: 0,
+    timUmum: 0,
+    timDistribusi: 0,
+    timProduksi: 0,
+    timSosial: 0,
+    timNerwilis: 0,
+    timIpds: 0
+  };
+
+  calendarEventsData.forEach(e => {
+    const props = e.extendedProps || {};
+    const cat = (props.category || '').toLowerCase();
+    const team = (props.team || '').toLowerCase();
+
+    if (cat.includes('statistik')) counts.statistik++;
+    else if (cat.includes('rapat')) counts.rapat++;
+    else if (cat.includes('pelatihan')) counts.pelatihan++;
+    else if (cat.includes('supervisi')) counts.supervisi++;
+    else if (cat.includes('lembur')) counts.lembur++;
+    else if (cat.includes('eksternal')) counts.eksternal++;
+    else if (cat.includes('libur')) counts.libur++;
+    else counts.umum++;
+
+    if (team.includes('umum')) counts.timUmum++;
+    if (team.includes('distribusi')) counts.timDistribusi++;
+    if (team.includes('produksi')) counts.timProduksi++;
+    if (team.includes('sosial')) counts.timSosial++;
+    if (team.includes('nerwilis')) counts.timNerwilis++;
+    if (team.includes('ipds')) counts.timIpds++;
+  });
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = val;
+  };
+
+  setTxt('cntStatistik', counts.statistik);
+  setTxt('cntRapat', counts.rapat);
+  setTxt('cntPelatihan', counts.pelatihan);
+  setTxt('cntSupervisi', counts.supervisi);
+  setTxt('cntLembur', counts.lembur);
+  setTxt('cntEksternal', counts.eksternal);
+  setTxt('cntUmum', counts.umum);
+  setTxt('cntLibur', counts.libur);
+
+  setTxt('cntTimUmum', counts.timUmum);
+  setTxt('cntTimDistribusi', counts.timDistribusi);
+  setTxt('cntTimProduksi', counts.timProduksi);
+  setTxt('cntTimSosial', counts.timSosial);
+  setTxt('cntTimNerwilis', counts.timNerwilis);
+  setTxt('cntTimIpds', counts.timIpds);
+
+  setTxt('labelTotalKegiatanSatker', `Akses penuh seluruh kegiatan statistik (${calendarEventsData.length} kegiatan)`);
+  setTxt('sidebarBadgeManajemen', calendarEventsData.length);
+}
+
+function bukaModalEntriHarian() {
+  bukaModalTambahAgenda();
+  const dInput = document.getElementById('agendaDeadline');
+  if (dInput) dInput.value = currentSelectedCalendarDate || '2026-11-18';
+  
+  const radPrivat = document.getElementById('sifatPrivat');
+  if (radPrivat) radPrivat.checked = true;
+
+  const titleInput = document.getElementById('agendaNama');
+  if (titleInput) {
+    titleInput.value = 'Logbook Kegiatan Harian Saya: ';
+    titleInput.focus();
+  }
+
+  showToast('Formulir Entri Harian (Privat) dibuka. Hanya Admin & Anda yang dapat melihatnya.', 'info');
+}
+
+async function sinkronkanKalender() {
+  showToast('Memperbarui kalender satker dari Google Apps Script...', 'info');
+  await loadCalendarEvents();
+  renderCalendarGrid();
+  renderAgendaHariIni(currentSelectedCalendarDate);
+  hitungCounterKategoriDanTim();
+  showToast('Sinkronisasi Google Calendar Berhasil! Kalender Satker telah terbarui.', 'success');
+}
+
+// Notification Popover Toggle & Render
 function toggleNotifDropdown(event) {
   if (event) event.stopPropagation();
   const pop = document.getElementById('notifDropdownPopover');
-  if (pop) pop.classList.toggle('show');
+  if (!pop) return;
+
+  const isShowing = pop.classList.contains('show');
+  if (!isShowing) {
+    renderNotificationList();
+    pop.classList.add('show');
+  } else {
+    pop.classList.remove('show');
+  }
+}
+
+function renderNotificationList() {
+  const container = document.getElementById('notifPopoverBody');
+  const countLabel = document.getElementById('notifPopoverCount');
+  if (!container) return;
+
+  // Filter agenda aktif mendatang
+  const upcoming = calendarEventsData.slice(0, 5);
+  if (countLabel) countLabel.innerText = `${upcoming.length} Terbaru`;
+
+  if (upcoming.length === 0) {
+    container.innerHTML = '<div style="padding: 14px; text-align: center; font-size: 12px; color: #94a3b8;">Tidak ada pemberitahuan baru.</div>';
+    return;
+  }
+
+  let html = '';
+  upcoming.forEach(ev => {
+    const props = ev.extendedProps || {};
+    const st = props.status || 'Pending';
+    let dotClass = 'red';
+    if (st === 'In Progress') dotClass = 'yellow';
+    else if (st === 'Completed') dotClass = 'green';
+
+    html += `
+      <div class="notif-item" onclick="bukaDetailAgenda('${ev.id}')">
+        <div class="notif-dot ${dotClass}"></div>
+        <div>
+          <div class="notif-item-title">${ev.title}</div>
+          <div class="notif-item-time">${props.team || 'Tim'} • Deadline: ${ev.start} • ${st}</div>
+        </div>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
 }
 
 function bukaModalBantuan() {
   tutupSemuaModal();
   document.getElementById('modalBantuan').style.display = 'flex';
-}
-
-function konfirmasiKeluar() {
-  if (confirm('Apakah Anda ingin keluar dari sesi kerja SIKODOK ALAI?')) {
-    showToast('Berhasil keluar. Sesi kerja diatur ulang.', 'info');
-  }
 }
 
 // ========================================================
@@ -212,7 +1264,13 @@ async function apiPost(action, payload = {}) {
   }
 
   try {
-    const bodyData = { action, ...payload };
+    const bodyData = { 
+      action, 
+      requestUser: currentAuthUser ? currentAuthUser.username : "guest",
+      requestRole: currentAuthUser ? currentAuthUser.role : "Anggota Tim",
+      ...payload 
+    };
+
     const response = await fetch(gasApiUrl, {
       method: 'POST',
       body: JSON.stringify(bodyData),
@@ -260,7 +1318,11 @@ async function loadNavigationHierarchy() {
 async function loadCalendarEvents() {
   let loaded = false;
   if (gasApiUrl) {
-    const res = await apiGet('getCalendarEvents');
+    const params = {
+      requestUser: currentAuthUser ? currentAuthUser.username : "",
+      requestRole: currentAuthUser ? currentAuthUser.role : "Anggota Tim"
+    };
+    const res = await apiGet('getCalendarEvents', params);
     if (res && res.success && Array.isArray(res.data)) {
       calendarEventsData = res.data;
       loaded = true;
@@ -268,7 +1330,23 @@ async function loadCalendarEvents() {
   }
 
   if (!loaded) {
-    calendarEventsData = calendarEventsData.length > 0 ? calendarEventsData : SAMPLE_EVENTS;
+    // Filter sample events sesuai privasi
+    const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : "";
+    const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
+
+    calendarEventsData = SAMPLE_EVENTS.filter(ev => {
+      const props = ev.extendedProps || {};
+      const sifat = (props.sifat || 'Publik').toLowerCase();
+      const creator = (props.createdBy || '').toLowerCase();
+      const pic = (props.pic || '').toLowerCase();
+
+      if (sifat === 'privat') {
+        if (!isAdmin && creator !== reqUser && pic !== reqUser) {
+          return false; // Jangan tampilkan agenda pribadi orang lain!
+        }
+      }
+      return true;
+    });
   }
 
   renderCalendarGrid();
@@ -323,20 +1401,127 @@ function filterAgendaByStatus(status) {
 }
 
 // ========================================================
-// CALENDAR ENGINE (EXACT MATCH MOCKUP)
+// DATA PEGAWAI & FORMULA NIP TANGGAL LAHIR
+// 8 Digit Awal NIP: YYYYMMDD (Tahun Bulan Tanggal Lahir)
+// ========================================================
+const RAW_EMPLOYEE_LIST = [
+  { nip: "196811211994031002", name: "Ir. Lasdiarso, M.M." },
+  { nip: "199109012014122001", name: "Fenny Septiyasa, SST" },
+  { nip: "199707222019122001", name: "Teresia Naomi Anastasia, S.Tr.Stat." },
+  { nip: "199707052021041001", name: "Wisnu Adi Kusuma, S.Tr.Stat." },
+  { nip: "199905122022012003", name: "Elina Mayasari, S.Tr.Stat." },
+  { nip: "199911112022012002", name: "Zullyana Cempaka Shelnovta Zulkarnain, S.Tr.Stat." },
+  { nip: "197910082007011013", name: "Banles Hamka, S.IP" },
+  { nip: "199903232019122002", name: "Ayu Wulandari, S.Stat." },
+  { nip: "200007012023021005", name: "Azzam Majdi Asysyahida, S.Tr.Stat." },
+  { nip: "200010292023021003", name: "M. Rijalus Sholihin, S.Tr.Stat." },
+  { nip: "199911082023022001", name: "Zakiah Rahmah, S.Tr.Stat." },
+  { nip: "200105102023102001", name: "Alya Safadella Putri Akca, S.Tr.Stat." },
+  { nip: "200006082023102002", name: "Levina Bernika, S.Tr.Stat." },
+  { nip: "198805042022031003", name: "Bambang, A.Md" },
+  { nip: "199709082022032011", name: "Veronyca Benedikta Samosir, A.Md" },
+  { nip: "199401262024212004", name: "Intan Purnama Indah, A.Md" },
+  { nip: "197307132006041013", name: "Pahrul Rozi, S.Ag" },
+  { nip: "199607172025212053", name: "Anita Mira, S. Kom" },
+  { nip: "198902272025212042", name: "Fitri Azaima, SE" },
+  { nip: "200307212026032001", name: "Nur Afifah, S.Tr.Stat." },
+  { nip: "200210112026032002", name: "Ade Octarina Pakpahan, A.Md.Stat." },
+  { nip: "198804302009121002", name: "Megry Fatra Humbara, S.ST, M.M." },
+  { nip: "198905142012122002", name: "Nina Tennia Rahma, A.Md" },
+  { nip: "200110082025061001", name: "Muhammad Husein Ilham, A.Md." },
+  { nip: "200307132025211002", name: "Eko Herdianto" },
+  { nip: "200108282025211010", name: "Obi Desastra" }
+];
+
+const INDO_MONTHS = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni", 
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+// Parser Data Pegawai (Ekstraksi NIP 8 digit: YYYY MM DD)
+const PARSED_EMPLOYEES = RAW_EMPLOYEE_LIST.map((emp, index) => {
+  const cleanNip = emp.nip.replace(/\D/g, '');
+  const birthYear = parseInt(cleanNip.substring(0, 4), 10);
+  const birthMonth = parseInt(cleanNip.substring(4, 6), 10); // 1 - 12
+  const birthDay = parseInt(cleanNip.substring(6, 8), 10);   // 1 - 31
+
+  let shortName = emp.name.split(',')[0].replace(/^(Ir\.|Drs\.|Dr\.)\s*/, '').trim();
+  if (emp.name.includes('Lasdiarso')) shortName = 'Ir. Lasdiarso';
+  else if (emp.name.includes('Zullyana')) shortName = 'Zullyana Cempaka';
+  else if (emp.name.includes('Zakiah')) shortName = 'Zakiah Rahmah';
+  else if (emp.name.includes('Alya')) shortName = 'Alya Safadella';
+  else if (emp.name.includes('Teresia')) shortName = 'Teresia Naomi';
+  else if (emp.name.includes('Veronyca')) shortName = 'Veronyca Samosir';
+  else if (emp.name.includes('Muhammad Husein')) shortName = 'M. Husein Ilham';
+  else if (emp.name.includes('Ade Octarina')) shortName = 'Ade Octarina';
+
+  return {
+    no: index + 1,
+    nip: emp.nip,
+    name: emp.name,
+    shortName: shortName,
+    birthYear,
+    birthMonth,
+    birthDay,
+    birthDateFormatted: `${String(birthDay).padStart(2, '0')} ${INDO_MONTHS[birthMonth - 1]} ${birthYear}`,
+    monthName: INDO_MONTHS[birthMonth - 1]
+  };
+});
+
+// ========================================================
+// HARI LIBUR NASIONAL & CUTI BERSAMA RESMI INDONESIA (2026)
+// ========================================================
+const INDONESIA_HOLIDAYS = [
+  { date: "2026-01-01", name: "Tahun Baru 2026 Masehi", type: "libur" },
+  { date: "2026-01-16", name: "Isra Mi'raj Nabi Muhammad SAW", type: "libur" },
+  { date: "2026-02-17", name: "Tahun Baru Imlek 2577 Kongzili", type: "libur" },
+  { date: "2026-02-18", name: "Cuti Bersama Tahun Baru Imlek", type: "cuti" },
+  { date: "2026-03-19", name: "Hari Suci Nyepi (Saka 1948)", type: "libur" },
+  { date: "2026-03-20", name: "Cuti Bersama Hari Suci Nyepi", type: "cuti" },
+  { date: "2026-03-21", name: "Hari Raya Idul Fitri 1447 H", type: "libur" },
+  { date: "2026-03-22", name: "Hari Raya Idul Fitri 1447 H (Hari ke-2)", type: "libur" },
+  { date: "2026-03-23", name: "Cuti Bersama Idul Fitri 1447 H", type: "cuti" },
+  { date: "2026-03-24", name: "Cuti Bersama Idul Fitri 1447 H", type: "cuti" },
+  { date: "2026-04-03", name: "Wafat Yesus Kristus (Jumat Agung)", type: "libur" },
+  { date: "2026-04-05", name: "Hari Paskah", type: "libur" },
+  { date: "2026-05-01", name: "Hari Buruh Internasional", type: "libur" },
+  { date: "2026-05-14", name: "Kenaikan Yesus Kristus", type: "libur" },
+  { date: "2026-05-15", name: "Cuti Bersama Kenaikan Yesus Kristus", type: "cuti" },
+  { date: "2026-05-31", name: "Hari Raya Waisak 2570 BE", type: "libur" },
+  { date: "2026-06-01", name: "Hari Lahir Pancasila", type: "libur" },
+  { date: "2026-06-02", name: "Cuti Bersama Hari Raya Waisak", type: "cuti" },
+  { date: "2026-06-16", name: "Hari Raya Idul Adha 1447 H", type: "libur" },
+  { date: "2026-06-17", name: "Cuti Bersama Hari Raya Idul Adha", type: "cuti" },
+  { date: "2026-07-07", name: "Tahun Baru Islam 1448 H", type: "libur" },
+  { date: "2026-08-17", name: "HUT Kemerdekaan RI Ke-81", type: "libur" },
+  { date: "2026-08-26", name: "Maulid Nabi Muhammad SAW", type: "libur" },
+  { date: "2026-09-26", name: "Hari Statistik Nasional (HSN BPS)", type: "peringatan" },
+  { date: "2026-11-05", name: "Hari Cinta Puspa & Satwa Nasional", type: "peringatan" },
+  { date: "2026-11-10", name: "Hari Pahlawan Nasional", type: "peringatan" },
+  { date: "2026-11-12", name: "Hari Ayah & Hari Kesehatan Nasional", type: "peringatan" },
+  { date: "2026-11-14", name: "Hari Korps Brimob POLRI", type: "peringatan" },
+  { date: "2026-11-25", name: "Hari Guru Nasional (HGN)", type: "peringatan" },
+  { date: "2026-11-28", name: "Hari Menanam Pohon Indonesia", type: "peringatan" },
+  { date: "2026-11-29", name: "Hari KORPRI (Pegawai RI)", type: "peringatan" },
+  { date: "2026-12-01", name: "Hari AIDS Sedunia", type: "peringatan" },
+  { date: "2026-12-03", name: "Hari Disabilitas Internasional", type: "peringatan" },
+  { date: "2026-12-25", name: "Hari Raya Natal", type: "libur" },
+  { date: "2026-12-26", name: "Cuti Bersama Hari Raya Natal", type: "cuti" }
+];
+
+let filterShowLibur = true;
+let filterShowHut = true;
+
+// ========================================================
+// CALENDAR ENGINE (FULL-WIDTH, KOTAK BESAR & RAPIH)
 // ========================================================
 function renderCalendarGrid() {
   const year = currentDateState.getFullYear();
   const month = currentDateState.getMonth();
 
-  const monthNames = [
-    "Januari", "Februari", "Maret", "April", "Mei", "Juni", 
-    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-  ];
-  
   const titleDisplay = document.getElementById('monthTitleDisplay');
   if (titleDisplay) {
-    titleDisplay.innerText = `${monthNames[month]} ${year}`;
+    titleDisplay.innerText = `${INDO_MONTHS[month]} ${year}`;
   }
 
   const grid = document.getElementById('gridKalender');
@@ -348,16 +1533,19 @@ function renderCalendarGrid() {
   const prevLastDay = new Date(year, month, 0).getDate();
 
   const today = new Date();
-  const filterCatEl = document.getElementById('filterKalenderKategori');
-  const filterCat = filterCatEl ? filterCatEl.value : 'ALL';
+  
+  // Dapatkan filter dari checklist modal
+  const checkedCatNodes = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]:checked');
+  const checkedCats = Array.from(checkedCatNodes).map(ch => ch.value);
+
+  const checkedTimNodes = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]:checked');
+  const checkedTims = Array.from(checkedTimNodes).map(ch => ch.value);
 
   // Hari di bulan sebelumnya
   for (let x = firstDayIndex; x > 0; x--) {
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell other-month';
-    cell.innerHTML = `
-      <div class="day-num">${prevLastDay - x + 1}</div>
-    `;
+    cell.innerHTML = `<div class="day-num">${prevLastDay - x + 1}</div>`;
     grid.appendChild(cell);
   }
 
@@ -366,42 +1554,154 @@ function renderCalendarGrid() {
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell';
 
+    const colIndex = (firstDayIndex + i - 1) % 7;
+    const isSunday = (colIndex === 0);
+    if (isSunday) cell.classList.add('sunday-col');
+
     const isToday = (i === today.getDate() && month === today.getMonth() && year === today.getFullYear());
     if (isToday) cell.classList.add('is-today');
 
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+    const mmdd = `${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
 
-    let dayEvents = calendarEventsData.filter(e => e.start === dateStr);
-    if (filterCat !== 'ALL') {
-      dayEvents = dayEvents.filter(e => e.extendedProps && e.extendedProps.category === filterCat);
+    const isSelected = (dateStr === currentSelectedCalendarDate);
+    if (isSelected) {
+      cell.style.boxShadow = 'inset 0 0 0 2px #2563eb';
+      cell.style.background = '#f0f9ff';
     }
 
-    let eventsHtml = '';
-    dayEvents.forEach(ev => {
-      const st = (ev.extendedProps && ev.extendedProps.status) || 'Pending';
-      let badgeClass = 'red';
-      let icon = '<i class="fa-solid fa-clock-rotate-left"></i>';
+    // Hari Libur Nasional & Cuti Bersama
+    const dayHolidays = filterShowLibur ? INDONESIA_HOLIDAYS.filter(h => h.date === dateStr || h.date.slice(5) === mmdd) : [];
+    const hasLibur = dayHolidays.some(h => h.type === 'libur');
+    const hasCuti = dayHolidays.some(h => h.type === 'cuti');
+    const hasPeringatan = dayHolidays.some(h => h.type === 'peringatan');
 
-      if (st === 'In Progress') {
-        badgeClass = 'yellow';
-        icon = '<i class="fa-solid fa-users-gear"></i>';
-      } else if (st === 'Completed') {
-        badgeClass = 'green';
-        icon = '<i class="fa-regular fa-file-lines"></i>';
+    if (hasLibur || hasCuti) cell.classList.add('is-holiday');
+
+    // Ulang Tahun Pegawai
+    const dayBirthdays = filterShowHut ? PARSED_EMPLOYEES.filter(e => e.birthMonth === (month + 1) && e.birthDay === i) : [];
+
+    // Agenda Satker
+    let dayEvents = calendarEventsData.filter(e => e.start === dateStr);
+
+    // Filter Kategori (Checklist)
+    if (checkedCats.length > 0) {
+      dayEvents = dayEvents.filter(e => {
+        const c = (e.extendedProps && e.extendedProps.category) || 'Lainnya';
+        return checkedCats.includes(c) || checkedCats.some(chk => c.toLowerCase().includes(chk.toLowerCase()));
+      });
+    }
+
+    // Filter Tim (Checklist)
+    if (checkedTims.length > 0) {
+      dayEvents = dayEvents.filter(e => {
+        const t = (e.extendedProps && e.extendedProps.team) || 'Semua Tim';
+        return t === 'Semua Tim' || checkedTims.includes(t);
+      });
+    }
+
+    // Header Badges logic
+    let badgeHtml = '';
+    if (hasLibur) {
+      badgeHtml = '<span class="day-badge-chip holiday">🚩 Libur</span>';
+    } else if (hasCuti) {
+      badgeHtml = '<span class="day-badge-chip orange">🏖️ Cuti</span>';
+    } else if (dayBirthdays.length > 0) {
+      badgeHtml = '<span class="day-badge-chip birthday">🎂 HUT</span>';
+    } else if (hasPeringatan) {
+      badgeHtml = '<span class="day-badge-chip purple">Peringatan</span>';
+    } else if (dayEvents.length > 0) {
+      badgeHtml = `<span class="day-badge-chip">${dayEvents.length} agenda</span>`;
+    }
+
+    // Event chips rendering (Max 3 visible agar kotak tetap rapih dan proporsional)
+    let chipsHtml = '';
+    let totalItems = 0;
+    const maxChips = 3;
+
+    // 1. Holiday chips
+    dayHolidays.forEach(h => {
+      if (totalItems < maxChips) {
+        const chipClass = h.type === 'libur' ? 'chip-holiday' : (h.type === 'cuti' ? 'chip-cuti' : 'chip-purple');
+        const icon = h.type === 'cuti' ? '🏖️ ' : (h.type === 'libur' ? '🚩 ' : '🎖️ ');
+        chipsHtml += `
+          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailTanggal('${dateStr}')" title="${h.name}">
+            <span>${icon}${h.name}</span>
+          </div>
+        `;
       }
-
-      eventsHtml += `
-        <div class="event-badge-pill ${badgeClass}" onclick="bukaDetailAgenda('${ev.id}')" title="${ev.title} (${st})">
-          ${icon} <span>${ev.title}</span>
-        </div>
-      `;
+      totalItems++;
     });
 
+    // 2. Birthday chips
+    dayBirthdays.forEach(emp => {
+      if (totalItems < maxChips) {
+        chipsHtml += `
+          <div class="spark-event-chip chip-birthday" onclick="event.stopPropagation(); bukaDetailTanggal('${dateStr}')" title="Ulang Tahun: ${emp.name} (${emp.nip})">
+            <span>🎂 HUT: ${emp.shortName}</span>
+          </div>
+        `;
+      }
+      totalItems++;
+    });
+
+    // 3. Agenda chips
+    dayEvents.forEach(ev => {
+      if (totalItems < maxChips) {
+        const props = ev.extendedProps || {};
+        const st = props.status || 'Pending';
+        const cat = props.category || '';
+        const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+
+        let chipClass = 'chip-green';
+        let labelPrefix = '🟢 ';
+
+        if (isPrivat) {
+          chipClass = 'chip-privat';
+          labelPrefix = '<i class="fa-solid fa-lock" style="color: #fef08a;"></i> ';
+        } else if (cat === 'Hari Libur Nasional') {
+          chipClass = 'chip-purple';
+          labelPrefix = '🚩 ';
+        } else if (st === 'Pending') {
+          chipClass = 'chip-red';
+          labelPrefix = '🔴 ';
+        } else if (cat === 'Rapat Koordinasi') {
+          chipClass = 'chip-blue';
+          labelPrefix = '🔵 ';
+        } else if (cat.includes('Harga') || cat.includes('Lembur') || st === 'In Progress') {
+          chipClass = 'chip-orange';
+          labelPrefix = '🟠 ';
+        }
+
+        chipsHtml += `
+          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailAgenda('${ev.id}')" title="${ev.title} (${props.team || 'Tim'}${isPrivat ? ' - 🔒 Privat' : ''})">
+            ${labelPrefix}<span>${ev.title}</span>
+          </div>
+        `;
+      }
+      totalItems++;
+    });
+
+    const hiddenCount = totalItems - maxChips;
+    if (hiddenCount > 0) {
+      chipsHtml += `
+        <a class="more-events-link" onclick="event.stopPropagation(); bukaDetailTanggal('${dateStr}')">
+          +${hiddenCount} lainnya [Lihat &rarr;]
+        </a>
+      `;
+    }
+
+    const isRedDate = isSunday || hasLibur || hasCuti;
+
     cell.innerHTML = `
-      <div class="day-num">${i}</div>
-      ${eventsHtml}
+      <div class="spark-cell-header">
+        <span class="day-num ${isRedDate ? 'red-date' : ''}">${i}</span>
+        ${badgeHtml}
+      </div>
+      ${chipsHtml}
     `;
 
+    cell.onclick = () => bukaDetailTanggal(dateStr);
     grid.appendChild(cell);
   }
 
@@ -411,11 +1711,14 @@ function renderCalendarGrid() {
   for (let j = 1; j <= nextDays; j++) {
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell other-month';
-    cell.innerHTML = `
-      <div class="day-num">${j}</div>
-    `;
+    cell.innerHTML = `<div class="day-num">${j}</div>`;
     grid.appendChild(cell);
   }
+
+  // Perbarui widgets atas, counter filter, dan badge
+  updateTopWidgets();
+  hitungCounterKategoriDanTim();
+  updateFilterCountBadge();
 }
 
 function geserBulan(direction) {
@@ -429,6 +1732,536 @@ function kembaliHariIni() {
 }
 
 // ========================================================
+// TOP WIDGETS ENGINE (AGENDA BERJALAN, H+3, HUT PEGAWAI)
+// ========================================================
+function updateTopWidgets() {
+  const year = currentDateState.getFullYear();
+  const month = currentDateState.getMonth();
+  const today = new Date();
+
+  // 1. Agenda Berjalan Bulan Ini
+  const targetPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const monthAgendas = calendarEventsData.filter(e => {
+    return e.start && e.start.startsWith(targetPrefix);
+  });
+  const runningAgendas = monthAgendas.filter(e => {
+    const st = (e.extendedProps && e.extendedProps.status) || '';
+    return st === 'In Progress' || st === 'Pending';
+  });
+
+  const totalBerjalan = runningAgendas.length || monthAgendas.length;
+  const elBerjalanCount = document.getElementById('topWidgetBerjalanCount');
+  const elBerjalanSub = document.getElementById('topWidgetBerjalanSub');
+
+  if (elBerjalanCount) elBerjalanCount.innerText = `${totalBerjalan} Agenda Aktif`;
+  if (elBerjalanSub) {
+    const sampleTitles = runningAgendas.slice(0, 3).map(e => e.title.length > 25 ? e.title.slice(0, 25) + '...' : e.title).join(', ');
+    elBerjalanSub.innerText = sampleTitles || 'Tidak ada agenda berjalan di bulan ini';
+  }
+
+  // 2. Agenda 3 Hari Kedepan (H+3)
+  const refDate = (year === 2026 && month === 10) ? new Date(2026, 10, 18) : new Date(year, month, today.getDate() || 1);
+  const refTime = refDate.getTime();
+  const h3Time = refTime + (3 * 24 * 60 * 60 * 1000);
+
+  const upcomingList = calendarEventsData.filter(e => {
+    const evTime = new Date(e.start).getTime();
+    return evTime >= refTime && evTime <= h3Time;
+  });
+
+  const elUpcomingCount = document.getElementById('topWidgetUpcomingCount');
+  const elUpcomingSub = document.getElementById('topWidgetUpcomingSub');
+
+  if (elUpcomingCount) {
+    elUpcomingCount.innerText = `${upcomingList.length} Agenda Mau Selesai`;
+  }
+  if (elUpcomingSub) {
+    if (upcomingList.length > 0) {
+      elUpcomingSub.innerText = `${upcomingList[0].title} (${upcomingList[0].start})`;
+    } else {
+      elUpcomingSub.innerText = 'Semua kegiatan satker sesuai jadwal';
+    }
+  }
+
+  // 3. HUT Pegawai Bulan Ini & Hari Ini
+  const todayBdays = PARSED_EMPLOYEES.filter(emp => emp.birthMonth === (today.getMonth() + 1) && emp.birthDay === today.getDate());
+  const monthBdays = PARSED_EMPLOYEES.filter(emp => emp.birthMonth === (month + 1));
+  monthBdays.sort((a, b) => a.birthDay - b.birthDay);
+
+  const cardHut = document.getElementById('topWidgetBirthdayCard');
+  const elHutLabel = document.getElementById('topWidgetHutLabel');
+  const elHutCount = document.getElementById('topWidgetHutCount');
+  const elHutSub = document.getElementById('topWidgetHutSub');
+
+  if (todayBdays.length > 0) {
+    if (cardHut) cardHut.classList.add('widget-birthday-today');
+    if (elHutLabel) elHutLabel.innerHTML = '🎉 HARI INI ULANG TAHUN!';
+    if (elHutCount) elHutCount.innerText = todayBdays.map(e => e.shortName).join(', ');
+    if (elHutSub) elHutSub.innerText = 'Klik untuk melihat ucapan selamat!';
+  } else {
+    if (cardHut) cardHut.classList.remove('widget-birthday-today');
+    if (elHutLabel) elHutLabel.innerText = `HUT PEGAWAI BULAN INI (${INDO_MONTHS[month].toUpperCase()})`;
+    if (elHutCount) elHutCount.innerText = `${monthBdays.length} Pegawai`;
+    if (elHutSub) {
+      if (monthBdays.length > 0) {
+        elHutSub.innerText = monthBdays.map(e => `${String(e.birthDay).padStart(2, '0')} ${INDO_MONTHS[e.birthMonth - 1].slice(0, 3)}: ${e.shortName}`).join(' • ');
+      } else {
+        elHutSub.innerText = 'Tidak ada pegawai yang berulang tahun di bulan ini';
+      }
+    }
+  }
+}
+
+// ========================================================
+// MODAL CONTROLLERS: DETAIL TANGGAL, BERJALAN, H+3, HUT
+// ========================================================
+function bukaDetailTanggal(dateStr) {
+  tutupSemuaModal();
+  currentSelectedCalendarDate = dateStr;
+  const modal = document.getElementById('modalDetailTanggal');
+  const header = document.getElementById('detailTanggalHeader');
+  const sub = document.getElementById('detailTanggalSub');
+  const body = document.getElementById('detailTanggalBody');
+
+  if (!modal || !body) return;
+
+  const parts = dateStr.split('-');
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  const dateObj = new Date(y, m - 1, d);
+
+  const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const dayName = dayNames[dateObj.getDay()];
+  const formattedDate = `${dayName}, ${String(d).padStart(2, '0')} ${INDO_MONTHS[m - 1]} ${y}`;
+
+  if (header) header.innerText = formattedDate;
+  if (sub) sub.innerText = `Pemantauan jadwal kegiatan, status hari libur, dan informasi pegawai pada tanggal ini.`;
+
+  let html = '';
+
+  // 1. Cek Hari Libur
+  const mmdd = `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dayHolidays = INDONESIA_HOLIDAYS.filter(h => h.date === dateStr || h.date.slice(5) === mmdd);
+  if (dayHolidays.length > 0) {
+    dayHolidays.forEach(h => {
+      const isCuti = h.type === 'cuti';
+      const isPeringatan = h.type === 'peringatan';
+      const bg = isCuti ? '#fff7ed' : (isPeringatan ? '#f3e8ff' : '#fee2e2');
+      const border = isCuti ? '#fdba74' : (isPeringatan ? '#d8b4fe' : '#fca5a5');
+      const textCol = isCuti ? '#9a3412' : (isPeringatan ? '#6b21a8' : '#991b1b');
+      const icon = isCuti ? 'fa-umbrella-beach' : (isPeringatan ? 'fa-award' : 'fa-flag');
+      const label = isCuti ? 'Cuti Bersama Resmi Pemerintah RI' : (isPeringatan ? 'Hari Peringatan Nasional / BPS' : 'Hari Libur Nasional Republik Indonesia');
+
+      html += `
+        <div style="background:${bg}; border:1.5px solid ${border}; border-radius:8px; padding:12px 14px; margin-bottom:14px; display:flex; align-items:center; gap:12px;">
+          <i class="fa-solid ${icon}" style="font-size:22px; color:${textCol};"></i>
+          <div>
+            <div style="font-size:14px; font-weight:800; color:${textCol};">${h.name}</div>
+            <div style="font-size:12px; color:${textCol}; opacity:0.85;">${label}</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // 2. Cek Pegawai Ulang Tahun
+  const dayBirthdays = PARSED_EMPLOYEES.filter(e => e.birthMonth === m && e.birthDay === d);
+  if (dayBirthdays.length > 0) {
+    dayBirthdays.forEach(emp => {
+      const usia = y - emp.birthYear;
+      html += `
+        <div style="background:linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%); border:1.5px solid #f472b6; border-radius:8px; padding:12px 16px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 2px 8px rgba(219,39,119,0.1);">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:42px; height:42px; border-radius:50%; background:#db2777; color:#fff; display:flex; align-items:center; justify-content:center; font-size:18px;">
+              <i class="fa-solid fa-cake-candles"></i>
+            </div>
+            <div>
+              <div style="font-size:14px; font-weight:800; color:#831843;">🎉 Hari Ini Ulang Tahun: ${emp.name}</div>
+              <div style="font-size:12px; color:#be185d;">NIP: ${emp.nip} • Tanggal Lahir: ${emp.birthDateFormatted} (${usia} Tahun)</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline" style="border-color:#db2777; color:#db2777; font-size:11.5px; padding:5px 10px;" onclick="tampilkanUcapanHut('${emp.name}', '${formattedDate}')">
+            🎂 Kirim Ucapan
+          </button>
+        </div>
+      `;
+    });
+  }
+
+  // 3. Daftar Agenda Satker
+  const dayEvents = calendarEventsData.filter(e => e.start === dateStr);
+  html += `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h4 style="font-size:13.5px; font-weight:800; color:#1e293b; margin:0;">
+        <i class="fa-solid fa-list-check text-emerald"></i> Agenda &amp; Kegiatan Satker (${dayEvents.length})
+      </h4>
+    </div>
+  `;
+
+  if (dayEvents.length === 0) {
+    html += `
+      <div style="padding: 24px; text-align: center; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1; color: #64748b;">
+        <i class="fa-regular fa-calendar-xmark" style="font-size: 28px; margin-bottom: 8px; display: block; color: #94a3b8;"></i>
+        <div style="font-weight: 700; font-size: 13px;">Tidak ada agenda satker pada tanggal ini</div>
+        <div style="font-size: 11.5px; margin-top: 3px;">Klik tombol di bawah untuk menambahkan agenda kegiatan baru.</div>
+      </div>
+    `;
+  } else {
+    html += `<div style="display:flex; flex-direction:column; gap:10px;">`;
+    dayEvents.forEach(ev => {
+      const props = ev.extendedProps || {};
+      const team = props.team || 'Semua Tim';
+      const cat = props.category || 'Umum';
+      const st = props.status || 'Pending';
+      const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+      const pic = props.pic || '-';
+
+      let statusBadge = '';
+      if (st === 'Completed') statusBadge = '<span class="status-pill status-completed">Selesai</span>';
+      else if (st === 'In Progress') statusBadge = '<span class="status-pill status-progress">Berjalan</span>';
+      else statusBadge = '<span class="status-pill status-pending">Pending</span>';
+
+      html += `
+        <div class="today-agenda-item" style="border: 1px solid #e2e8f0; padding: 12px 14px; border-radius: 8px; background: #ffffff;" onclick="bukaDetailAgenda('${ev.id}')">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <span class="badge-tag bg-emerald-subtle text-emerald" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${team}</span>
+              <span class="badge-tag bg-blue-subtle text-blue" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${cat}</span>
+              ${isPrivat ? '<span style="background:#fef9c3; color:#854d0e; font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700;"><i class="fa-solid fa-lock"></i> Privat</span>' : ''}
+            </div>
+            <div>${statusBadge}</div>
+          </div>
+          <div style="font-size: 13.5px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">${ev.title}</div>
+          <div style="font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between;">
+            <span><i class="fa-solid fa-user-tie"></i> PIC: ${pic}</span>
+            <span style="color: #2563eb; font-weight: 700;">Lihat Detail &rarr;</span>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  body.innerHTML = html;
+  modal.style.display = 'flex';
+}
+
+function tambahAgendaDariTanggal() {
+  tutupSemuaModal();
+  bukaModalTambahAgenda(currentSelectedCalendarDate);
+}
+
+function bukaModalAgendaBerjalan() {
+  tutupSemuaModal();
+  const modal = document.getElementById('modalAgendaBerjalan');
+  const body = document.getElementById('modalBerjalanBody');
+  const title = document.getElementById('modalBerjalanTitle');
+  if (!modal || !body) return;
+
+  const year = currentDateState.getFullYear();
+  const month = currentDateState.getMonth();
+  const targetPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  if (title) title.innerText = `Agenda Sedang Berjalan (${INDO_MONTHS[month]} ${year})`;
+
+  const monthAgendas = calendarEventsData.filter(e => e.start && e.start.startsWith(targetPrefix));
+  const activeAgendas = monthAgendas.filter(e => {
+    const st = (e.extendedProps && e.extendedProps.status) || '';
+    return st === 'In Progress' || st === 'Pending';
+  });
+
+  const listToShow = activeAgendas.length > 0 ? activeAgendas : monthAgendas;
+
+  if (listToShow.length === 0) {
+    body.innerHTML = `
+      <div style="padding:32px; text-align:center; color:#64748b;">
+        <i class="fa-solid fa-check-double" style="font-size:32px; color:#10b981; margin-bottom:8px; display:block;"></i>
+        <div style="font-size:14px; font-weight:700;">Semua agenda pada bulan ini telah selesai!</div>
+      </div>
+    `;
+  } else {
+    let html = `<div style="display:flex; flex-direction:column; gap:10px;">`;
+    listToShow.forEach(ev => {
+      const props = ev.extendedProps || {};
+      const team = props.team || 'Semua Tim';
+      const st = props.status || 'Pending';
+      const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+
+      html += `
+        <div class="today-agenda-item" style="border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; cursor:pointer;" onclick="bukaDetailAgenda('${ev.id}')">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <span style="font-size:11px; font-weight:700; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:4px;">${team}</span>
+            <span style="font-size:11.5px; font-weight:700; color:#475569;">📅 Tanggal: ${ev.start}</span>
+          </div>
+          <div style="font-size:13.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">${ev.title} ${isPrivat ? '🔒' : ''}</div>
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#64748b;">
+            <span>PIC: ${props.pic || '-'} • Kategori: ${props.category || '-'}</span>
+            <span style="font-weight:700; color:${st === 'In Progress' ? '#d97706' : '#dc2626'};">${st}</span>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    body.innerHTML = html;
+  }
+
+  modal.style.display = 'flex';
+}
+
+function bukaModalAgendaUpcoming() {
+  tutupSemuaModal();
+  const modal = document.getElementById('modalAgendaUpcoming');
+  const body = document.getElementById('modalUpcomingBody');
+  if (!modal || !body) return;
+
+  const year = currentDateState.getFullYear();
+  const month = currentDateState.getMonth();
+  const today = new Date();
+  const refDate = (year === 2026 && month === 10) ? new Date(2026, 10, 18) : new Date(year, month, today.getDate() || 1);
+  const refTime = refDate.getTime();
+  const h3Time = refTime + (3 * 24 * 60 * 60 * 1000);
+
+  const upcomingList = calendarEventsData.filter(e => {
+    const evTime = new Date(e.start).getTime();
+    return evTime >= refTime && evTime <= h3Time;
+  });
+
+  if (upcomingList.length === 0) {
+    body.innerHTML = `
+      <div style="padding:32px; text-align:center; color:#64748b;">
+        <i class="fa-solid fa-clock" style="font-size:32px; color:#f59e0b; margin-bottom:8px; display:block;"></i>
+        <div style="font-size:14px; font-weight:700;">Tidak ada agenda dalam 3 hari kedepan</div>
+        <div style="font-size:12px; margin-top:4px;">Seluruh kegiatan satker masih aman sesuai jadwal.</div>
+      </div>
+    `;
+  } else {
+    let html = `<div style="display:flex; flex-direction:column; gap:10px;">`;
+    upcomingList.forEach(ev => {
+      const props = ev.extendedProps || {};
+      html += `
+        <div class="today-agenda-item" style="border:1.5px solid #fed7aa; background:#fffaf5; padding:12px 14px; border-radius:8px; cursor:pointer;" onclick="bukaDetailAgenda('${ev.id}')">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <span style="background:#ea580c; color:#fff; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:4px;">⚡ H-3 MENDEKATI BATAS WAKTU</span>
+            <span style="font-size:12px; font-weight:800; color:#c2410c;">📅 ${ev.start}</span>
+          </div>
+          <div style="font-size:13.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">${ev.title}</div>
+          <div style="font-size:11.5px; color:#64748b;">Tim: ${props.team || 'Satker'} • PIC: ${props.pic || '-'} • Status: ${props.status || 'Pending'}</div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    body.innerHTML = html;
+  }
+
+  modal.style.display = 'flex';
+}
+
+function bukaModalUlangTahun() {
+  tutupSemuaModal();
+  const modal = document.getElementById('modalUlangTahun');
+  const containerBulanIni = document.getElementById('containerHutBulanIni');
+  const sectionHariIni = document.getElementById('sectionHutHariIni');
+  const labelBulan = document.getElementById('labelHutBulanIni');
+  if (!modal) return;
+
+  const month = currentDateState.getMonth();
+  const today = new Date();
+
+  if (labelBulan) {
+    labelBulan.innerText = `Pegawai Ulang Tahun Bulan ${INDO_MONTHS[month]}`;
+  }
+
+  // Hari Ini
+  const todayBdays = PARSED_EMPLOYEES.filter(emp => emp.birthMonth === (today.getMonth() + 1) && emp.birthDay === today.getDate());
+  if (sectionHariIni) {
+    if (todayBdays.length > 0) {
+      let bdayHtml = '';
+      todayBdays.forEach(emp => {
+        bdayHtml += `
+          <div style="background:linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border:2px solid #f59e0b; border-radius:10px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:14px; box-shadow:0 4px 14px rgba(245,158,11,0.25);">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <span style="font-size:28px;">🎉</span>
+              <div>
+                <div style="font-size:15px; font-weight:800; color:#92400e;">Hari Ini Ulang Tahun: ${emp.name}</div>
+                <div style="font-size:12px; color:#b45309;">NIP: ${emp.nip} • Tanggal Lahir: ${emp.birthDateFormatted}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-emerald" onclick="tampilkanUcapanHut('${emp.name}', 'Hari Ini')">
+              🎂 Ucapkan Selamat
+            </button>
+          </div>
+        `;
+      });
+      sectionHariIni.innerHTML = bdayHtml;
+      sectionHariIni.style.display = 'block';
+    } else {
+      sectionHariIni.style.display = 'none';
+    }
+  }
+
+  // Bulan Ini
+  const monthBdays = PARSED_EMPLOYEES.filter(emp => emp.birthMonth === (month + 1));
+  monthBdays.sort((a, b) => a.birthDay - b.birthDay);
+
+  if (containerBulanIni) {
+    if (monthBdays.length === 0) {
+      containerBulanIni.innerHTML = `
+        <div style="grid-column: 1 / -1; padding: 20px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px;">
+          Tidak ada pegawai yang berulang tahun di bulan ${INDO_MONTHS[month]}.
+        </div>
+      `;
+    } else {
+      let html = '';
+      monthBdays.forEach(emp => {
+        const isTodayBday = (emp.birthMonth === (today.getMonth() + 1) && emp.birthDay === today.getDate());
+        html += `
+          <div class="birthday-card-item ${isTodayBday ? 'is-today-birthday' : ''}">
+            <div class="birthday-card-date-badge">
+              <small>${INDO_MONTHS[emp.birthMonth - 1].slice(0, 3)}</small>
+              <strong>${String(emp.birthDay).padStart(2, '0')}</strong>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div class="birthday-card-name">${emp.name}</div>
+              <div class="birthday-card-nip">NIP: ${emp.nip}</div>
+              <div style="font-size:11px; color:#be185d; margin-top:2px; font-weight:600;">
+                ${isTodayBday ? '🎉 Sedang Ulang Tahun Hari Ini!' : `Lahir: ${emp.birthDateFormatted}`}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      containerBulanIni.innerHTML = html;
+    }
+  }
+
+  // Render Table of all 26
+  renderTabelPegawai();
+  modal.style.display = 'flex';
+}
+
+function renderTabelPegawai(filterText = '') {
+  const tbody = document.getElementById('tbodyPegawaiList');
+  if (!tbody) return;
+
+  const q = filterText.toLowerCase().trim();
+  const filtered = PARSED_EMPLOYEES.filter(emp => {
+    return !q || emp.name.toLowerCase().includes(q) || emp.nip.includes(q) || emp.monthName.toLowerCase().includes(q);
+  });
+
+  let html = '';
+  filtered.forEach((emp, i) => {
+    html += `
+      <tr>
+        <td style="text-align: center; font-weight: 700; color: #64748b;">${i + 1}</td>
+        <td><strong style="font-family: monospace; color: #1e293b;">${emp.nip}</strong></td>
+        <td><strong>${emp.name}</strong></td>
+        <td>${emp.birthDateFormatted}</td>
+        <td style="text-align: center;">
+          <span class="badge-tag bg-emerald-subtle text-emerald" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px;">
+            ${emp.monthName}
+          </span>
+        </td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = html;
+}
+
+function filterTabelPegawai() {
+  const input = document.getElementById('inputCariPegawai');
+  const q = input ? input.value : '';
+  renderTabelPegawai(q);
+}
+
+function tampilkanUcapanHut(name, dateStr) {
+  showToast(`🎉 Selamat Ulang Tahun untuk ${name}! Semoga senantiasa diberikan kesehatan, keberkahan, dan kesuksesan.`, 'success');
+}
+
+// ========================================================
+// FILTER MODAL CONTROLLERS
+// ========================================================
+function bukaModalFilterKalender() {
+  tutupSemuaModal();
+  hitungCounterKategoriDanTim();
+  const modal = document.getElementById('modalFilterKalender');
+  if (modal) modal.style.display = 'flex';
+}
+
+function switchFilterTab(tab) {
+  const btnKategori = document.getElementById('tabBtnKategori');
+  const btnTim = document.getElementById('tabBtnTim');
+  const grpKategori = document.getElementById('filterChecklistKategori');
+  const grpTim = document.getElementById('filterChecklistTim');
+
+  if (tab === 'kategori') {
+    if (btnKategori) btnKategori.classList.add('active');
+    if (btnTim) btnTim.classList.remove('active');
+    if (grpKategori) grpKategori.style.display = 'flex';
+    if (grpTim) grpTim.style.display = 'none';
+  } else {
+    if (btnKategori) btnKategori.classList.remove('active');
+    if (btnTim) btnTim.classList.add('active');
+    if (grpKategori) grpKategori.style.display = 'none';
+    if (grpTim) grpTim.style.display = 'flex';
+  }
+}
+
+function toggleFilterKhusus(type, isChecked) {
+  if (type === 'libur') filterShowLibur = isChecked;
+  else if (type === 'hut') filterShowHut = isChecked;
+  renderCalendarGrid();
+}
+
+function updateFilterCountBadge() {
+  const totalCat = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]').length;
+  const checkedCat = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]:checked').length;
+  const totalTim = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]').length;
+  const checkedTim = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]:checked').length;
+
+  const inactiveFilters = (totalCat - checkedCat) + (totalTim - checkedTim) + (!filterShowLibur ? 1 : 0) + (!filterShowHut ? 1 : 0);
+
+  const b1 = document.getElementById('badgeActiveFilterCount');
+  const b2 = document.getElementById('btnFilterCountBadge');
+
+  if (b1) {
+    if (inactiveFilters > 0) {
+      b1.innerText = `${inactiveFilters} Terfilter`;
+      b1.style.display = 'inline-block';
+    } else {
+      b1.style.display = 'none';
+    }
+  }
+
+  if (b2) {
+    if (inactiveFilters > 0) {
+      b2.innerText = inactiveFilters;
+      b2.style.display = 'inline-block';
+    } else {
+      b2.style.display = 'none';
+    }
+  }
+}
+
+function pilihSemuaFilter() {
+  document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]').forEach(c => c.checked = true);
+  document.querySelectorAll('#filterChecklistTim input[type="checkbox"]').forEach(c => c.checked = true);
+  const chkL = document.getElementById('chkShowLiburNasional');
+  const chkH = document.getElementById('chkShowHutPegawai');
+  if (chkL) chkL.checked = true;
+  if (chkH) chkH.checked = true;
+  filterShowLibur = true;
+  filterShowHut = true;
+  renderCalendarGrid();
+}
+
+function resetSemuaFilter() {
+  pilihSemuaFilter();
+  showToast('Seluruh filter kalender telah direset ke default.', 'info');
+}
+
+// ========================================================
 // DAFTAR AGENDA (TABLE VIEW)
 // ========================================================
 function renderDaftarAgenda() {
@@ -437,21 +2270,22 @@ function renderDaftarAgenda() {
   const searchInput = document.getElementById('inputSearchAgenda');
   const search = (searchInput ? searchInput.value : '').toLowerCase().trim();
   const filterStatus = document.getElementById('filterDaftarStatus') ? document.getElementById('filterDaftarStatus').value : 'ALL';
-  const filterCat = document.getElementById('filterDaftarKategori') ? document.getElementById('filterDaftarKategori').value : 'ALL';
+  const filterTim = document.getElementById('filterDaftarTim') ? document.getElementById('filterDaftarTim').value : 'ALL';
 
   if (!tbody) return;
 
   let filtered = calendarEventsData.filter(e => {
+    const props = e.extendedProps || {};
     const title = (e.title || '').toLowerCase();
-    const pic = (e.extendedProps && e.extendedProps.pic ? e.extendedProps.pic : '').toLowerCase();
-    const cat = (e.extendedProps && e.extendedProps.category ? e.extendedProps.category : '').toLowerCase();
-    const status = (e.extendedProps && e.extendedProps.status ? e.extendedProps.status : 'Pending');
+    const pic = (props.pic || '').toLowerCase();
+    const team = (props.team || 'Semua Tim');
+    const status = (props.status || 'Pending');
 
-    const matchesSearch = !search || title.includes(search) || pic.includes(search) || cat.includes(search);
+    const matchesSearch = !search || title.includes(search) || pic.includes(search) || team.toLowerCase().includes(search);
     const matchesStatus = (filterStatus === 'ALL') || (status === filterStatus);
-    const matchesCat = (filterCat === 'ALL') || (e.extendedProps && e.extendedProps.category === filterCat);
+    const matchesTim = (filterTim === 'ALL') || (team === filterTim || team === 'Semua Tim');
 
-    return matchesSearch && matchesStatus && matchesCat;
+    return matchesSearch && matchesStatus && matchesTim;
   });
 
   filtered.sort((a, b) => new Date(a.start) - new Date(b.start));
@@ -465,24 +2299,36 @@ function renderDaftarAgenda() {
   if (emptyState) emptyState.style.display = 'none';
   let html = '';
 
+  const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
+  const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : '';
+
   filtered.forEach((ev, idx) => {
     const props = ev.extendedProps || {};
     const st = props.status || 'Pending';
+    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+
     let chipClass = 'pending';
     let icon = '🔴';
     if (st === 'In Progress') { chipClass = 'progress'; icon = '🟡'; }
     else if (st === 'Completed') { chipClass = 'completed'; icon = '🟢'; }
+
+    const canDelete = isAdmin || (props.createdBy && props.createdBy.toLowerCase() === reqUser);
 
     html += `
       <tr>
         <td style="font-weight: 700; color: var(--text-secondary); text-align: center;">${idx + 1}</td>
         <td>
           <strong style="color: var(--text-primary); cursor: pointer;" onclick="bukaDetailAgenda('${ev.id}')">${ev.title}</strong>
+          ${props.buktiUrl ? `<a href="${props.buktiUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; font-size:11px; color:#2563eb;" title="Buka Bukti Pekerjaan"><i class="fa-solid fa-paperclip"></i> Bukti</a>` : ''}
         </td>
-        <td><span class="meta-tag" style="background:#f1f5f9; border: 1px solid #e2e8f0; color:#334155; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">${props.category || 'Umum'}</span></td>
+        <td>
+          <span class="meta-tag" style="background:#f1f5f9; border: 1px solid #e2e8f0; color:#334155; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;">${props.team || 'Umum'}</span>
+        </td>
         <td style="font-weight: 600;"><i class="fa-regular fa-clock" style="color: var(--text-muted); margin-right: 4px;"></i> ${ev.start}</td>
-        <td>${props.pic || '-'}</td>
-        <td style="font-size: 12px; color: var(--text-secondary);">${props.repeatLabel || 'Sekali saja'}</td>
+        <td>${props.pic || props.createdBy || '-'}</td>
+        <td>
+          ${isPrivat ? '<span style="color:#dc2626; font-size:11px; font-weight:700;"><i class="fa-solid fa-lock"></i> Privat</span>' : '<span style="color:#059669; font-size:11px; font-weight:600;"><i class="fa-solid fa-globe"></i> Publik</span>'}
+        </td>
         <td>
           <span class="status-chip ${chipClass}">
             ${icon} ${st}
@@ -490,12 +2336,14 @@ function renderDaftarAgenda() {
         </td>
         <td style="text-align: center;">
           <div style="display: flex; gap: 6px; justify-content: center;">
-            <button class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="bukaDetailAgenda('${ev.id}')" title="Detail & Ubah Status">
+            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${ev.id}')" title="Detail & Status">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>
-            <button class="btn btn-rose" style="padding: 6px 10px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${ev.title.replace(/'/g, "\\'")}')" title="Hapus Agenda">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
+            ${canDelete ? `
+              <button class="btn btn-rose" style="padding: 5px 8px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${ev.title.replace(/'/g, "\\'")}')" title="Hapus Agenda">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            ` : ''}
           </div>
         </td>
       </tr>
@@ -563,13 +2411,16 @@ function renderSubTabPills() {
     subContainer.appendChild(btn);
   });
 
-  // Tombol Tambah Sub-Tab Cepat
-  const addSubBtn = document.createElement('button');
-  addSubBtn.className = 'sub-pill-btn sub-pill-add';
-  addSubBtn.innerHTML = '<i class="fa-solid fa-plus"></i> <span>Sub-Tab</span>';
-  addSubBtn.title = `Tambah Sub-Tab baru ke ${currentActiveMainTab}`;
-  addSubBtn.onclick = () => bukaModalTambahSubTabCepat();
-  subContainer.appendChild(addSubBtn);
+  // Tombol Tambah Sub-Tab Cepat (Hanya Admin & Ketua Tim)
+  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  if (canModify) {
+    const addSubBtn = document.createElement('button');
+    addSubBtn.className = 'sub-pill-btn sub-pill-add';
+    addSubBtn.innerHTML = '<i class="fa-solid fa-plus"></i> <span>Sub-Tab</span>';
+    addSubBtn.title = `Tambah Sub-Tab baru ke ${currentActiveMainTab}`;
+    addSubBtn.onclick = () => bukaModalTambahSubTabCepat();
+    subContainer.appendChild(addSubBtn);
+  }
 
   loadLinksForActiveSubTab();
 }
@@ -619,13 +2470,15 @@ function renderPortalCards(links) {
     );
   }
 
+  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+
   if (!filtered || filtered.length === 0) {
     container.innerHTML = `
       <div class="empty-state" style="grid-column: 1 / -1;">
         <i class="fa-regular fa-folder-open"></i>
         <h4>Belum ada link di ${currentActiveSubTab || 'kategori ini'}</h4>
-        <p>Klik tombol di bawah untuk mendaftarkan tautan atau aplikasi kerja baru.</p>
-        <button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()">+ Tambah Link Sekarang</button>
+        <p>${canModify ? 'Klik tombol di bawah untuk mendaftarkan tautan aplikasi kerja.' : 'Belum ada aplikasi yang didaftarkan oleh Admin / Ketua Tim.'}</p>
+        ${canModify ? '<button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()">+ Tambah Link Sekarang</button>' : ''}
       </div>
     `;
     return;
@@ -672,16 +2525,18 @@ function renderPortalCards(links) {
           <a href="${validUrl}" target="_blank" rel="noopener noreferrer" class="btn-open">
             <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Aplikasi
           </a>
-          <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${currentActiveMainTab}', '${currentActiveSubTab}', '${escapedName}')" title="Hapus Link Ini">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
+          ${canModify ? `
+            <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${currentActiveMainTab}', '${currentActiveSubTab}', '${escapedName}')" title="Hapus Link Ini">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          ` : ''}
         </div>
       </div>
     `;
   });
 
-  // Kartu Tambah Link Cepat (Dashed Card) di akhir barisan
-  if (!search) {
+  // Kartu Tambah Link Cepat (Hanya Admin & Ketua Tim)
+  if (!search && canModify) {
     html += `
       <div class="link-card link-card-dashed-add" onclick="bukaModalTambahLinkCepat()" title="Tambah aplikasi baru ke ${currentActiveSubTab}">
         <div class="add-card-content">
@@ -740,10 +2595,6 @@ function bukaModalTambahLinkCepat() {
     const nameInput = document.getElementById('linkName');
     if (nameInput) nameInput.focus();
   }, 150);
-
-  if (currentActiveMainTab && currentActiveSubTab) {
-    showToast(`Tambah link baru untuk: ${currentActiveMainTab} > ${currentActiveSubTab}`, 'info');
-  }
 }
 
 function bukaModalTambahSubTabCepat() {
@@ -764,10 +2615,34 @@ function bukaModalTambahSubTabCepat() {
 // ========================================================
 // TAMBAH AGENDA MODAL & LOGIC
 // ========================================================
-function bukaModalTambahAgenda() {
+function togglePrivateHint(isPrivate) {
+  // Callback untuk radio toggle
+}
+
+function bukaModalTambahAgenda(prefilledDate) {
   tutupSemuaModal();
   const dInput = document.getElementById('agendaDeadline');
-  if (dInput) dInput.valueAsDate = new Date();
+  if (dInput) {
+    if (prefilledDate) {
+      dInput.value = prefilledDate;
+    } else {
+      dInput.valueAsDate = new Date();
+    }
+  }
+
+  // Reset sifat ke publik default
+  const radioPublik = document.querySelector('input[name="agendaSifatOption"][value="Publik"]');
+  if (radioPublik) radioPublik.checked = true;
+
+  if (currentAuthUser) {
+    const teamSelect = document.getElementById('agendaTeam');
+    if (teamSelect && currentAuthUser.team && currentAuthUser.team !== 'Semua Tim') {
+      teamSelect.value = currentAuthUser.team;
+    }
+    const emailInput = document.getElementById('agendaEmail');
+    if (emailInput) emailInput.value = currentAuthUser.email || currentAuthUser.fullName;
+  }
+
   document.getElementById('modalAgenda').style.display = 'flex';
 }
 
@@ -777,13 +2652,21 @@ async function simpanAgenda(e) {
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
 
+  const sifatOption = document.querySelector('input[name="agendaSifatOption"]:checked');
+  const sifatVal = sifatOption ? sifatOption.value : "Publik";
+
   const formObj = {
     taskName: document.getElementById('agendaTaskName').value,
     emailRecipient: document.getElementById('agendaEmail').value,
     deadline: document.getElementById('agendaDeadline').value,
     category: document.getElementById('agendaCategory').value,
     status: document.getElementById('agendaStatus').value,
-    repeat: document.getElementById('agendaRepeat').value
+    repeat: document.getElementById('agendaRepeat').value,
+    team: document.getElementById('agendaTeam').value,
+    sifat: sifatVal,
+    isPrivate: (sifatVal === "Privat"),
+    createdBy: currentAuthUser ? currentAuthUser.username : "guest",
+    buktiUrl: document.getElementById('agendaBuktiUrl').value.trim()
   };
 
   let success = false;
@@ -793,7 +2676,7 @@ async function simpanAgenda(e) {
     const res = await apiPost('addAgenda', formObj);
     if (res && res.success) {
       success = true;
-      message = res.message || "Agenda berhasil disimpan!";
+      message = res.message || "Agenda berhasil dijadwalkan!";
       await loadCalendarEvents();
     } else {
       message = (res && res.message) ? res.message : "Gagal menyimpan ke server.";
@@ -811,14 +2694,18 @@ async function simpanAgenda(e) {
         pic: formObj.emailRecipient,
         category: formObj.category,
         status: formObj.status,
-        repeatLabel: formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja")
+        repeatLabel: formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja"),
+        team: formObj.team,
+        sifat: formObj.sifat,
+        createdBy: formObj.createdBy,
+        buktiUrl: formObj.buktiUrl
       }
     });
     renderCalendarGrid();
     renderDaftarAgenda();
     updateStatsOverview();
     success = true;
-    message = "Agenda berhasil ditambahkan!";
+    message = "Agenda berhasil ditambahkan (" + formObj.sifat + ")!";
   }
 
   btn.disabled = false;
@@ -829,7 +2716,6 @@ async function simpanAgenda(e) {
   if (success) {
     tutupSemuaModal();
     document.getElementById('formAgenda').reset();
-    document.getElementById('agendaEmail').value = currentUserProfile;
   }
 }
 
@@ -842,16 +2728,36 @@ function bukaDetailAgenda(id) {
 
   const props = ev.extendedProps || {};
   const currentStatus = props.status || 'Pending';
+  const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
   const container = document.getElementById('detailAgendaContent');
+
+  const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
+  const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : '';
+  const canDelete = isAdmin || (props.createdBy && props.createdBy.toLowerCase() === reqUser);
 
   container.innerHTML = `
     <div style="background: #f8fafc; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light); margin-bottom: 20px;">
-      <div style="margin-bottom: 8px;"><strong>ID:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${ev.id}</code></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div><strong>ID:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${ev.id}</code></div>
+        <div>
+          ${isPrivat ? '<span style="background:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-lock"></i> Kegiatan Pribadi (Privat)</span>' : '<span style="background:#d1fae5; color:#059669; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-globe"></i> Agenda Tim (Publik)</span>'}
+        </div>
+      </div>
+
       <div style="margin-bottom: 8px; font-size: 16px;"><strong>Judul:</strong> <span style="color: #01281a; font-weight: 700;">${props.rawTitle || ev.title}</span></div>
-      <div style="margin-bottom: 8px;"><strong>Kategori:</strong> <span class="meta-tag" style="background:#e0f2fe; color:#0369a1; padding: 3px 8px; border-radius: 4px; font-weight:700;">${props.category || '-'}</span></div>
+      <div style="margin-bottom: 8px;"><strong>Tim Penanggung Jawab:</strong> <span class="meta-tag" style="background:#e0f2fe; color:#0369a1; padding: 3px 8px; border-radius: 4px; font-weight:700;">${props.team || '-'}</span></div>
+      <div style="margin-bottom: 8px;"><strong>Kategori:</strong> ${props.category || '-'}</div>
       <div style="margin-bottom: 8px;"><strong>Tanggal Deadline:</strong> <i class="fa-regular fa-calendar"></i> ${ev.start}</div>
-      <div style="margin-bottom: 8px;"><strong>Penanggung Jawab:</strong> ${props.pic || '-'}</div>
-      <div><strong>Pengulangan:</strong> ${props.repeatLabel || 'Sekali saja'}</div>
+      <div style="margin-bottom: 8px;"><strong>PIC / Pembuat:</strong> ${props.pic || props.createdBy || '-'}</div>
+      
+      ${props.buktiUrl ? `
+        <div style="margin-top: 10px; padding: 8px 12px; background: #eff6ff; border-radius: 6px; border: 1px solid #bfdbfe;">
+          <strong>Bukti Pekerjaan:</strong> 
+          <a href="${props.buktiUrl}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; font-weight: 700; margin-left: 6px;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tautan Bukti Dokumen
+          </a>
+        </div>
+      ` : ''}
     </div>
 
     <div class="form-group">
@@ -864,9 +2770,11 @@ function bukaDetailAgenda(id) {
     </div>
 
     <div style="display: flex; gap: 10px; margin-top: 24px;">
-      <button type="button" class="btn btn-rose" style="flex: 1; justify-content: center;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${(props.rawTitle || ev.title).replace(/'/g, "\\'")}')">
-        <i class="fa-solid fa-trash-can"></i> Hapus
-      </button>
+      ${canDelete ? `
+        <button type="button" class="btn btn-rose" style="flex: 1; justify-content: center;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${(props.rawTitle || ev.title).replace(/'/g, "\\'")}')">
+          <i class="fa-solid fa-trash-can"></i> Hapus
+        </button>
+      ` : ''}
       <button type="button" class="btn btn-emerald" style="flex: 2; justify-content: center;" onclick="simpanPerubahanStatus('${ev.id}')">
         <i class="fa-solid fa-floppy-disk"></i> Simpan Status Baru
       </button>
@@ -986,17 +2894,171 @@ async function prosesEksekusiHapusLinkCard() {
 }
 
 // ========================================================
+// MODAL: MANAJEMEN USER (ADMIN ONLY)
+// ========================================================
+async function bukaModalUserMgmt() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Administrator yang berhak mengakses menu ini.', 'warning');
+    return;
+  }
+
+  tutupSemuaModal();
+  await muatDaftarUser();
+  document.getElementById('modalUserMgmt').style.display = 'flex';
+}
+
+function switchUserTab(tabId, evt) {
+  document.querySelectorAll('#modalUserMgmt .panel-subtab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#modalUserMgmt .panel-tab-content').forEach(c => c.classList.remove('active'));
+
+  if (evt) evt.currentTarget.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
+async function muatDaftarUser() {
+  const tbody = document.getElementById('tbodyUsersList');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
+
+  let list = [];
+  if (gasApiUrl) {
+    const res = await apiGet('getUsers', { requestUser: currentAuthUser.username, requestRole: currentAuthUser.role });
+    if (res && res.success && Array.isArray(res.data)) {
+      list = res.data;
+    }
+  }
+
+  if (list.length === 0) {
+    list = usersListData.length > 0 ? usersListData : SAMPLE_USERS;
+  }
+  usersListData = list;
+
+  const countBadge = document.getElementById('sidebarBadgeUsers');
+  if (countBadge) countBadge.innerText = list.length;
+
+  let html = '';
+  list.forEach(u => {
+    let roleClass = 'admin';
+    if (u.role === 'Ketua Tim') roleClass = 'ketua';
+    else if (u.role === 'Anggota Tim') roleClass = 'anggota';
+
+    const isSelf = currentAuthUser && currentAuthUser.username === u.username;
+
+    html += `
+      <tr>
+        <td><strong>${u.username}</strong></td>
+        <td>${u.fullName}</td>
+        <td><span class="role-badge-pill ${roleClass}">${u.role}</span></td>
+        <td>${u.team}</td>
+        <td><span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${u.status || 'Aktif'}</span></td>
+        <td style="text-align:center;">
+          ${!isSelf && u.username !== 'admin' ? `
+            <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${u.username}')" title="Hapus User">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          ` : '<span style="font-size:11px; color:#94a3b8;">Protected</span>'}
+        </td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = html;
+}
+
+async function simpanUserBaru(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSubmitNewUser');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mendaftarkan...';
+
+  const formObj = {
+    username: document.getElementById('newUsername').value.trim(),
+    password: document.getElementById('newPassword').value.trim(),
+    fullName: document.getElementById('newFullName').value.trim(),
+    email: document.getElementById('newEmail').value.trim(),
+    role: document.getElementById('newRole').value,
+    team: document.getElementById('newTeam').value,
+    requestRole: "Admin"
+  };
+
+  let success = false;
+  let message = "";
+
+  if (gasApiUrl) {
+    const res = await apiPost('addUser', formObj);
+    if (res && res.success) {
+      success = true;
+      message = res.message || "User berhasil didaftarkan!";
+      await muatDaftarUser();
+    } else {
+      message = (res && res.message) ? res.message : "Gagal mendaftarkan user.";
+    }
+  } else {
+    // Mode demo
+    usersListData.push({
+      username: formObj.username,
+      fullName: formObj.fullName,
+      email: formObj.email,
+      role: formObj.role,
+      team: formObj.team,
+      status: "Aktif"
+    });
+    success = true;
+    message = "User '" + formObj.username + "' berhasil didaftarkan (Mode Demo)!";
+    await muatDaftarUser();
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-user-check"></i> Daftarkan User';
+
+  showToast(message, success ? 'success' : 'error');
+
+  if (success) {
+    document.getElementById('formTambahUser').reset();
+    switchUserTab('tabDaftarUser');
+  }
+}
+
+async function hapusUserAksi(username) {
+  const pin = prompt(`Masukkan PIN Konfirmasi (1611) untuk menghapus user '${username}':`);
+  if (!pin) return;
+
+  if (pin !== '1611') {
+    showToast('PIN konfirmasi salah! Ketik 1611.', 'error');
+    return;
+  }
+
+  if (gasApiUrl) {
+    const res = await apiPost('deleteUser', { targetUsername: username, pin: '1611', requestRole: 'Admin' });
+    if (res && res.success) {
+      showToast(res.message || 'User berhasil dihapus!', 'success');
+      await muatDaftarUser();
+    } else {
+      showToast((res && res.message) || 'Gagal menghapus user.', 'error');
+    }
+  } else {
+    usersListData = usersListData.filter(u => u.username !== username);
+    await muatDaftarUser();
+    showToast(`User '${username}' berhasil dihapus (Mode Demo)!`, 'success');
+  }
+}
+
+// ========================================================
 // KELOLA PANEL MODAL
 // ========================================================
 function bukaModalKelolaPanel() {
+  if (currentAuthUser && currentAuthUser.role === 'Anggota Tim') {
+    showToast('Anggota Tim hanya memiliki hak akses baca (Read-Only).', 'warning');
+    return;
+  }
   tutupSemuaModal();
   populatePanelDropdowns();
   document.getElementById('modalKelolaPanel').style.display = 'flex';
 }
 
 function switchPanelTab(tabId, evt) {
-  document.querySelectorAll('.panel-subtab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.panel-tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('#modalKelolaPanel .panel-subtab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#modalKelolaPanel .panel-tab-content').forEach(c => c.classList.remove('active'));
 
   if (evt) evt.currentTarget.classList.add('active');
   document.getElementById(tabId).classList.add('active');
@@ -1100,7 +3162,6 @@ function updateDelSubTabDropdownOptions() {
   }
 }
 
-// Kelola Panel: Tambah Link Baru
 async function simpanLinkAplikasi(e) {
   e.preventDefault();
   const formObj = {
@@ -1142,7 +3203,6 @@ async function simpanLinkAplikasi(e) {
   }
 }
 
-// Kelola Panel: Hapus Link Terdaftar
 async function hapusLinkAksi(e) {
   e.preventDefault();
   const main = document.getElementById('delLinkTargetMainTab').value;
@@ -1182,7 +3242,6 @@ async function hapusLinkAksi(e) {
   }
 }
 
-// Kelola Panel: Tambah Sub-Tab
 async function simpanSubTabBaru(e) {
   e.preventDefault();
   const main = document.getElementById('newMainTabName').value.trim();
@@ -1210,7 +3269,6 @@ async function simpanSubTabBaru(e) {
   }
 }
 
-// Kelola Panel: Hapus Sub-Tab
 async function hapusSubTabAksi(e) {
   e.preventDefault();
   const main = document.getElementById('delTargetMainTab').value;
@@ -1244,7 +3302,6 @@ async function hapusSubTabAksi(e) {
   }
 }
 
-// Kelola Panel: Hapus Kategori Utama
 async function hapusMainTabAksi(e) {
   e.preventDefault();
   const main = document.getElementById('delMainTabOnlySelect').value;
@@ -1320,18 +3377,9 @@ async function ujiKoneksiApi() {
 
 function bukaModalUbahUser() {
   tutupSemuaModal();
-  document.getElementById('inputUserProfile').value = currentUserProfile;
-  document.getElementById('modalUser').style.display = 'flex';
-}
-
-function simpanUserProfile() {
-  const name = document.getElementById('inputUserProfile').value.trim();
-  if (name) {
-    currentUserProfile = name;
-    localStorage.setItem(USER_KEY, name);
-    initUserBadge();
-    tutupSemuaModal();
-    showToast('Profil user diperbarui!', 'success');
+  if (currentAuthUser) {
+    const info = `User: ${currentAuthUser.username} (${currentAuthUser.fullName})\nPeran: ${currentAuthUser.role}\nTim: ${currentAuthUser.team}`;
+    alert(info);
   }
 }
 

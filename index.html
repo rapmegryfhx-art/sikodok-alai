@@ -24,34 +24,93 @@
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
+  <!-- ========================================================
+       LOGIN SCREEN OVERLAY (AUTHENTICATION - POPUP MODAL)
+       ======================================================== -->
+  <div class="login-screen-overlay" id="loginScreenOverlay" style="display: none;">
+    <div class="login-card-container">
+      <div class="login-card-glow"></div>
+      
+      <div class="login-card-inner">
+        <!-- Close button to dismiss login modal if user wants to just explore -->
+        <button type="button" class="btn-close-login" onclick="sembunyikanLoginOverlay()" title="Tutup / Tetap di Website" style="position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; transition: all 0.2s;"><i class="fa-solid fa-xmark"></i></button>
+
+        <!-- Logo & Mascot -->
+        <div class="login-brand-header">
+          <div class="login-mascot-box">
+            <div class="cyan-ring-glow"></div>
+            <img src="assets/mascot_cyber.png" alt="Mascot Katak SIKODOK" class="login-mascot-img" onerror="this.src='https://img.icons8.com/emoji/96/frog-emoji.png'"/>
+          </div>
+          <h2 class="login-app-title">SIKODOK ALAI</h2>
+          <p class="login-app-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI</p>
+          <div class="bps-pill-tag">
+            <i class="fa-solid fa-building-columns text-gold"></i>
+            <span>BPS Kabupaten Empat Lawang</span>
+          </div>
+        </div>
+
+        <!-- Login Form -->
+        <form id="formLogin" onsubmit="prosesLogin(event)" class="login-form">
+          <div class="form-group">
+            <label><i class="fa-solid fa-user text-gold"></i> Username / NIP</label>
+            <input type="text" id="loginUsername" placeholder="Masukkan username" required autofocus autocomplete="username">
+          </div>
+
+          <div class="form-group">
+            <label><i class="fa-solid fa-key text-gold"></i> Kata Sandi</label>
+            <div class="password-input-wrap">
+              <input type="password" id="loginPassword" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+              <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('loginPassword', this)">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-login-submit" id="btnLoginSubmit">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Masuk ke Sistem</span>
+          </button>
+        </form>
+
+        <!-- Quick Demo Accounts Helper -->
+        <div class="demo-accounts-box">
+          <span class="demo-box-label"><i class="fa-solid fa-shield-halved text-gold"></i> Pilih Akun Cepat (Demo / Uji Coba):</span>
+          <div class="demo-pills-row">
+            <button type="button" class="demo-user-pill admin" onclick="quickFillLogin('admin', 'admin1611')">
+              <i class="fa-solid fa-crown text-gold"></i>
+              <div>
+                <strong>Admin</strong>
+                <small>admin</small>
+              </div>
+            </button>
+            <button type="button" class="demo-user-pill ketua" onclick="quickFillLogin('ketua.distribusi', 'bps1611')">
+              <i class="fa-solid fa-user-tie text-cyan"></i>
+              <div>
+                <strong>Ketua Tim</strong>
+                <small>ketua.distribusi</small>
+              </div>
+            </button>
+            <button type="button" class="demo-user-pill anggota" onclick="quickFillLogin('staff.umum', 'bps1611')">
+              <i class="fa-solid fa-user text-emerald"></i>
+              <div>
+                <strong>Anggota</strong>
+                <small>staff.umum</small>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- NOTIFICATION DROPDOWN POPOVER -->
   <div class="notif-dropdown-popover" id="notifDropdownPopover">
     <div class="notif-header">
       <h4><i class="fa-solid fa-bell text-gold"></i> Pemberitahuan Agenda</h4>
-      <span class="notif-count-label">3 Baru</span>
+      <span class="notif-count-label" id="notifPopoverCount">3 Baru</span>
     </div>
-    <div class="notif-body">
-      <div class="notif-item unread">
-        <div class="notif-dot red"></div>
-        <div>
-          <div class="notif-item-title">Rekonsiliasi Laporan Keuangan TW III</div>
-          <div class="notif-item-time">Deadline: 3 Nov 2026 • Status: Pending</div>
-        </div>
-      </div>
-      <div class="notif-item unread">
-        <div class="notif-dot yellow"></div>
-        <div>
-          <div class="notif-item-title">Input Data Absensi & Kinerja Pegawai</div>
-          <div class="notif-item-time">Deadline: 5 Nov 2026 • In Progress</div>
-        </div>
-      </div>
-      <div class="notif-item">
-        <div class="notif-dot green"></div>
-        <div>
-          <div class="notif-item-title">Pemeriksaan Dokumen Survei Harga Pasar</div>
-          <div class="notif-item-time">Selesai diverifikasi (Completed)</div>
-        </div>
-      </div>
+    <div class="notif-body" id="notifPopoverBody">
+      <!-- Generated dynamically -->
     </div>
   </div>
 
@@ -59,7 +118,7 @@
   <div class="dashboard-wrapper">
 
     <!-- ========================================================
-         LEFT SIDEBAR (NAVIGATION PANEL)
+         LEFT SIDEBAR (SUB MENU DISAMPING)
          ======================================================== -->
     <aside class="sidebar-container" id="sidebarContainer">
       <div class="sidebar-header">
@@ -68,26 +127,76 @@
         </div>
       </div>
 
-      <nav class="sidebar-menu">
-        <button class="nav-item active" id="sidebarBtnBeranda" onclick="navTo('beranda')">
-          <i class="fa-solid fa-house"></i>
-          <span>Beranda</span>
-        </button>
-        <button class="nav-item" id="sidebarBtnAgenda" onclick="navTo('agenda')">
-          <i class="fa-solid fa-calendar-days"></i>
-          <span>Agenda Saya</span>
-          <span class="nav-badge-count" id="sidebarBadgeAgenda">3</span>
-        </button>
-        <button class="nav-item" id="sidebarBtnDirektori" onclick="navTo('direktori')">
-          <i class="fa-solid fa-link"></i>
-          <span>Direktori Link Aplikasi</span>
-          <span class="nav-badge-count" id="sidebarBadgeLink">9</span>
-        </button>
-        <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec" target="_blank" rel="noopener noreferrer" class="nav-item nav-item-sandiai" title="Buka Asisten AI Naskah Dinas">
-          <i class="fa-solid fa-shield-halved"></i>
-          <span>SANDI-AI</span>
-          <i class="fa-solid fa-arrow-up-right-from-square small-external"></i>
-        </a>
+      <!-- MODUL AKTIF INDICATOR -->
+      <div class="sidebar-module-box">
+        <div class="module-active-label">
+          <i class="fa-solid fa-circle-dot text-emerald"></i>
+          <span>MODUL AKTIF</span>
+        </div>
+        <div class="module-active-title" id="sidebarActiveModuleName">Agenda Kegiatan</div>
+      </div>
+
+      <!-- SUB MENU HEADER -->
+      <div class="sidebar-sub-heading">
+        <span class="sidebar-sub-label">MENU SUB-MODUL</span>
+        <span class="sidebar-sub-badge" id="sidebarSubMenuBadge">4 Sub-Menu</span>
+      </div>
+
+      <!-- SUB MENU NAVIGATION (DINAMIS SESUAI MODUL) -->
+      <nav class="sidebar-menu" id="sidebarMenuContainer">
+        <!-- Sub Menu Agenda (Default) -->
+        <div id="subMenuAgendaGroup" style="display: flex; flex-direction: column; gap: 6px;">
+          <button class="nav-item active" id="subBtnDashboardJadwal" onclick="switchAgendaSubView('dashboard')">
+            <i class="fa-solid fa-calendar-week text-emerald"></i>
+            <span>Dashboard Agenda</span>
+          </button>
+          <button class="nav-item" id="subBtnEntriAgenda" onclick="bukaModalTambahAgenda()">
+            <i class="fa-solid fa-calendar-plus text-gold"></i>
+            <span>Entri Agenda</span>
+          </button>
+          <button class="nav-item" id="subBtnCapaianTarget" onclick="switchAgendaSubView('capaian')">
+            <i class="fa-solid fa-bullseye text-cyan"></i>
+            <span>Capaian Target Bulanan</span>
+          </button>
+          <button class="nav-item" id="subBtnTransferKipApp" onclick="switchAgendaSubView('kipapp')">
+            <i class="fa-solid fa-paper-plane text-blue"></i>
+            <span>Transfer KIPApp</span>
+          </button>
+        </div>
+
+        <!-- Sub Menu Direktori Link (Muncul saat Modul Link aktif) -->
+        <div id="subMenuLinkGroup" style="display: none; flex-direction: column; gap: 6px;">
+          <button class="nav-item active" onclick="navTo('direktori')">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>Semua Direktori</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Subbag Umum')">
+            <i class="fa-solid fa-building"></i>
+            <span>Subbag Umum</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Distribusi')">
+            <i class="fa-solid fa-truck-ramp-box"></i>
+            <span>Tim Distribusi</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Produksi')">
+            <i class="fa-solid fa-seedling"></i>
+            <span>Tim Produksi</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Sosial')">
+            <i class="fa-solid fa-users"></i>
+            <span>Tim Sosial</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Nerwilis')">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Tim Nerwilis</span>
+          </button>
+          <button class="nav-item" onclick="pilihKategoriSidebar('Tim IPDS')">
+            <i class="fa-solid fa-laptop-code"></i>
+            <span>Tim IPDS</span>
+          </button>
+        </div>
+
+        <!-- Utility Menu -->
         <button class="nav-item" onclick="bukaModalConfig()">
           <i class="fa-solid fa-gear"></i>
           <span>Pengaturan</span>
@@ -96,9 +205,9 @@
           <i class="fa-solid fa-circle-question"></i>
           <span>Bantuan</span>
         </button>
-        <button class="nav-item" onclick="konfirmasiKeluar()">
+        <button class="nav-item nav-item-logout" onclick="tampilkanLoginOverlay()">
           <i class="fa-solid fa-right-from-bracket"></i>
-          <span>Keluar</span>
+          <span>Ganti Akun / Keluar</span>
         </button>
       </nav>
 
@@ -115,239 +224,726 @@
          ======================================================== -->
     <main class="main-viewport">
 
-      <!-- TOP HERO HEADER -->
-      <header class="top-hero-header">
-        <div class="hero-left-brand">
-          <!-- Mascot with Cyber Neon Ring -->
-          <div class="mascot-portal-box">
-            <div class="cyan-ring-glow"></div>
-            <img src="assets/mascot_cyber.png" alt="Mascot Katak SIKODOK" class="hero-mascot-img" onerror="this.src='https://img.icons8.com/emoji/96/frog-emoji.png'"/>
-          </div>
-
-          <!-- Brand Title & Subtitle -->
-          <div class="hero-brand-text">
-            <h1 class="main-hero-title">SIKODOK ALAI</h1>
-            <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI</p>
+      <!-- TOP GLOBAL NAVBAR (3 MENU UTAMA DI ATAS & USER PROFILE) -->
+      <header class="top-global-navbar">
+        <div class="top-nav-brand">
+          <div class="top-breadcrumb-tag" id="topNavBreadcrumb">
+            <i class="fa-solid fa-calendar-days text-gold"></i>
+            <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>
           </div>
         </div>
 
-        <!-- Right Side: Building Backdrop & User Bar -->
-        <div class="hero-right-meta">
-          <div class="building-backdrop">
-            <img src="assets/bps_building.png" alt="Gedung Kantor BPS" class="building-img" onerror="this.style.display='none'"/>
+        <!-- 3 MENU UTAMA DI ATAS -->
+        <nav class="top-main-nav-group">
+          <button class="top-main-menu-btn active" id="topBtnAgenda" onclick="switchMainModule('agenda')" title="Modul Agenda Kegiatan Satker">
+            <i class="fa-solid fa-calendar-days text-emerald"></i>
+            <span>Agenda Kegiatan</span>
+          </button>
+          
+          <button class="top-main-menu-btn" id="topBtnDirektori" onclick="switchMainModule('direktori')" title="Direktori Link Aplikasi Satker">
+            <i class="fa-solid fa-link text-gold"></i>
+            <span>Direktori Link</span>
+          </button>
+          
+          <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec" target="_blank" rel="noopener noreferrer" class="top-main-menu-btn" id="topBtnSandiAi" title="Buka Asisten AI Naskah Dinas">
+            <i class="fa-solid fa-shield-halved text-cyan"></i>
+            <span>SANDI-AI</span>
+            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 10px;"></i>
+          </a>
+
+          <button class="top-main-menu-btn" id="topBtnBeranda" onclick="switchMainModule('beranda')" title="Beranda Eksekutif & Ringkasan">
+            <i class="fa-solid fa-house"></i>
+            <span>Beranda</span>
+          </button>
+        </nav>
+
+        <!-- Right Side: User Profile & Bell Notification -->
+        <div class="user-bell-group" style="position: relative;">
+          <!-- User Profile Pill Button -->
+          <div class="user-profile-pill" onclick="toggleUserAccountDropdown(event)" id="userProfilePillBtn" title="Klik untuk menu akun, manajemen user, dan login/logout">
+            <div class="user-avatar-circle" id="userAvatarCircle"><i class="fa-solid fa-user"></i></div>
+            <div class="user-welcome-text">
+              <div class="user-welcome-row">
+                <span class="user-welcome-label">Selamat Datang,</span>
+                <span class="role-badge-pill" id="userRoleBadge">Admin</span>
+              </div>
+              <span class="user-name-display" id="userEmailText">Administrator BPS</span>
+              <span class="team-badge-sub" id="userTeamBadge">Semua Tim</span>
+            </div>
+            <i class="fa-solid fa-chevron-down user-dropdown-icon"></i>
           </div>
 
-          <div class="user-bell-group">
-            <div class="user-profile-pill" onclick="bukaModalUbahUser()" title="Klik untuk ubah nama/email user">
-              <div class="user-avatar-circle"><i class="fa-solid fa-user"></i></div>
-              <div class="user-welcome-text">
-                <span class="user-welcome-label">Selamat Datang,</span>
-                <span class="user-name-display" id="userEmailText">Petugas BPS Empat Lawang</span>
+          <!-- USER ACCOUNT DROPDOWN POPOVER -->
+          <div class="user-account-dropdown-menu" id="userAccountDropdownPopover">
+            <div class="account-menu-header">
+              <div class="account-avatar-large" id="menuAccountAvatar"><i class="fa-solid fa-crown text-gold"></i></div>
+              <div>
+                <h4 id="menuAccountFullName">Administrator BPS</h4>
+                <span class="account-email-sub" id="menuAccountEmail">admin.1611@bps.go.id</span>
+                <div style="display: flex; gap: 6px; margin-top: 4px;">
+                  <span class="role-badge-pill" id="menuAccountRole">Admin</span>
+                  <span class="team-badge-sub" id="menuAccountTeam" style="color: #64748b;">Semua Tim</span>
+                </div>
               </div>
-              <i class="fa-solid fa-chevron-down user-dropdown-icon"></i>
             </div>
 
-            <button class="notif-bell-btn" onclick="toggleNotifDropdown(event)" title="Notifikasi Baru">
-              <i class="fa-solid fa-bell"></i>
-              <span class="notif-counter-badge" id="notifBadge">3</span>
-            </button>
+            <div class="account-menu-body">
+              <!-- Menu Khusus Admin: Manajemen User -->
+              <button type="button" class="account-menu-item item-admin" id="menuBtnAdminUserMgmt" onclick="bukaModalUserMgmt()" title="Kelola Akun Pengguna & Hak Akses">
+                <i class="fa-solid fa-users-gear text-gold"></i>
+                <div>
+                  <strong>Manajemen User</strong>
+                  <small>Tambah user, kelola peran &amp; hak akses</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item" onclick="bukaModalConfig()">
+                <i class="fa-solid fa-gear text-blue"></i>
+                <div>
+                  <strong>Pengaturan Koneksi GAS</strong>
+                  <small>URL Web App Google Apps Script</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item" onclick="bukaModalBantuan()">
+                <i class="fa-solid fa-circle-question text-emerald"></i>
+                <div>
+                  <strong>Bantuan &amp; Panduan</strong>
+                  <small>Panduan penggunaan &amp; hak akses</small>
+                </div>
+              </button>
+
+              <div class="account-divider"></div>
+
+              <button type="button" class="account-menu-item item-switch" onclick="tampilkanLoginOverlay()">
+                <i class="fa-solid fa-arrow-right-to-bracket text-cyan"></i>
+                <div>
+                  <strong>Ganti Akun / Login</strong>
+                  <small>Masuk dengan username lain</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item item-logout" onclick="konfirmasiKeluar()">
+                <i class="fa-solid fa-power-off text-rose"></i>
+                <div>
+                  <strong style="color: #dc2626;">Keluar (Logout)</strong>
+                  <small>Akhiri sesi pengguna aktif</small>
+                </div>
+              </button>
+            </div>
           </div>
+
+          <button class="notif-bell-btn" onclick="toggleNotifDropdown(event)" title="Notifikasi Baru">
+            <i class="fa-solid fa-bell"></i>
+            <span class="notif-counter-badge" id="notifBadge">3</span>
+          </button>
         </div>
       </header>
-
-      <!-- 3 HERO QUICK-ACTION FEATURE CARDS -->
-      <section class="hero-action-cards">
-        
-        <!-- CARD 1: AGENDA -->
-        <div class="action-card card-agenda" onclick="navTo('agenda')" title="Buka Manajemen Agenda">
-          <div class="action-card-glow"></div>
-          <div class="action-card-content">
-            <div class="action-icon-wrapper">
-              <img src="assets/ico_calendar_3d.png" alt="Agenda 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
-            </div>
-            <div class="action-card-info">
-              <h3 class="action-card-title text-gold">AGENDA</h3>
-              <p class="action-card-desc">Kelola Agenda<br>Lebih Mudah & Terstruktur</p>
-            </div>
-            <div class="action-btn-circle">
-              <i class="fa-solid fa-arrow-right"></i>
-            </div>
-          </div>
-        </div>
-
-        <!-- CARD 2: LINK -->
-        <div class="action-card card-link" onclick="navTo('direktori')" title="Buka Direktori Link Aplikasi">
-          <div class="action-card-glow"></div>
-          <div class="action-card-content">
-            <div class="action-icon-wrapper">
-              <img src="assets/ico_link_3d.png" alt="Link 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
-            </div>
-            <div class="action-card-info">
-              <h3 class="action-card-title text-gold-cyan">LINK</h3>
-              <p class="action-card-desc">Akses Aplikasi<br>Lebih Cepat & Terintegrasi</p>
-            </div>
-            <div class="action-btn-circle">
-              <i class="fa-solid fa-arrow-right"></i>
-            </div>
-          </div>
-        </div>
-
-        <!-- CARD 3: SANDI-AI -->
-        <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec" target="_blank" rel="noopener noreferrer" class="action-card card-sandiai" title="Buka SANDI-AI di Tab Baru">
-          <div class="action-card-glow"></div>
-          <div class="action-card-content">
-            <div class="action-icon-wrapper">
-              <img src="assets/ico_shield_3d.png" alt="SANDI-AI 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
-            </div>
-            <div class="action-card-info">
-              <h3 class="action-card-title text-gold">SANDI-AI</h3>
-              <p class="action-card-desc">Keamanan Akun<br>Lebih Cerdas & Praktis</p>
-            </div>
-            <div class="action-btn-circle">
-              <i class="fa-solid fa-arrow-right"></i>
-            </div>
-          </div>
-        </a>
-
-      </section>
-
-      <!-- 4 STATS COUNTER CARDS -->
-      <section class="stats-counter-grid">
-        <div class="stat-pill-card" onclick="filterAgendaByStatus('ALL')">
-          <div class="stat-icon-sq bg-blue-subtle">
-            <i class="fa-regular fa-calendar-days text-blue"></i>
-          </div>
-          <div class="stat-detail-box">
-            <span class="stat-label-text">Total Agenda<br>Terjadwal</span>
-            <span class="stat-number-text text-blue" id="statTotalAgenda">3</span>
-          </div>
-        </div>
-
-        <div class="stat-pill-card" onclick="filterAgendaByStatus('Pending')">
-          <div class="stat-icon-sq bg-rose-subtle">
-            <i class="fa-solid fa-clock-rotate-left text-rose"></i>
-          </div>
-          <div class="stat-detail-box">
-            <span class="stat-label-text">Pending<br>(Menunggu)</span>
-            <span class="stat-number-text text-rose" id="statPendingAgenda">1</span>
-          </div>
-        </div>
-
-        <div class="stat-pill-card" onclick="filterAgendaByStatus('In Progress')">
-          <div class="stat-icon-sq bg-amber-subtle">
-            <i class="fa-solid fa-spinner fa-spin-pulse text-amber"></i>
-          </div>
-          <div class="stat-detail-box">
-            <span class="stat-label-text">In Progress<br>(Berjalan)</span>
-            <span class="stat-number-text text-amber" id="statProgressAgenda">1</span>
-          </div>
-        </div>
-
-        <div class="stat-pill-card" onclick="filterAgendaByStatus('Completed')">
-          <div class="stat-icon-sq bg-emerald-subtle">
-            <i class="fa-solid fa-circle-check text-emerald"></i>
-          </div>
-          <div class="stat-detail-box">
-            <span class="stat-label-text">Selesai<br>(Completed)</span>
-            <span class="stat-number-text text-emerald" id="statCompletedAgenda">1</span>
-          </div>
-        </div>
-      </section>
 
       <!-- ========================================================
            CENTERPIECE DYNAMIC VIEWS
            ======================================================== -->
       <div class="dashboard-main-view">
 
-        <!-- VIEW 1: BERANDA (CALENDAR DISPLAY - EXACT MATCH MOCKUP) -->
-        <div class="view-panel active" id="viewBeranda">
-          <div class="calendar-card-white">
+        <!-- VIEW 1: AGENDA KEGIATAN SATKER (KALENDER UTAMA) -->
+        <div class="view-panel active" id="viewAgenda">
+          <div class="agenda-dashboard-container">
             
-            <!-- Toolbar -->
-            <div class="cal-card-toolbar">
-              <div class="toolbar-nav-group">
-                <button class="cal-nav-btn" onclick="geserBulan(-1)" title="Bulan Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
-                <button class="cal-nav-btn" onclick="geserBulan(1)" title="Bulan Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
-                <button class="cal-nav-btn cal-today-btn" onclick="kembaliHariIni()"><i class="fa-regular fa-calendar"></i> Hari Ini</button>
-              </div>
-
-              <div class="toolbar-month-title">
-                <i class="fa-regular fa-calendar-days text-emerald"></i>
-                <span id="monthTitleDisplay">November 2026</span>
-              </div>
-
-              <div class="toolbar-filter-legend">
-                <!-- Dropdown Kategori -->
-                <div class="category-select-pill">
-                  <i class="fa-solid fa-filter"></i>
-                  <select id="filterKalenderKategori" onchange="renderCalendarGrid()">
-                    <option value="ALL">Semua Kategori</option>
-                    <option value="Agenda Utama">Agenda Utama</option>
-                    <option value="Keuangan">Keuangan</option>
-                    <option value="Subbag Umum">Subbag Umum</option>
-                    <option value="Kepegawaian">Kepegawaian</option>
-                    <option value="Statistik">Statistik</option>
-                  </select>
-                  <i class="fa-solid fa-chevron-down select-chevron"></i>
+            <!-- Header Modul: Kalender Agenda Kegiatan Satker + Dropdown Button -->
+            <div class="agenda-header-banner">
+              <div class="agenda-header-left">
+                <div class="agenda-header-icon">
+                  <i class="fa-regular fa-calendar-days"></i>
                 </div>
+                <div>
+                  <h2 class="agenda-header-title">Kalender Agenda Kegiatan Satker</h2>
+                  <p class="agenda-header-subtitle">Pusat pemantauan agenda rapat dinas, kegiatan statistik tim kerja, hari libur nasional, dan hari ulang tahun pegawai.</p>
+                </div>
+              </div>
 
-                <!-- Legend Badges -->
-                <div class="legend-badge-group">
-                  <span class="legend-dot-pill red"><span class="dot"></span> Pending</span>
-                  <span class="legend-dot-pill yellow"><span class="dot"></span> In Progress</span>
-                  <span class="legend-dot-pill green"><span class="dot"></span> Completed</span>
+              <!-- Action Dropdown Button: Filter + Menu & Aksi Jadwal ▾ -->
+              <div class="agenda-header-actions-wrap">
+                <button type="button" class="btn-filter-trigger-header" onclick="bukaModalFilterKalender()">
+                  <i class="fa-solid fa-filter"></i>
+                  <span>Filter &amp; Kategori</span>
+                  <span class="badge-filter-count" id="badgeActiveFilterCount" style="display: none;">0</span>
+                </button>
+
+                <div class="action-dropdown-wrap">
+                  <button type="button" class="btn-action-dropdown-trigger" onclick="toggleActionDropdown(event)">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Menu &amp; Aksi Jadwal</span>
+                    <i class="fa-solid fa-chevron-down" style="font-size: 11px;"></i>
+                  </button>
+
+                  <div class="action-dropdown-menu" id="agendaActionDropdownMenu">
+                    <button type="button" class="action-menu-item" onclick="bukaModalTambahAgenda()">
+                      <i class="fa-solid fa-calendar-plus text-blue"></i>
+                      <div>
+                        <strong>Tambah Agenda Baru</strong>
+                        <small>Rapat, pelatihan, eksternal, deadline</small>
+                      </div>
+                    </button>
+                    <button type="button" class="action-menu-item" onclick="bukaModalEntriHarian()">
+                      <i class="fa-solid fa-user-clock text-amber"></i>
+                      <div>
+                        <strong>Entri Harian (Privat)</strong>
+                        <small>Catat logbook harian hari ini</small>
+                      </div>
+                    </button>
+                    <button type="button" class="action-menu-item" onclick="sinkronkanKalender()">
+                      <i class="fa-solid fa-rotate text-emerald"></i>
+                      <div>
+                        <strong>Sinkronkan Google Calendar</strong>
+                        <small>Perbarui event kalender satker live</small>
+                      </div>
+                    </button>
+                    <button type="button" class="action-menu-item" onclick="switchAgendaSubView('manajemen')">
+                      <i class="fa-solid fa-table-list text-purple"></i>
+                      <div>
+                        <strong>Manajemen Kegiatan</strong>
+                        <small>Lihat tabel lengkap seluruh agenda</small>
+                      </div>
+                    </button>
+                    <button type="button" class="action-menu-item" onclick="switchAgendaSubView('kinerja')">
+                      <i class="fa-solid fa-chart-pie text-cyan"></i>
+                      <div>
+                        <strong>Capaian Target Kinerja</strong>
+                        <small>Statistik progress &amp; realisasi</small>
+                      </div>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Calendar Table -->
-            <div class="calendar-table-wrapper">
-              <div class="calendar-header-days">
-                <div class="cal-day-name sunday">Minggu</div>
-                <div class="cal-day-name weekday">Senin</div>
-                <div class="cal-day-name weekday">Selasa</div>
-                <div class="cal-day-name weekday">Rabu</div>
-                <div class="cal-day-name weekday">Kamis</div>
-                <div class="cal-day-name weekday">Jumat</div>
-                <div class="cal-day-name weekday">Sabtu</div>
+            <!-- SUMMARY STATS WIDGETS ROW (AGENDA BERJALAN, H+3, HUT PEGAWAI) -->
+            <div class="agenda-top-widgets-row">
+              <!-- Widget 1: Agenda Berjalan Bulan Ini -->
+              <div class="top-widget-card widget-running" onclick="bukaModalAgendaBerjalan()" title="Klik untuk lihat agenda berjalan">
+                <div class="widget-icon bg-emerald-light">
+                  <i class="fa-solid fa-arrows-spin fa-spin" style="--fa-animation-duration: 4s;"></i>
+                </div>
+                <div class="widget-info">
+                  <div class="widget-label">AGENDA BERJALAN BULAN INI</div>
+                  <div class="widget-main-value" id="topWidgetBerjalanCount">Memuat...</div>
+                  <div class="widget-subtitle" id="topWidgetBerjalanSub">Kegiatan tim yang sedang berlangsung</div>
+                </div>
+                <button type="button" class="btn-widget-quick">Lihat &rarr;</button>
               </div>
-              <div class="calendar-cells-grid" id="gridKalender">
-                <!-- Populated dynamically by app.js -->
+
+              <!-- Widget 2: Agenda Mau Selesai / 3 Hari Kedepan (H+3) -->
+              <div class="top-widget-card widget-upcoming" onclick="bukaModalAgendaUpcoming()" title="Klik untuk lihat agenda H+3">
+                <div class="widget-icon bg-amber-light">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div class="widget-info">
+                  <div class="widget-label">3 HARI KEDEPAN (H+3)</div>
+                  <div class="widget-main-value" id="topWidgetUpcomingCount">Memuat...</div>
+                  <div class="widget-subtitle" id="topWidgetUpcomingSub">Mendekati batas waktu kegiatan</div>
+                </div>
+                <button type="button" class="btn-widget-quick btn-warning-quick">Cek &rarr;</button>
+              </div>
+
+              <!-- Widget 3: Ulang Tahun Pegawai Bulan Ini & Hari Ini -->
+              <div class="top-widget-card widget-birthday" id="topWidgetBirthdayCard" onclick="bukaModalUlangTahun()" title="Klik untuk lihat daftar pegawai ulang tahun">
+                <div class="widget-icon bg-rose-light">
+                  <i class="fa-solid fa-cake-candles"></i>
+                </div>
+                <div class="widget-info">
+                  <div class="widget-label" id="topWidgetHutLabel">HUT PEGAWAI BULAN INI</div>
+                  <div class="widget-main-value" id="topWidgetHutCount">Memuat...</div>
+                  <div class="widget-subtitle" id="topWidgetHutSub">Klik untuk melihat ucapan dan data pegawai</div>
+                </div>
+                <button type="button" class="btn-widget-quick btn-rose-quick">Detail &rarr;</button>
+              </div>
+            </div>
+
+            <!-- FULL-WIDTH CALENDAR SATKER -->
+            <div class="agenda-fullwidth-calendar">
+              
+              <!-- Monitoring Satker & Calendar Toolbar Bar -->
+              <div class="monitoring-satker-bar">
+                <div class="monitoring-bar-left">
+                  <div class="monitoring-pill-badge">
+                    <i class="fa-solid fa-shield-halved text-amber"></i>
+                    <strong>Monitoring Satker</strong>
+                    <span id="labelTotalKegiatanSatker">Akses penuh seluruh kegiatan statistik</span>
+                  </div>
+
+                  <button type="button" class="btn-cal-filter" onclick="bukaModalFilterKalender()">
+                    <i class="fa-solid fa-filter"></i>
+                    <span>Filter &amp; Kategori</span>
+                    <span class="filter-count-badge" id="btnFilterCountBadge" style="display:none;">0</span>
+                  </button>
+                </div>
+
+                <!-- Month Switcher -->
+                <div class="month-nav-controls">
+                  <button type="button" class="btn-cal-arrow" onclick="geserBulan(-1)" title="Bulan Sebelumnya">
+                    <i class="fa-solid fa-chevron-left"></i>
+                  </button>
+                  <h3 class="month-nav-title" id="monthTitleDisplay">November 2026</h3>
+                  <button type="button" class="btn-cal-arrow" onclick="geserBulan(1)" title="Bulan Berikutnya">
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                  <button type="button" class="btn-cal-today" onclick="kembaliHariIni()">
+                    <i class="fa-regular fa-calendar"></i> Hari Ini
+                  </button>
+                </div>
+
+                <!-- Quick Legend -->
+                <div class="calendar-toolbar-right">
+                  <div class="cal-quick-legend">
+                    <span class="legend-item"><span class="legend-color legend-red"></span> Libur Nasional</span>
+                    <span class="legend-item"><span class="legend-color legend-birthday"></span> HUT Pegawai</span>
+                    <span class="legend-item"><span class="legend-color legend-green"></span> Agenda Satker</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 7-Column Calendar Grid -->
+              <div class="calendar-table-wrapper">
+                <div class="spark-day-header-grid">
+                  <div class="spark-day-col-name sunday">MIN</div>
+                  <div class="spark-day-col-name">SEN</div>
+                  <div class="spark-day-col-name">SEL</div>
+                  <div class="spark-day-col-name">RAB</div>
+                  <div class="spark-day-col-name">KAM</div>
+                  <div class="spark-day-col-name">JUM</div>
+                  <div class="spark-day-col-name">SAB</div>
+                </div>
+                <div class="calendar-cells-grid" id="gridKalender">
+                  <!-- Populated dynamically by app.js -->
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- VIEW 2: BERANDA EKSEKUTIF (HERO 3D FROG & COUNTER CARDS) -->
+        <div class="view-panel" id="viewBeranda">
+          <header class="top-hero-header" style="margin-bottom: 24px;">
+            <div class="hero-left-brand">
+              <div class="mascot-portal-box">
+                <div class="cyan-ring-glow"></div>
+                <img src="assets/mascot_cyber.png" alt="Mascot Katak SIKODOK" class="hero-mascot-img" onerror="this.src='https://img.icons8.com/emoji/96/frog-emoji.png'"/>
+              </div>
+              <div class="hero-brand-text">
+                <h1 class="main-hero-title">SIKODOK ALAI</h1>
+                <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI</p>
+              </div>
+            </div>
+            <div class="hero-right-meta">
+              <div class="building-backdrop">
+                <img src="assets/bps_building.png" alt="Gedung Kantor BPS" class="building-img" onerror="this.style.display='none'"/>
+              </div>
+            </div>
+          </header>
+
+          <!-- 3 HERO QUICK-ACTION FEATURE CARDS -->
+          <section class="hero-action-cards" style="margin-bottom: 24px;">
+            <div class="action-card card-agenda" onclick="switchMainModule('agenda')" title="Buka Jadwal Kegiatan">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper">
+                  <img src="assets/ico_calendar_3d.png" alt="Agenda 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title text-gold">AGENDA</h3>
+                  <p class="action-card-desc">Kelola Agenda<br>Lebih Mudah &amp; Terstruktur</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+              </div>
+            </div>
+
+            <div class="action-card card-link" onclick="switchMainModule('direktori')" title="Buka Direktori Link Aplikasi">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper">
+                  <img src="assets/ico_link_3d.png" alt="Link 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title text-gold-cyan">LINK</h3>
+                  <p class="action-card-desc">Akses Aplikasi<br>Lebih Cepat &amp; Terintegrasi</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+              </div>
+            </div>
+
+            <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec" target="_blank" rel="noopener noreferrer" class="action-card card-sandiai" title="Buka SANDI-AI di Tab Baru">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper">
+                  <img src="assets/ico_shield_3d.png" alt="SANDI-AI 3D Icon" class="action-3d-icon" onerror="this.style.display='none'"/>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title text-gold">SANDI-AI</h3>
+                  <p class="action-card-desc">Keamanan Akun<br>Lebih Cerdas &amp; Praktis</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+              </div>
+            </a>
+          </section>
+
+          <!-- 4 STATS COUNTER CARDS -->
+          <section class="stats-counter-grid">
+            <div class="stat-pill-card" onclick="filterAgendaByStatus('ALL')">
+              <div class="stat-icon-sq bg-blue-subtle"><i class="fa-regular fa-calendar-days text-blue"></i></div>
+              <div class="stat-detail-box">
+                <span class="stat-label-text">Total Agenda<br>Terjadwal</span>
+                <span class="stat-number-text text-blue" id="statTotalAgenda">20</span>
+              </div>
+            </div>
+
+            <div class="stat-pill-card" onclick="filterAgendaByStatus('Pending')">
+              <div class="stat-icon-sq bg-rose-subtle"><i class="fa-solid fa-clock-rotate-left text-rose"></i></div>
+              <div class="stat-detail-box">
+                <span class="stat-label-text">Pending<br>(Menunggu)</span>
+                <span class="stat-number-text text-rose" id="statPendingAgenda">2</span>
+              </div>
+            </div>
+
+            <div class="stat-pill-card" onclick="filterAgendaByStatus('In Progress')">
+              <div class="stat-icon-sq bg-amber-subtle"><i class="fa-solid fa-spinner fa-spin-pulse text-amber"></i></div>
+              <div class="stat-detail-box">
+                <span class="stat-label-text">In Progress<br>(Berjalan)</span>
+                <span class="stat-number-text text-amber" id="statProgressAgenda">9</span>
+              </div>
+            </div>
+
+            <div class="stat-pill-card" onclick="filterAgendaByStatus('Completed')">
+              <div class="stat-icon-sq bg-emerald-subtle"><i class="fa-solid fa-circle-check text-emerald"></i></div>
+              <div class="stat-detail-box">
+                <span class="stat-label-text">Selesai<br>(Completed)</span>
+                <span class="stat-number-text text-emerald" id="statCompletedAgenda">9</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- VIEW: CAPAIAN TARGET BULANAN & MONITORING BUKTI DUKUNG -->
+        <div class="view-panel" id="viewCapaianTarget">
+          <div class="capaian-target-container">
+            <!-- Header Banner -->
+            <div class="agenda-header-banner">
+              <div class="agenda-header-left">
+                <div class="agenda-header-icon" style="background: #fef3c7; border-color: #fde68a; color: #b45309;">
+                  <i class="fa-solid fa-bullseye"></i>
+                </div>
+                <div>
+                  <h2 class="agenda-header-title">Capaian Target Bulanan &amp; Monitoring Bukti Dukung</h2>
+                  <p class="agenda-header-subtitle">Pemantauan realisasi target pekerjaan bulanan dan verifikasi tautan upload bukti dukung kinerja pegawai.</p>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-emerald" onclick="bukaModalTambahAgenda()">
+                  <i class="fa-solid fa-plus-circle"></i> + Entri Agenda Baru
+                </button>
+                <button type="button" class="btn btn-outline" onclick="renderCapaianTargetBulanan()">
+                  <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+              </div>
+            </div>
+
+            <!-- Summary Metric Cards -->
+            <div class="capaian-summary-grid">
+              <div class="capaian-stat-card">
+                <div class="capaian-stat-icon bg-blue-subtle text-blue">
+                  <i class="fa-solid fa-list-check"></i>
+                </div>
+                <div class="capaian-stat-info">
+                  <span class="capaian-stat-label">Total Target Agenda</span>
+                  <span class="capaian-stat-val text-blue" id="capaianTotalTarget">21</span>
+                </div>
+              </div>
+
+              <div class="capaian-stat-card">
+                <div class="capaian-stat-icon bg-emerald-subtle text-emerald">
+                  <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="capaian-stat-info">
+                  <span class="capaian-stat-label">Target Tercapai</span>
+                  <span class="capaian-stat-val text-emerald" id="capaianTercapai">11</span>
+                </div>
+              </div>
+
+              <div class="capaian-stat-card">
+                <div class="capaian-stat-icon bg-rose-subtle text-rose">
+                  <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+                <div class="capaian-stat-info">
+                  <span class="capaian-stat-label">Belum Tercapai</span>
+                  <span class="capaian-stat-val text-rose" id="capaianBelumTercapai">10</span>
+                </div>
+              </div>
+
+              <div class="capaian-stat-card">
+                <div class="capaian-stat-icon bg-amber-subtle text-amber">
+                  <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div class="capaian-stat-info">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <span class="capaian-stat-label">Persentase Capaian</span>
+                    <span class="capaian-stat-val text-amber" id="capaianPersen">52.4%</span>
+                  </div>
+                  <div class="capaian-progress-bar-wrap">
+                    <div class="capaian-progress-bar-fill" id="capaianProgressFill" style="width: 52.4%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Monitoring Bukti Dukung Table Card -->
+            <div class="monitoring-bukti-table-card">
+              <div class="panel-header-action" style="margin-bottom: 16px;">
+                <div>
+                  <h3 style="font-size: 16px; font-weight: 800; color: #0f172a;"><i class="fa-solid fa-folder-open text-emerald"></i> Tabel Monitoring Bukti Dukung</h3>
+                  <p style="font-size: 12px; color: #64748b; margin-top: 2px;">Pegawai dapat menginputkan tautan Google Drive / Cloud bukti dukung untuk setiap pekerjaan yang telah diselesaikan.</p>
+                </div>
+
+                <div class="search-filter-bar">
+                  <div class="input-search-group">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="inputSearchCapaian" placeholder="Cari nama agenda / tim..." oninput="renderCapaianTargetBulanan()">
+                  </div>
+
+                  <select id="filterCapaianTim" onchange="renderCapaianTargetBulanan()">
+                    <option value="ALL">Semua Tim</option>
+                    <option value="Subbag Umum">Subbag Umum</option>
+                    <option value="Tim Distribusi">Tim Distribusi</option>
+                    <option value="Tim Produksi">Tim Produksi</option>
+                    <option value="Tim Sosial">Tim Sosial</option>
+                    <option value="Tim Nerwilis">Tim Nerwilis</option>
+                    <option value="Tim IPDS">Tim IPDS</option>
+                  </select>
+
+                  <select id="filterCapaianStatus" onchange="renderCapaianTargetBulanan()">
+                    <option value="ALL">Semua Status</option>
+                    <option value="Completed">🟢 Tercapai</option>
+                    <option value="Pending">🔴 Belum Tercapai (Pending)</option>
+                    <option value="In Progress">🟡 Belum Tercapai (Progress)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Data Table -->
+              <div class="table-responsive-box">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 40px;">No</th>
+                      <th>Nama Pekerjaan / Agenda</th>
+                      <th>Tim &amp; PIC</th>
+                      <th>Deadline</th>
+                      <th>Status Capaian</th>
+                      <th style="min-width: 250px;">Input Link Upload Bukti Dukung</th>
+                      <th>Bukti Tersimpan</th>
+                      <th style="width: 80px; text-align: center;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyCapaianMonitoring">
+                    <!-- Populated dynamically by app.js -->
+                  </tbody>
+                </table>
               </div>
             </div>
 
           </div>
         </div>
 
-        <!-- VIEW 2: AGENDA SAYA (DETAILED TABLE & ACTIONS) -->
-        <div class="view-panel" id="viewAgenda">
+        <!-- VIEW: TRANSFER KIPAPP (INTEGRASI KINERJA PEGAWAI) -->
+        <div class="view-panel" id="viewTransferKipApp">
+          <div class="kipapp-container">
+            <!-- Header Box -->
+            <div class="kipapp-header-box">
+              <div>
+                <h2 class="kipapp-header-title"><i class="fa-solid fa-paper-plane text-blue"></i> Transfer KIPApp (Integrasi Kinerja Pegawai)</h2>
+                <p class="kipapp-header-subtitle">Pengelompokan agenda kegiatan yang tercapai berdasarkan Rencana Kerja Satker dan Rencana Kinerja Atasan untuk sinkronisasi ke KIPApp BPS.</p>
+              </div>
+
+              <div class="kipapp-status-badge">
+                <i class="fa-solid fa-circle-check text-emerald"></i>
+                <span id="labelKipAppSiapCount">6 Kegiatan Siap Ditransfer</span>
+              </div>
+            </div>
+
+            <!-- Grouped by Rencana Kinerja Atasan -->
+            <div class="kipapp-groups-list">
+              <!-- GROUP 1: Tim Distribusi -->
+              <div class="kipapp-group-card">
+                <div class="kipapp-group-header">
+                  <div>
+                    <span class="kipapp-iku-label"><i class="fa-solid fa-diagram-project"></i> Rencana Kinerja Atasan Langsung #1</span>
+                    <h3 class="kipapp-iku-name">Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah</h3>
+                    <small style="color: #64748b;">Tim Kerja: Tim Distribusi • Sasaran Program BPS Kabupaten Empat Lawang</small>
+                  </div>
+                  <span class="badge badge-success">2 Kegiatan Tercapai</span>
+                </div>
+
+                <table class="kipapp-task-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 30px;"><input type="checkbox" checked onclick="toggleGroupKipApp(this, 'group-distribusi')"></th>
+                      <th>Kegiatan yang Dicapai (Rencana Kerja)</th>
+                      <th>PIC Pelaksana</th>
+                      <th>Waktu Selesai</th>
+                      <th>Status Bukti Dukung</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKipAppDistribusi">
+                    <tr class="group-distribusi">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Survei Harga Pasar & Konsumen Mingguan"></td>
+                      <td><strong>Survei Harga Pasar &amp; Konsumen Mingguan</strong></td>
+                      <td>distribusi.1611@bps.go.id</td>
+                      <td>02 Nov 2026</td>
+                      <td><span class="badge badge-success"><i class="fa-solid fa-link"></i> Bukti Tersedia</span></td>
+                    </tr>
+                    <tr class="group-distribusi">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Survei Angkutan Darat & Logistik Barang"></td>
+                      <td><strong>Survei Angkutan Darat &amp; Logistik Barang</strong></td>
+                      <td>distribusi.1611@bps.go.id</td>
+                      <td>27 Nov 2026</td>
+                      <td><span class="badge badge-success"><i class="fa-solid fa-link"></i> Bukti Tersedia</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- GROUP 2: Tim Produksi -->
+              <div class="kipapp-group-card">
+                <div class="kipapp-group-header">
+                  <div>
+                    <span class="kipapp-iku-label"><i class="fa-solid fa-diagram-project"></i> Rencana Kinerja Atasan Langsung #2</span>
+                    <h3 class="kipapp-iku-name">Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur</h3>
+                    <small style="color: #64748b;">Tim Kerja: Tim Produksi • Sasaran Program BPS Kabupaten Empat Lawang</small>
+                  </div>
+                  <span class="badge badge-success">2 Kegiatan Tercapai</span>
+                </div>
+
+                <table class="kipapp-task-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 30px;"><input type="checkbox" checked onclick="toggleGroupKipApp(this, 'group-produksi')"></th>
+                      <th>Kegiatan yang Dicapai (Rencana Kerja)</th>
+                      <th>PIC Pelaksana</th>
+                      <th>Waktu Selesai</th>
+                      <th>Status Bukti Dukung</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKipAppProduksi">
+                    <tr class="group-produksi">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Survei Industri Mikro Dan Kecil Tahunan (VIMK)"></td>
+                      <td><strong>Survei Industri Mikro Dan Kecil Tahunan (VIMK)</strong></td>
+                      <td>produksi.1611@bps.go.id</td>
+                      <td>02 Nov 2026</td>
+                      <td><span class="badge badge-success"><i class="fa-solid fa-link"></i> Bukti Tersedia</span></td>
+                    </tr>
+                    <tr class="group-produksi">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Survei Pertanian Tanaman Pangan (Ubinan Padi)"></td>
+                      <td><strong>Survei Pertanian Tanaman Pangan (Ubinan Padi)</strong></td>
+                      <td>produksi.1611@bps.go.id</td>
+                      <td>18 Nov 2026</td>
+                      <td><span class="badge badge-success"><i class="fa-solid fa-link"></i> Bukti Tersedia</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- GROUP 3: Subbag Umum -->
+              <div class="kipapp-group-card">
+                <div class="kipapp-group-header">
+                  <div>
+                    <span class="kipapp-iku-label"><i class="fa-solid fa-diagram-project"></i> Rencana Kinerja Atasan Langsung #3</span>
+                    <h3 class="kipapp-iku-name">Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor</h3>
+                    <small style="color: #64748b;">Tim Kerja: Subbag Umum • Sasaran Program BPS Kabupaten Empat Lawang</small>
+                  </div>
+                  <span class="badge badge-success">2 Kegiatan Tercapai</span>
+                </div>
+
+                <table class="kipapp-task-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 30px;"><input type="checkbox" checked onclick="toggleGroupKipApp(this, 'group-umum')"></th>
+                      <th>Kegiatan yang Dicapai (Rencana Kerja)</th>
+                      <th>PIC Pelaksana</th>
+                      <th>Waktu Selesai</th>
+                      <th>Status Bukti Dukung</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKipAppUmum">
+                    <tr class="group-umum">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Rekonsiliasi Laporan Keuangan Satker TW III"></td>
+                      <td><strong>Rekonsiliasi Laporan Keuangan Satker TW III</strong></td>
+                      <td>umum.1611@bps.go.id</td>
+                      <td>03 Nov 2026</td>
+                      <td><span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Bukti Siap</span></td>
+                    </tr>
+                    <tr class="group-umum">
+                      <td><input type="checkbox" checked class="chk-kipapp-item" value="Briefing Petugas Sensus & Absensi Kinerja Pegawai"></td>
+                      <td><strong>Briefing Petugas Sensus &amp; Absensi Kinerja Pegawai</strong></td>
+                      <td>staff.umum@bps.go.id</td>
+                      <td>05 Nov 2026</td>
+                      <td><span class="badge badge-success"><i class="fa-solid fa-link"></i> Bukti Tersedia</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Action Bar: Kirim KIPApp -->
+            <div class="kipapp-action-bar">
+              <div style="font-size: 13px; color: #475569;">
+                <i class="fa-solid fa-circle-info text-blue"></i> Seluruh kegiatan terpilih akan disinkronkan ke <strong>e-Kinerja KIPApp BPS</strong> sesuai matrik IKU atasan.
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="btn btn-outline" onclick="eksporKipAppExcel()">
+                  <i class="fa-solid fa-file-excel text-emerald"></i> Ekspor Excel
+                </button>
+                <button type="button" class="btn-kirim-kipapp" onclick="kirimKeKipApp()">
+                  <i class="fa-solid fa-paper-plane"></i>
+                  <span>Kirim ke KIPApp</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- VIEW: DAFTAR SELURUH AGENDA (TABEL) -->
+        <div class="view-panel" id="viewAgendaTable">
           <div class="calendar-card-white" style="padding: 24px;">
             <div class="panel-header-action">
               <div>
                 <h2 class="section-title"><i class="fa-solid fa-list-check text-emerald"></i> Manajemen Seluruh Agenda</h2>
-                <p class="section-desc">Pencarian instan, edit status pekerjaan, dan jadwal tugas pegawai.</p>
+                <p class="section-desc">Pencarian instan, edit status pekerjaan, filter tim, dan logbook kegiatan harian.</p>
               </div>
 
               <div class="search-filter-bar">
                 <div class="input-search-group">
                   <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                  <input type="text" id="inputSearchAgenda" placeholder="Cari nama agenda, PIC, kategori..." oninput="renderDaftarAgenda()">
+                  <input type="text" id="inputSearchAgenda" placeholder="Cari nama agenda, PIC, tim..." oninput="renderDaftarAgenda()">
                 </div>
+
+                <select id="filterDaftarTim" onchange="renderDaftarAgenda()">
+                  <option value="ALL">Semua Tim</option>
+                  <option value="Subbag Umum">Subbag Umum</option>
+                  <option value="Tim Distribusi">Tim Distribusi</option>
+                  <option value="Tim Produksi">Tim Produksi</option>
+                  <option value="Tim Sosial">Tim Sosial</option>
+                  <option value="Tim Nerwilis">Tim Nerwilis</option>
+                  <option value="Tim IPDS">Tim IPDS</option>
+                </select>
 
                 <select id="filterDaftarStatus" onchange="renderDaftarAgenda()">
                   <option value="ALL">Semua Status</option>
                   <option value="Pending">🔴 Pending</option>
                   <option value="In Progress">🟡 In Progress</option>
                   <option value="Completed">🟢 Completed</option>
-                </select>
-
-                <select id="filterDaftarKategori" onchange="renderDaftarAgenda()">
-                  <option value="ALL">Semua Kategori</option>
-                  <option value="Agenda Utama">Agenda Utama</option>
-                  <option value="Keuangan">Keuangan</option>
-                  <option value="Subbag Umum">Subbag Umum</option>
-                  <option value="Kepegawaian">Kepegawaian</option>
-                  <option value="Statistik">Statistik</option>
                 </select>
 
                 <button class="btn btn-emerald" onclick="bukaModalTambahAgenda()">
@@ -361,12 +957,12 @@
               <table class="data-table" id="tableAgenda">
                 <thead>
                   <tr>
-                    <th style="width: 50px;">No</th>
+                    <th style="width: 40px;">No</th>
                     <th>Nama Pekerjaan / Agenda</th>
-                    <th>Kategori</th>
+                    <th>Tim / Kategori</th>
                     <th>Deadline</th>
-                    <th>Penanggung Jawab (PIC)</th>
-                    <th>Pengulangan</th>
+                    <th>PIC / Pembuat</th>
+                    <th>Sifat</th>
                     <th>Status</th>
                     <th style="width: 140px; text-align: center;">Aksi</th>
                   </tr>
@@ -400,11 +996,13 @@
                   <i class="fa-solid fa-magnifying-glass"></i>
                   <input type="text" id="inputSearchLink" placeholder="Cari nama aplikasi atau link..." oninput="filterPortalCards()">
                 </div>
-                <button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()" title="Tambah tautan aplikasi baru ke sub-kategori aktif">
+                
+                <!-- Tombol ini hanya tampil untuk Admin & Ketua Tim -->
+                <button class="btn btn-emerald admin-ketua-only" id="btnTopTambahLink" onclick="bukaModalTambahLinkCepat()" title="Tambah tautan aplikasi baru ke sub-kategori aktif">
                   <i class="fa-solid fa-plus-circle"></i>
                   <span>+ Tambah Link</span>
                 </button>
-                <button class="btn btn-amber" onclick="bukaModalKelolaPanel()" title="Kelola Kategori & Sub-Tab">
+                <button class="btn btn-amber admin-ketua-only" id="btnTopKelolaPanel" onclick="bukaModalKelolaPanel()" title="Kelola Kategori & Sub-Tab">
                   <i class="fa-solid fa-sliders"></i>
                   <span>Kelola Panel</span>
                 </button>
@@ -458,7 +1056,7 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: TAMBAH AGENDA BARU -->
+  <!-- MODAL: TAMBAH AGENDA BARU (DENGAN SIFAT PRIVAT & BUKTI) -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="modalAgenda">
     <div class="modal-card">
@@ -467,7 +1065,7 @@
           <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-calendar-plus text-emerald"></i></div>
           <div>
             <h3>Tambah Agenda Baru</h3>
-            <p>Jadwalkan pekerjaan baru ke kalender dan Google Sheets.</p>
+            <p>Jadwalkan kegiatan tim atau logbook harian individu.</p>
           </div>
         </div>
         <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
@@ -480,11 +1078,42 @@
             <input type="text" id="agendaTaskName" placeholder="Contoh: Rekonsiliasi Laporan Keuangan TW III" required>
           </div>
 
+          <!-- Pilihan Sifat Agenda: Publik Tim vs Kegiatan Pribadi Hari Ini -->
+          <div class="form-group">
+            <label>Sifat Agenda & Visibilitas *</label>
+            <div class="sifat-toggle-group">
+              <label class="sifat-option">
+                <input type="radio" name="agendaSifatOption" value="Publik" checked onchange="togglePrivateHint(false)">
+                <div class="sifat-text">
+                  <span>🌐 <strong>Agenda Tim / Publik</strong></span>
+                  <small>Dapat dilihat oleh seluruh rekan kerja di kalender BPS.</small>
+                </div>
+              </label>
+
+              <label class="sifat-option">
+                <input type="radio" name="agendaSifatOption" value="Privat" onchange="togglePrivateHint(true)">
+                <div class="sifat-text">
+                  <span>🔒 <strong>Kegiatan Pribadi Hari Ini (Privat)</strong></span>
+                  <small style="color: #dc2626;">Hanya Anda dan Admin yang dapat melihat agenda ini.</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
           <div class="form-row-2">
             <div class="form-group">
-              <label>Penanggung Jawab (Email / Nama PIC) *</label>
-              <input type="text" id="agendaEmail" placeholder="pic@bps.go.id" required>
+              <label>Tim Pelaksana *</label>
+              <select id="agendaTeam">
+                <option value="Semua Tim">Semua Tim (Lintas Sektoral)</option>
+                <option value="Subbag Umum">Subbag Umum</option>
+                <option value="Tim Distribusi">Tim Distribusi</option>
+                <option value="Tim Produksi">Tim Produksi</option>
+                <option value="Tim Sosial">Tim Sosial</option>
+                <option value="Tim Nerwilis">Tim Nerwilis</option>
+                <option value="Tim IPDS">Tim IPDS</option>
+              </select>
             </div>
+
             <div class="form-group">
               <label>Deadline Tanggal *</label>
               <input type="date" id="agendaDeadline" required>
@@ -521,6 +1150,18 @@
               </select>
             </div>
           </div>
+
+          <div class="form-group">
+            <label>Penanggung Jawab (PIC / Email)</label>
+            <input type="text" id="agendaEmail" placeholder="pic@bps.go.id">
+          </div>
+
+          <!-- Input Bukti Pekerjaan (Tautan Dokumen / Google Drive) -->
+          <div class="form-group">
+            <label><i class="fa-solid fa-paperclip text-emerald"></i> Link Bukti Pekerjaan (Opsional)</label>
+            <input type="url" id="agendaBuktiUrl" placeholder="https://drive.google.com/file/... atau tautan bukti hasil kerja">
+            <small class="helper-text">Masukkan tautan Google Drive atau link dokumen hasil pekerjaan.</small>
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -543,7 +1184,7 @@
           <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-circle-info text-blue"></i></div>
           <div>
             <h3>Detail Agenda Pekerjaan</h3>
-            <p id="detailModalSubtitle">Informasi lengkap agenda dan pembaharuan status.</p>
+            <p id="detailModalSubtitle">Informasi lengkap agenda, sifat privasi, dan status.</p>
           </div>
         </div>
         <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
@@ -551,6 +1192,110 @@
 
       <div class="modal-body" id="detailAgendaContent">
         <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: MANAJEMEN USER (ADMIN ONLY) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalUserMgmt">
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-amber-subtle"><i class="fa-solid fa-users-gear text-amber"></i></div>
+          <div>
+            <h3>Manajemen Pengguna & Hak Akses</h3>
+            <p>Admin dapat mendaftarkan user baru dan mengatur pembagian peran/tim.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="panel-subtabs">
+        <button class="panel-subtab-btn active" onclick="switchUserTab('tabDaftarUser', event)">
+          <i class="fa-solid fa-list-ul"></i> Daftar User Aktif
+        </button>
+        <button class="panel-subtab-btn" onclick="switchUserTab('tabTambahUser', event)">
+          <i class="fa-solid fa-user-plus"></i> + Daftarkan User Baru
+        </button>
+      </div>
+
+      <!-- TAB 1: DAFTAR USER -->
+      <div class="panel-tab-content active" id="tabDaftarUser">
+        <div class="table-responsive-box">
+          <table class="data-table" id="tableUsersList">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Nama Lengkap</th>
+                <th>Role Akses</th>
+                <th>Tim</th>
+                <th>Status</th>
+                <th style="width: 80px; text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyUsersList">
+              <!-- Populated by app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: TAMBAH USER BARU -->
+      <div class="panel-tab-content" id="tabTambahUser">
+        <form id="formTambahUser" onsubmit="simpanUserBaru(event)">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Username (Login) *</label>
+              <input type="text" id="newUsername" placeholder="Contoh: agus.setiawan" required>
+            </div>
+            <div class="form-group">
+              <label>Kata Sandi Awal *</label>
+              <input type="password" id="newPassword" placeholder="Minimal 6 karakter" required>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Nama Lengkap & Gelar *</label>
+              <input type="text" id="newFullName" placeholder="Contoh: Agus Setiawan, S.Tr.Stat." required>
+            </div>
+            <div class="form-group">
+              <label>Email Dinas / PIC</label>
+              <input type="email" id="newEmail" placeholder="nama@bps.go.id">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Peran / Role Akses *</label>
+              <select id="newRole" required>
+                <option value="Anggota Tim">Anggota Tim (Akses Seluruhnya, Read-Only Link/Tab)</option>
+                <option value="Ketua Tim">Ketua Tim (Bisa Kelola Link & Tab, Tanpa Manajemen User)</option>
+                <option value="Admin">Administrator (Akses Penuh Seluruh Sistem)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tim Penempatan *</label>
+              <select id="newTeam" required>
+                <option value="Subbag Umum">Subbag Umum</option>
+                <option value="Tim Distribusi">Tim Distribusi</option>
+                <option value="Tim Produksi">Tim Produksi</option>
+                <option value="Tim Sosial">Tim Sosial</option>
+                <option value="Tim Nerwilis">Tim Nerwilis</option>
+                <option value="Tim IPDS">Tim IPDS</option>
+                <option value="Semua Tim">Semua Tim (Pimpinan / TU)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="padding-left: 0; padding-right: 0;">
+            <button type="submit" class="btn btn-emerald" id="btnSubmitNewUser">
+              <i class="fa-solid fa-user-check"></i> Daftarkan User
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -876,36 +1621,6 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: GANTI PROFIL USER AKTIF -->
-  <!-- ========================================== -->
-  <div class="modal-overlay" id="modalUser">
-    <div class="modal-card modal-small">
-      <div class="modal-header">
-        <div class="modal-title-wrap">
-          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-user-pen text-blue"></i></div>
-          <div>
-            <h3>Ubah Nama / Email PIC</h3>
-            <p>Nama ini akan otomatis terisi saat menambah agenda baru.</p>
-          </div>
-        </div>
-        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label>Email atau Nama Anda</label>
-          <input type="text" id="inputUserProfile" placeholder="Petugas BPS Empat Lawang">
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
-        <button type="button" class="btn btn-emerald" onclick="simpanUserProfile()">Simpan</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
   <!-- MODAL: BANTUAN SISTEM SIKODOK ALAI -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="modalBantuan">
@@ -914,7 +1629,7 @@
         <div class="modal-title-wrap">
           <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-circle-question text-blue"></i></div>
           <div>
-            <h3>Panduan & Bantuan SIKODOK ALAI</h3>
+            <h3>Panduan & Hak Akses SIKODOK ALAI</h3>
             <p>BPS Kabupaten Empat Lawang</p>
           </div>
         </div>
@@ -922,20 +1637,325 @@
       </div>
 
       <div class="modal-body">
-        <div style="font-size: 14px; line-height: 1.6; color: #334155;">
-          <h4 style="color: var(--primary-dark); margin-bottom: 6px;"><i class="fa-solid fa-bullhorn text-gold"></i> Apa itu SIKODOK ALAI?</h4>
-          <p style="margin-bottom: 14px;"><strong>SIKODOK ALAI</strong> adalah <em>Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI</em> yang dirancang untuk mempermudah koordinasi, pemantauan tenggat waktu, dan integrasi tautan aplikasi kerja di lingkungan BPS Kabupaten Empat Lawang.</p>
+        <div style="font-size: 13.5px; line-height: 1.6; color: #334155;">
+          <h4 style="color: #01281a; margin-bottom: 6px;"><i class="fa-solid fa-user-shield text-gold"></i> Pembagian Struktur Pengguna (RBAC)</h4>
+          <ul style="padding-left: 20px; margin-bottom: 14px;">
+            <li><strong>Admin</strong>: Akses penuh (bisa mendaftarkan user baru, mengedit tab, menambah/menghapus link, dan melihat semua agenda).</li>
+            <li><strong>Ketua Tim</strong>: Bisa mengelola link & tab timnya, menambah agenda tim, namun <em>tidak bisa</em> menambah user.</li>
+            <li><strong>Anggota Tim</strong>: Akses baca (*read-only*) seluruh link kerja, bisa menambah agenda/kegiatan pribadi harian.</li>
+          </ul>
 
-          <h4 style="color: var(--primary-dark); margin-bottom: 6px;"><i class="fa-solid fa-shield-halved text-gold"></i> Kode Konfirmasi Keamanan</h4>
-          <p style="margin-bottom: 14px;">Untuk mencegah penghapusan data secara tidak sengaja, tindakan penghapusan agenda, link, maupun sub-kategori diproteksi dengan PIN Keamanan: <strong style="color: #e11d48; background: #ffe4e6; padding: 2px 8px; border-radius: 4px;">1611</strong> (kode wilayah BPS Empat Lawang).</p>
+          <h4 style="color: #01281a; margin-bottom: 6px;"><i class="fa-solid fa-lock text-rose"></i> Kegiatan Pribadi Hari Ini (Privat)</h4>
+          <p style="margin-bottom: 14px;">Pegawai dapat mencatat agenda yang dikerjakan hari itu dengan mencentang opsi <strong>🔒 Kegiatan Pribadi Hari Ini</strong>. Agenda ini bersifat privat: hanya Anda dan Admin yang dapat melihatnya.</p>
 
-          <h4 style="color: var(--primary-dark); margin-bottom: 6px;"><i class="fa-solid fa-robot text-purple"></i> Integrasi SANDI-AI</h4>
-          <p style="margin-bottom: 14px;">Klik kartu <strong>SANDI-AI</strong> untuk membuka asisten cerdas pembuatan dan koreksi naskah dinas resmi sesuai tata naskah BPS.</p>
+          <h4 style="color: #01281a; margin-bottom: 6px;"><i class="fa-solid fa-key text-gold"></i> Kode Konfirmasi Keamanan</h4>
+          <p style="margin-bottom: 14px;">Penghapusan data diproteksi dengan PIN Keamanan: <strong style="color: #dc2626; background: #fee2e2; padding: 2px 8px; border-radius: 4px;">1611</strong> (Kode BPS Empat Lawang).</p>
         </div>
       </div>
 
       <div class="modal-footer">
         <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 9: FILTER & KATEGORI KALENDER AGENDA -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalFilterKalender">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-filter text-emerald"></i></div>
+          <div>
+            <h3>Filter &amp; Kategori Kalender</h3>
+            <p>Pilih kategori, tim kerja, dan event khusus yang ingin ditampilkan.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding-top: 10px;">
+        <!-- Filter Tabs Navigation -->
+        <div class="filter-tab-buttons" style="margin-bottom: 16px;">
+          <button type="button" class="filter-tab-btn active" id="tabBtnKategori" onclick="switchFilterTab('kategori')">
+            <i class="fa-solid fa-tag"></i> Kategori Kegiatan
+          </button>
+          <button type="button" class="filter-tab-btn" id="tabBtnTim" onclick="switchFilterTab('tim')">
+            <i class="fa-solid fa-users"></i> Tim Kerja (<span id="filterTeamCountBadge">6</span>)
+          </button>
+        </div>
+
+        <!-- Tab 1: Checklist Kategori -->
+        <div class="filter-checklist-group" id="filterChecklistKategori">
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Kegiatan Statistik">
+              <span>Kegiatan Statistik <small style="color:#64748b;">(Warna Tim)</small></span>
+            </div>
+            <span class="filter-count-chip" id="cntStatistik">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Rapat Koordinasi">
+              <span>Rapat Koordinasi</span>
+            </div>
+            <span class="filter-count-chip" id="cntRapat">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Pelatihan / Sosialisasi">
+              <span>Pelatihan / Sosialisasi</span>
+            </div>
+            <span class="filter-count-chip" id="cntPelatihan">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Supervisi Lapangan">
+              <span>Supervisi Lapangan</span>
+            </div>
+            <span class="filter-count-chip" id="cntSupervisi">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Jadwal Lembur Satker">
+              <span>Jadwal Lembur Satker</span>
+            </div>
+            <span class="filter-count-chip" id="cntLembur">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Kegiatan Eksternal">
+              <span>Kegiatan Eksternal</span>
+            </div>
+            <span class="filter-count-chip" id="cntEksternal">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Kegiatan Umum">
+              <span>Kegiatan Umum</span>
+            </div>
+            <span class="filter-count-chip" id="cntUmum">0</span>
+          </label>
+        </div>
+
+        <!-- Tab 2: Checklist Tim -->
+        <div class="filter-checklist-group" id="filterChecklistTim" style="display: none;">
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Subbag Umum">
+              <span>Subbag Umum</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimUmum">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Distribusi">
+              <span>Tim Distribusi</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimDistribusi">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Produksi">
+              <span>Tim Produksi</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimProduksi">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Sosial">
+              <span>Tim Sosial</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimSosial">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Nerwilis">
+              <span>Tim Nerwilis</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimNerwilis">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim IPDS">
+              <span>Tim IPDS</span>
+            </div>
+            <span class="filter-count-chip" id="cntTimIpds">0</span>
+          </label>
+        </div>
+
+        <!-- Special Event Toggles -->
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0;">
+          <h5 style="font-size: 12px; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 8px;">Opsi Tampilan Khusus:</h5>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" id="chkShowLiburNasional" checked onchange="toggleFilterKhusus('libur', this.checked)">
+              <span>🚩 <strong>Hari Libur Nasional &amp; Cuti Bersama</strong></span>
+            </div>
+            <span class="filter-count-chip" style="background:#fee2e2; color:#b91c1c;">Resmi</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" id="chkShowHutPegawai" checked onchange="toggleFilterKhusus('hut', this.checked)">
+              <span>🎂 <strong>Hari Ulang Tahun Pegawai BPS</strong></span>
+            </div>
+            <span class="filter-count-chip" style="background:#fce7f3; color:#db2777;">26 Pegawai</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <button type="button" class="btn btn-outline" onclick="resetSemuaFilter()">Reset Semua</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-outline" onclick="pilihSemuaFilter()">Pilih Semua</button>
+          <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Terapkan Filter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 10: DETAIL TANGGAL KALENDER -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalDetailTanggal">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-regular fa-calendar-check text-blue"></i></div>
+          <div>
+            <h3 id="detailTanggalHeader">Detail Agenda &amp; Kegiatan</h3>
+            <p id="detailTanggalSub">Informasi lengkap kegiatan, hari libur, dan peringatan.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" id="detailTanggalBody" style="max-height: 70vh; overflow-y: auto;">
+        <!-- Populated dynamically by app.js -->
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between;">
+        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Tutup</button>
+        <button type="button" class="btn btn-emerald" id="btnDetailTanggalTambah" onclick="tambahAgendaDariTanggal()">
+          <i class="fa-solid fa-plus"></i> Tambah Agenda pada Tanggal Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 11: AGENDA BERJALAN BULAN INI -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalAgendaBerjalan">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-arrows-spin text-emerald"></i></div>
+          <div>
+            <h3 id="modalBerjalanTitle">Agenda Sedang Berjalan di Bulan Ini</h3>
+            <p>Kegiatan dinas dan survei satker yang sedang dalam tahap pelaksanaan.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" id="modalBerjalanBody" style="max-height: 68vh; overflow-y: auto;">
+        <!-- Populated dynamically by app.js -->
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 12: AGENDA 3 HARI KEDEPAN (H+3) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalAgendaUpcoming">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-amber-subtle"><i class="fa-solid fa-triangle-exclamation text-amber"></i></div>
+          <div>
+            <h3>Agenda Mau Selesai &amp; 3 Hari Kedepan</h3>
+            <p>Agenda dinas yang mendesak atau akan dilaksanakan dalam rentang 3 hari.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" id="modalUpcomingBody" style="max-height: 68vh; overflow-y: auto;">
+        <!-- Populated dynamically by app.js -->
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 13: HARI ULANG TAHUN PEGAWAI BPS -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalUlangTahun">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-rose-subtle"><i class="fa-solid fa-cake-candles text-rose"></i></div>
+          <div>
+            <h3 id="modalHutTitle">Ulang Tahun Pegawai BPS Empat Lawang</h3>
+            <p>Peringatan hari ulang tahun rekan kerja bulan ini dan direktori data pegawai.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 72vh; overflow-y: auto;">
+        <!-- Section: Ulang Tahun Hari Ini (Jika ada) -->
+        <div id="sectionHutHariIni" style="display: none; margin-bottom: 20px;"></div>
+
+        <!-- Section: Ulang Tahun Bulan Ini -->
+        <div style="margin-bottom: 24px;">
+          <h4 style="font-size: 14px; font-weight: 800; color: #831843; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-gift"></i> <span id="labelHutBulanIni">Pegawai Ulang Tahun Bulan Ini</span>
+          </h4>
+          <div id="containerHutBulanIni" class="birthday-cards-grid">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Section: Direktori Seluruh Pegawai (26 Pegawai) -->
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h4 style="font-size: 13.5px; font-weight: 800; color: #1e293b; margin: 0;">
+              <i class="fa-solid fa-users text-emerald"></i> Direktori Seluruh Pegawai (26 Pegawai)
+            </h4>
+            <input type="text" id="inputCariPegawai" oninput="filterTabelPegawai()" placeholder="🔍 Cari nama atau NIP..." style="padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; width: 220px;">
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="capaian-target-table" style="font-size: 12px;">
+              <thead>
+                <tr>
+                  <th style="width: 40px; text-align: center;">No</th>
+                  <th>NIP Pegawai (18 Digit)</th>
+                  <th>Nama Lengkap &amp; Gelar</th>
+                  <th>Tanggal Lahir (DD MMMM YYYY)</th>
+                  <th style="text-align: center;">Bulan Lahir</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPegawaiList">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Tutup</button>
       </div>
     </div>
   </div>
