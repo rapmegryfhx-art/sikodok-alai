@@ -4,23 +4,21 @@
  */
 
 // ========================================================
-// STATE & CONFIGURATION
+// STATE & CONFIGURATION (HARDCODED BACKEND GAS URL)
 // ========================================================
-const CONFIG_KEY = 'SIKODOK_GAS_API_URL';
 const SESSION_KEY = 'SIKODOK_AUTH_SESSION_USER';
+const TOKEN_KEY = 'SIKODOK_AUTH_TOKEN';
+const OFFLINE_TOKEN = 'OFFLINE_DEMO_TOKEN';
 
-// Default API URL Resmi BPS Kabupaten Empat Lawang
-const CLEAN_GAS_URL = "https://script.google.com/macros/s/AKfycbxGphgFQCuhFSvxYLEUlaVvSB2XKaKJf5Z-Si7exivA91xzn3q_SpLRuIHthQkT-RAXIQ/exec";
-
-// Default API URL (bisa diubah langsung dari UI)
-let gasApiUrl = localStorage.getItem(CONFIG_KEY);
-if (!gasApiUrl || gasApiUrl.includes('AKfycbytKa-') || gasApiUrl.trim() === '') {
-  gasApiUrl = CLEAN_GAS_URL;
-  localStorage.setItem(CONFIG_KEY, CLEAN_GAS_URL);
-}
+// Endpoint Google Apps Script Web App Resmi BPS Kabupaten Empat Lawang (Hardcoded)
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzpmi-bn_ZZz7kAgywLgf-d2N2Zju7Y_YDv6tAzL15TVR4Tiys3IWimFrKYMMdJNLaJ/exec";
+const gasApiUrl = GAS_API_URL;
+localStorage.removeItem('SIKODOK_GAS_API_URL');
 
 // Session User Aktif (Admin / Ketua Tim / Anggota Tim)
 let currentAuthUser = null;
+let currentAuthToken = localStorage.getItem(TOKEN_KEY) || '';
+let isHandlingSessionExpiry = false;
 
 let hierarchyData = {};
 let calendarEventsData = [];
@@ -440,16 +438,14 @@ const SAMPLE_LINKS = {
       url: "https://sakti.kemenkeu.go.id",
       description: "Sistem Aplikasi Keuangan Tingkat Instansi Kementerian Keuangan.",
       access: "Pejabat Keuangan",
-      username: "bps1611",
-      password: "••• (Tersimpan)"
+      hasCredentials: false
     },
     {
       name: "SIMASSET BPS",
       url: "https://simasset.bps.go.id",
       description: "Pengelolaan Barang Milik Negara dan Aset BPS Kabupaten Empat Lawang.",
       access: "Umum Pegawai",
-      username: "user_1611",
-      password: ""
+      hasCredentials: false
     }
   ],
   "Subbag Umum_Kepegawaian": [
@@ -458,11 +454,38 @@ const SAMPLE_LINKS = {
       url: "https://simpeg.bps.go.id",
       description: "Sistem Informasi Manajemen Kepegawaian Badan Pusat Statistik.",
       access: "Semua Pegawai",
-      username: "nip_pegawai",
-      password: ""
+      hasCredentials: false
     }
   ]
 };
+
+function isPrivateSifat(sifat) {
+  const s = String(sifat || '').trim().toLowerCase();
+  return s === 'privat' || s === 'pribadi';
+}
+
+function isSharedAgendaCreator() {
+  return Boolean(currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim'));
+}
+
+function canManageAgendaEvent(ev) {
+  if (!ev || !currentAuthUser) return false;
+  const props = ev.extendedProps || {};
+  const reqUser = String(currentAuthUser.username || '').trim().toLowerCase();
+  const role = currentAuthUser.role || 'Anggota Tim';
+  const userTeam = String(currentAuthUser.team || '').trim();
+  const creator = String(props.createdBy || '').trim().toLowerCase();
+  const eventTeam = String(props.team || 'Semua Tim').trim();
+
+  if (isPrivateSifat(props.sifat)) {
+    return creator !== '' && creator === reqUser;
+  }
+  if (role === 'Admin') return true;
+  if (role === 'Ketua Tim') {
+    return eventTeam === userTeam || eventTeam === 'Semua Tim' || eventTeam === 'Umum' || creator === reqUser;
+  }
+  return false;
+}
 
 // ========================================================
 // INITIALIZATION & SESSION CHECK
@@ -470,53 +493,139 @@ const SAMPLE_LINKS = {
 window.addEventListener('DOMContentLoaded', () => {
   checkAuthSession();
 
-  // Setup Keyboard Shortcut ESC untuk tutup modal
+  // Setup Keyboard Shortcut ESC untuk tutup modal (hanya jika sudah login)
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') tutupSemuaModal();
+    if (e.key === 'Escape' && currentAuthUser) tutupSemuaModal();
   });
 });
 
-function checkAuthSession() {
+function isValidAuthUser(user) {
+  return Boolean(
+    user &&
+    typeof user === 'object' &&
+    typeof user.username === 'string' &&
+    user.username.trim() !== '' &&
+    typeof user.role === 'string' &&
+    user.role.trim() !== ''
+  );
+}
+
+function normalizeAuthUser(user) {
+  if (!user || typeof user !== 'object') return null;
+  const fullName = (user.fullName || user.name || user.username || '').trim();
+  return {
+    ...user,
+    name: fullName,
+    fullName: fullName,
+    team: (user.team || 'Semua Tim').trim()
+  };
+}
+
+function clearAuthStorage() {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  currentAuthUser = null;
+  currentAuthToken = '';
+  portalLinksCache = {};
+  usersListData = [];
+  calendarEventsData = [];
+}
+
+function handleSessionExpired(message) {
+  if (isHandlingSessionExpiry) return;
+  isHandlingSessionExpiry = true;
+  clearAuthStorage();
+  showToast(message || 'Sesi login telah berakhir. Silakan login kembali.', 'warning');
+  tampilkanLoginOverlay();
+  setTimeout(() => { isHandlingSessionExpiry = false; }, 1000);
+}
+
+function resetLoginForm() {
+  const form = document.getElementById('formLogin');
+  if (form) form.reset();
+
+  const pInput = document.getElementById('loginPassword');
+  if (pInput) pInput.type = 'password';
+
+  const toggleBtn = document.querySelector('#formLogin .btn-toggle-pass');
+  if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-regular fa-eye"></i>';
+}
+
+async function checkAuthSession() {
   const sessionRaw = localStorage.getItem(SESSION_KEY);
+  const storedToken = localStorage.getItem(TOKEN_KEY) || '';
   const loginOverlay = document.getElementById('loginScreenOverlay');
+  let validUser = null;
 
   if (sessionRaw) {
     try {
-      currentAuthUser = JSON.parse(sessionRaw);
+      const parsed = normalizeAuthUser(JSON.parse(sessionRaw));
+      if (isValidAuthUser(parsed)) {
+        validUser = parsed;
+      } else {
+        clearAuthStorage();
+      }
     } catch (e) {
-      localStorage.removeItem(SESSION_KEY);
-      currentAuthUser = SAMPLE_USERS[0]; // Admin fallback
+      clearAuthStorage();
     }
-  } else {
-    // Default langsung aktif sebagai Admin agar website LANGSUNG TAMPIL UTUH tanpa terhalang login!
-    currentAuthUser = SAMPLE_USERS[0];
-    localStorage.setItem(SESSION_KEY, JSON.stringify(currentAuthUser));
   }
 
-  // Tampilan awal jangan tampilan login tapi full utuh tampilan website!
+  // Jika belum ada sesi atau token kosong saat mode backend aktif, wajib login ulang
+  if (!validUser || (gasApiUrl && !storedToken)) {
+    clearAuthStorage();
+    if (loginOverlay) loginOverlay.style.display = 'flex';
+    resetLoginForm();
+    const uInput = document.getElementById('loginUsername');
+    if (uInput) uInput.focus();
+    return;
+  }
+
+  currentAuthToken = storedToken;
+
+  // Verifikasi token sesi ke backend GAS bila online & bukan token offline
+  if (gasApiUrl && storedToken && storedToken !== OFFLINE_TOKEN) {
+    const verifyRes = await apiGet('verifySession', { token: storedToken });
+    if (verifyRes && verifyRes.success && isValidAuthUser(verifyRes.user)) {
+      validUser = normalizeAuthUser(verifyRes.user);
+      localStorage.setItem(SESSION_KEY, JSON.stringify(validUser));
+    } else if (verifyRes && (verifyRes.code === 'UNAUTHORIZED' || verifyRes.code === 'SESSION_EXPIRED' || verifyRes.code === 'FORBIDDEN' || verifyRes.success === false)) {
+      clearAuthStorage();
+      if (loginOverlay) loginOverlay.style.display = 'flex';
+      resetLoginForm();
+      showToast(verifyRes.message || 'Sesi login telah berakhir. Silakan login kembali.', 'warning');
+      const uInput = document.getElementById('loginUsername');
+      if (uInput) uInput.focus();
+      return;
+    }
+  }
+
+  currentAuthUser = validUser;
   if (loginOverlay) loginOverlay.style.display = 'none';
 
   applyUserPermissions();
   loadAllData();
-
-  // Buka langsung Modul Agenda Jadwal Kegiatan sebagai tampilan default
   switchMainModule('agenda');
 }
 
 function tampilkanLoginOverlay() {
+  tutupSemuaModal();
+  const accountMenu = document.getElementById('userAccountDropdownPopover');
+  if (accountMenu) accountMenu.classList.remove('show');
+  const notifMenu = document.getElementById('notifDropdownPopover');
+  if (notifMenu) notifMenu.classList.remove('show');
+
+  resetLoginForm();
   const loginOverlay = document.getElementById('loginScreenOverlay');
   if (loginOverlay) loginOverlay.style.display = 'flex';
+
+  const uInput = document.getElementById('loginUsername');
+  if (uInput) setTimeout(() => uInput.focus(), 50);
 }
 
 function sembunyikanLoginOverlay() {
+  if (!currentAuthUser) return;
   const loginOverlay = document.getElementById('loginScreenOverlay');
   if (loginOverlay) loginOverlay.style.display = 'none';
-}
-
-function quickFillLogin(username, password) {
-  document.getElementById('loginUsername').value = username;
-  document.getElementById('loginPassword').value = password;
-  prosesLogin(new Event('submit'));
 }
 
 function togglePasswordVisibility(inputId, btn) {
@@ -549,36 +658,46 @@ async function prosesLogin(e) {
 
   let loginSuccess = false;
   let userData = null;
+  let sessionToken = '';
   let message = "";
+  let shouldFallbackOffline = !gasApiUrl;
 
   // 1. Coba koneksi ke backend Google Apps Script jika ada
   if (gasApiUrl) {
-    const res = await apiPost('login', { username, password });
-    if (res && res.success && res.user) {
+    const res = await apiPost('login', { identifier: username, username, password });
+    if (res && res.success && isValidAuthUser(res.user)) {
       loginSuccess = true;
-      userData = res.user;
+      userData = normalizeAuthUser(res.user);
+      sessionToken = res.token || '';
       message = res.message || "Login berhasil!";
+    } else if (res && res.networkError) {
+      shouldFallbackOffline = true;
+      message = res.message || "Gagal terhubung ke server.";
     } else {
-      message = (res && res.message) ? res.message : "Gagal terhubung ke server.";
+      message = (res && res.message) ? res.message : "Username/Email atau kata sandi salah.";
     }
   }
 
-  // 2. Fallback Demo jika offline atau URL API belum diatur
-  if (!loginSuccess && (!gasApiUrl || message.includes('Gagal terhubung'))) {
+  // 2. Fallback Demo hanya jika offline / gagal menjangkau server atau URL API kosong
+  if (!loginSuccess && shouldFallbackOffline) {
     const uClean = username.toLowerCase();
-    const foundDemo = SAMPLE_USERS.find(su => su.username.toLowerCase() === uClean);
+    const foundDemo = SAMPLE_USERS.find(su =>
+      su.username.toLowerCase() === uClean ||
+      (su.email && su.email.toLowerCase() === uClean)
+    );
 
     if (foundDemo) {
       if ((foundDemo.username === 'admin' && password === 'admin1611') ||
-          (foundDemo.username !== 'admin' && password === 'bps1611')) {
+        (foundDemo.username !== 'admin' && password === 'bps1611')) {
         loginSuccess = true;
-        userData = foundDemo;
-        message = "Login berhasil sebagai " + foundDemo.role + " (Mode Demo)!";
+        userData = normalizeAuthUser(foundDemo);
+        sessionToken = OFFLINE_TOKEN;
+        message = "Login berhasil sebagai " + foundDemo.role + " (Mode Offline)!";
       } else {
-        message = "Kata sandi salah. Coba: admin1611 / bps1611";
+        message = "Kata sandi salah.";
       }
     } else {
-      message = "Username '" + username + "' tidak ditemukan.";
+      message = "Username/Email '" + username + "' tidak ditemukan.";
     }
   }
 
@@ -586,27 +705,49 @@ async function prosesLogin(e) {
   btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk ke Sistem</span>';
 
   if (loginSuccess && userData) {
+    portalLinksCache = {};
+    usersListData = [];
+    calendarEventsData = [];
+
     currentAuthUser = userData;
+    currentAuthToken = sessionToken;
     localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+    if (sessionToken) {
+      localStorage.setItem(TOKEN_KEY, sessionToken);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
     showToast(message, 'success');
 
+    resetLoginForm();
     const overlay = document.getElementById('loginScreenOverlay');
     if (overlay) overlay.style.display = 'none';
 
     applyUserPermissions();
     await loadAllData();
+    switchMainModule('agenda');
   } else {
     showToast(message || "Gagal masuk.", 'error');
+    if (pInput) {
+      pInput.value = '';
+      pInput.focus();
+    }
   }
 }
 
-function konfirmasiKeluar() {
+async function konfirmasiKeluar() {
   if (confirm('Apakah Anda yakin ingin keluar dari akun ' + (currentAuthUser ? currentAuthUser.fullName : '') + '?')) {
-    localStorage.removeItem(SESSION_KEY);
-    currentAuthUser = null;
+    const tokenToRevoke = currentAuthToken;
+    clearAuthStorage();
+
+    if (gasApiUrl && tokenToRevoke && tokenToRevoke !== OFFLINE_TOKEN) {
+      try {
+        await apiPost('logout', { token: tokenToRevoke });
+      } catch (e) { }
+    }
+
     showToast('Anda telah berhasil keluar.', 'info');
-    const overlay = document.getElementById('loginScreenOverlay');
-    if (overlay) overlay.style.display = 'flex';
+    tampilkanLoginOverlay();
   }
 }
 
@@ -631,8 +772,9 @@ function applyUserPermissions() {
   if (roleEl) {
     roleEl.innerText = role;
     roleEl.className = 'role-badge-pill';
-    if (role === 'Ketua Tim') roleEl.classList.add('ketua');
-    else if (role === 'Anggota Tim') roleEl.classList.add('anggota');
+    if (role === 'Admin') roleEl.classList.add('admin');
+    else if (role === 'Ketua Tim') roleEl.classList.add('ketua');
+    else roleEl.classList.add('anggota');
   }
   if (teamEl) teamEl.innerText = team;
 
@@ -645,10 +787,11 @@ function applyUserPermissions() {
   if (agendaEmail) agendaEmail.value = currentAuthUser.email || fullName;
 
   // 2. Menu Khusus Admin (Manajemen User)
-  const btnUserMgmt = document.getElementById('sidebarBtnUserMgmt');
+  const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
   if (btnUserMgmt) {
     btnUserMgmt.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
+  updateUserMenuVisibility();
 
   // 3. Hak Modifikasi Link & Tab (Hanya Admin & Ketua Tim)
   const canModifyLinks = (role === 'Admin' || role === 'Ketua Tim');
@@ -656,15 +799,23 @@ function applyUserPermissions() {
     el.style.display = canModifyLinks ? 'inline-flex' : 'none';
   });
 
-  // Pre-select team filter ke tim sendiri jika bukan admin
-  const calTeamFilter = document.getElementById('filterKalenderTim');
+  // Pre-select atau reset team filter sesuai tim pengguna aktif
   const dafTeamFilter = document.getElementById('filterDaftarTim');
+  const capTeamFilter = document.getElementById('filterCapaianTim');
   const addAgendaTeam = document.getElementById('agendaTeam');
 
   if (role !== 'Admin' && team !== 'Semua Tim') {
-    if (calTeamFilter && calTeamFilter.querySelector(`option[value="${team}"]`)) calTeamFilter.value = team;
     if (dafTeamFilter && dafTeamFilter.querySelector(`option[value="${team}"]`)) dafTeamFilter.value = team;
+    if (capTeamFilter && capTeamFilter.querySelector(`option[value="${team}"]`)) capTeamFilter.value = team;
     if (addAgendaTeam && addAgendaTeam.querySelector(`option[value="${team}"]`)) addAgendaTeam.value = team;
+  } else {
+    if (dafTeamFilter) dafTeamFilter.value = 'ALL';
+    if (capTeamFilter) capTeamFilter.value = 'ALL';
+    if (addAgendaTeam) addAgendaTeam.value = 'Semua Tim';
+  }
+
+  if (currentActiveMainTab && hierarchyData[currentActiveMainTab]) {
+    renderSubTabPills();
   }
 }
 
@@ -676,18 +827,18 @@ let currentSelectedCalendarDate = '2026-11-18'; // Default tanggal aktif seperti
 
 function switchMainModule(moduleName) {
   currentActiveModule = moduleName;
-  
+
   // Update Top Nav Buttons
   document.querySelectorAll('.top-main-menu-btn').forEach(btn => btn.classList.remove('active'));
-  
+
   const bAgenda = document.getElementById('topBtnAgenda');
   const bDirektori = document.getElementById('topBtnDirektori');
   const bBeranda = document.getElementById('topBtnBeranda');
-  
+
   const breadcrumb = document.getElementById('topNavBreadcrumb');
   const moduleTitle = document.getElementById('sidebarActiveModuleName');
   const subMenuBadge = document.getElementById('sidebarSubMenuBadge');
-  
+
   const subAgendaGroup = document.getElementById('subMenuAgendaGroup');
   const subLinkGroup = document.getElementById('subMenuLinkGroup');
 
@@ -746,7 +897,7 @@ function switchAgendaSubView(subName) {
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-calendar-days text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda</b></span>';
     renderCalendarGrid();
     renderAgendaHariIni(currentSelectedCalendarDate);
-  } else if (subName === 'capaian') {
+  } else if (subName === 'capaian' || subName === 'kinerja') {
     const btn = document.getElementById('subBtnCapaianTarget');
     if (btn) btn.classList.add('active');
     const view = document.getElementById('viewCapaianTarget');
@@ -759,6 +910,7 @@ function switchAgendaSubView(subName) {
     const view = document.getElementById('viewTransferKipApp');
     if (view) view.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-paper-plane text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Transfer KIPApp</b></span>';
+    renderTransferKipApp();
   } else if (subName === 'manajemen') {
     const view = document.getElementById('viewAgendaTable');
     if (view) view.classList.add('active');
@@ -881,15 +1033,16 @@ function renderCapaianTargetBulanan() {
     const st = props.status || 'Pending';
     const isCompleted = (st === 'Completed');
     const buktiUrl = props.buktiUrl || '';
-    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+    const isPrivat = isPrivateSifat(props.sifat);
+    const canManage = canManageAgendaEvent(ev);
 
-    const statusBadge = isCompleted 
+    const statusBadge = isCompleted
       ? '<span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Tercapai</span>'
-      : (st === 'In Progress' 
-          ? '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Berjalan</span>'
-          : '<span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Belum Tercapai</span>');
+      : (st === 'In Progress'
+        ? '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Berjalan</span>'
+        : '<span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Belum Tercapai</span>');
 
-    const buktiView = buktiUrl 
+    const buktiView = buktiUrl
       ? `<a href="${buktiUrl}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${buktiUrl}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Bukti 🔗</a>`
       : '<span style="color: #94a3b8; font-size: 11px;">Belum Ada Bukti</span>';
 
@@ -898,7 +1051,7 @@ function renderCapaianTargetBulanan() {
         <td style="font-weight: 700; color: #64748b; text-align: center;">${idx + 1}</td>
         <td>
           <strong style="color: #0f172a; font-size: 13px;">${ev.title}</strong>
-          ${isPrivat ? '<span class="badge badge-warning" style="margin-left: 6px;"><i class="fa-solid fa-lock"></i> Privat</span>' : ''}
+          ${isPrivat ? '<span class="badge badge-warning" style="margin-left: 6px;"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
         </td>
         <td>
           <span class="today-team-tag">${props.team || 'Semua Tim'}</span>
@@ -907,12 +1060,14 @@ function renderCapaianTargetBulanan() {
         <td style="font-size: 12px; font-weight: 600;">${ev.start}</td>
         <td>${statusBadge}</td>
         <td>
-          <div class="bukti-dukung-input-wrap">
-            <input type="url" id="inputBukti_${ev.id}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${buktiUrl}">
-            <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${ev.id}', 'inputBukti_${ev.id}')">
-              <i class="fa-solid fa-floppy-disk"></i> Simpan
-            </button>
-          </div>
+          ${canManage ? `
+            <div class="bukti-dukung-input-wrap">
+              <input type="url" id="inputBukti_${ev.id}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${buktiUrl}">
+              <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${ev.id}', 'inputBukti_${ev.id}')">
+                <i class="fa-solid fa-floppy-disk"></i> Simpan
+              </button>
+            </div>
+          ` : '<span style="color: #94a3b8; font-size: 11px;"><i class="fa-solid fa-lock"></i> Hanya Admin / Ketua Tim</span>'}
         </td>
         <td>${buktiView}</td>
         <td style="text-align: center;">
@@ -933,25 +1088,133 @@ async function simpanBuktiDukung(agendaId, inputId) {
   const urlVal = input.value.trim();
 
   const targetEv = calendarEventsData.find(e => e.id === agendaId);
-  if (targetEv) {
-    if (!targetEv.extendedProps) targetEv.extendedProps = {};
-    targetEv.extendedProps.buktiUrl = urlVal;
+  if (targetEv && !canManageAgendaEvent(targetEv)) {
+    showToast('Anda tidak berhak mengubah bukti dukung agenda ini.', 'error');
+    return;
   }
 
-  showToast('Menyimpan link bukti dukung ke database...', 'info');
-
   if (gasApiUrl) {
+    showToast('Menyimpan link bukti dukung ke database...', 'info');
     const res = await apiPost('updateBuktiUrl', { taskId: agendaId, buktiUrl: urlVal });
     if (res && res.success) {
+      if (targetEv) {
+        if (!targetEv.extendedProps) targetEv.extendedProps = {};
+        targetEv.extendedProps.buktiUrl = urlVal;
+      }
       showToast('Link bukti dukung berhasil disimpan ke Google Spreadsheet!', 'success');
     } else {
-      showToast('Tersimpan di sesi lokal (sinkronisasi online siap saat GAS aktif)', 'success');
+      showToast((res && res.message) || 'Gagal menyimpan link bukti dukung.', 'error');
+      return;
     }
   } else {
+    if (targetEv) {
+      if (!targetEv.extendedProps) targetEv.extendedProps = {};
+      targetEv.extendedProps.buktiUrl = urlVal;
+    }
     showToast('Link bukti dukung berhasil disimpan!', 'success');
   }
 
   renderCapaianTargetBulanan();
+  renderTransferKipApp();
+}
+
+const KIPAPP_IKU_MAP = {
+  "Tim Distribusi": "Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah",
+  "Tim Produksi": "Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur",
+  "Subbag Umum": "Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor",
+  "Tim Sosial": "Meningkatnya Kualitas Data Statistik Kependudukan, Ketenagakerjaan, dan Kesejahteraan Rakyat",
+  "Tim Nerwilis": "Meningkatnya Kualitas Penyusunan Neraca Wilayah dan Analisis Statistik Daerah",
+  "Tim IPDS": "Terselenggaranya Pengolahan Data, Diseminasi Publikasi, dan Infrastruktur TI Satker",
+  "Semua Tim": "Mendukung Kinerja Lintas Sektoral dan Program Strategis BPS Kabupaten Empat Lawang"
+};
+
+function renderTransferKipApp() {
+  const container = document.getElementById('kipappGroupsContainer');
+  const countLabel = document.getElementById('labelKipAppSiapCount');
+  if (!container) return;
+
+  const completedEvents = calendarEventsData.filter(ev => {
+    const props = ev.extendedProps || {};
+    return (props.status || '') === 'Completed' && (props.category || '') !== 'Hari Libur Nasional';
+  });
+
+  if (countLabel) {
+    countLabel.innerText = `${completedEvents.length} Kegiatan Siap Ditransfer`;
+  }
+
+  if (completedEvents.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state" style="background: #ffffff; border-radius: 12px; padding: 32px;">
+        <i class="fa-regular fa-paper-plane"></i>
+        <h4>Belum ada kegiatan berstatus Completed</h4>
+        <p>Tandai agenda sebagai <strong>Completed</strong> terlebih dahulu agar muncul di daftar Transfer KIPApp.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const grouped = {};
+  completedEvents.forEach(ev => {
+    const team = (ev.extendedProps && ev.extendedProps.team) || 'Semua Tim';
+    if (!grouped[team]) grouped[team] = [];
+    grouped[team].push(ev);
+  });
+
+  let html = '';
+  Object.keys(grouped).forEach((team, idx) => {
+    const items = grouped[team];
+    const groupClass = `group-kipapp-${idx}`;
+    const ikuTitle = KIPAPP_IKU_MAP[team] || `Pelaksanaan Rencana Kerja ${team} BPS Kabupaten Empat Lawang`;
+
+    let rowsHtml = '';
+    items.forEach(ev => {
+      const props = ev.extendedProps || {};
+      const hasBukti = Boolean(props.buktiUrl && props.buktiUrl.trim());
+      const buktiBadge = hasBukti
+        ? `<a href="${formatUrl(props.buktiUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-success" style="text-decoration:none;"><i class="fa-solid fa-link"></i> Bukti Tersedia</a>`
+        : `<span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Belum Ada Bukti</span>`;
+
+      rowsHtml += `
+        <tr class="${groupClass}">
+          <td><input type="checkbox" checked class="chk-kipapp-item" data-team="${team}" data-pic="${props.pic || '-'}" data-date="${ev.start || '-'}" data-bukti="${props.buktiUrl || ''}" value="${(ev.title || '').replace(/"/g, '&quot;')}"></td>
+          <td><strong>${ev.title}</strong></td>
+          <td>${props.pic || '-'}</td>
+          <td>${ev.start || '-'}</td>
+          <td>${buktiBadge}</td>
+        </tr>
+      `;
+    });
+
+    html += `
+      <div class="kipapp-group-card">
+        <div class="kipapp-group-header">
+          <div>
+            <span class="kipapp-iku-label"><i class="fa-solid fa-diagram-project"></i> Rencana Kinerja Atasan Langsung #${idx + 1}</span>
+            <h3 class="kipapp-iku-name">${ikuTitle}</h3>
+            <small style="color: #64748b;">Tim Kerja: ${team} • Sasaran Program BPS Kabupaten Empat Lawang</small>
+          </div>
+          <span class="badge badge-success">${items.length} Kegiatan Tercapai</span>
+        </div>
+
+        <table class="kipapp-task-table">
+          <thead>
+            <tr>
+              <th style="width: 30px;"><input type="checkbox" checked onclick="toggleGroupKipApp(this, '${groupClass}')"></th>
+              <th>Kegiatan yang Dicapai (Rencana Kerja)</th>
+              <th>PIC Pelaksana</th>
+              <th>Waktu Selesai</th>
+              <th>Status Bukti Dukung</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
 }
 
 function toggleGroupKipApp(headerChk, groupClass) {
@@ -978,10 +1241,41 @@ function kirimKeKipApp() {
 }
 
 function eksporKipAppExcel() {
-  showToast('Membuat berkas rekapitulasi capaian untuk format impor KIPApp (Excel/CSV)...', 'info');
-  setTimeout(() => {
-    showToast('Berkas Rekap_KIPApp_BPS_Empat_Lawang_Nov2026.xlsx siap diunduh.', 'success');
-  }, 800);
+  const checkedItems = document.querySelectorAll('.chk-kipapp-item:checked');
+  if (checkedItems.length === 0) {
+    showToast('Pilih setidaknya 1 kegiatan untuk diekspor.', 'warning');
+    return;
+  }
+
+  const csvCell = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+  const lines = [
+    ['No', 'Tim Kerja', 'Kegiatan yang Dicapai', 'PIC Pelaksana', 'Waktu Selesai', 'Link Bukti Dukung'].map(csvCell).join(',')
+  ];
+
+  checkedItems.forEach((chk, i) => {
+    lines.push([
+      i + 1,
+      chk.dataset.team || '',
+      chk.value || '',
+      chk.dataset.pic || '',
+      chk.dataset.date || '',
+      chk.dataset.bukti || 'Belum Ada Bukti'
+    ].map(csvCell).join(','));
+  });
+
+  const csvContent = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `Rekap_KIPApp_BPS_Empat_Lawang_${dateTag}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  showToast(`Berkas Rekap_KIPApp_BPS_Empat_Lawang_${dateTag}.csv berhasil diunduh (${checkedItems.length} kegiatan).`, 'success');
 }
 
 function navTo(target) {
@@ -990,6 +1284,9 @@ function navTo(target) {
     switchAgendaSubView('dashboard');
   } else if (target === 'direktori') {
     switchMainModule('direktori');
+    document.querySelectorAll('#subMenuLinkGroup .nav-item').forEach(b => b.classList.remove('active'));
+    const allBtn = document.querySelector('#subMenuLinkGroup .nav-item');
+    if (allBtn) allBtn.classList.add('active');
   } else if (target === 'beranda') {
     switchMainModule('beranda');
   }
@@ -997,11 +1294,28 @@ function navTo(target) {
 
 function pilihKategoriSidebar(timName) {
   switchMainModule('direktori');
-  // Pilih pill tab kategori di direktori
-  const pills = document.querySelectorAll('.category-pill');
-  pills.forEach(p => {
-    if (p.innerText.includes(timName)) p.click();
+
+  document.querySelectorAll('#subMenuLinkGroup .nav-item').forEach(b => {
+    b.classList.toggle('active', b.innerText.trim() === timName);
   });
+
+  if (hierarchyData[timName]) {
+    pilihMainTab(timName);
+    return;
+  }
+
+  const pills = document.querySelectorAll('.main-pill-btn');
+  let matched = false;
+  pills.forEach(p => {
+    if (p.innerText.includes(timName)) {
+      p.click();
+      matched = true;
+    }
+  });
+
+  if (!matched) {
+    showToast(`Kategori '${timName}' belum memiliki sub-tab di direktori.`, 'info');
+  }
 }
 
 function toggleActionDropdown(event) {
@@ -1066,13 +1380,13 @@ function renderAgendaHariIni(dateStr) {
   events.forEach(ev => {
     const props = ev.extendedProps || {};
     const team = props.team || 'Semua Tim';
-    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+    const isPrivat = isPrivateSifat(props.sifat);
 
     html += `
       <div class="today-agenda-item" onclick="bukaDetailAgenda('${ev.id}')" title="Klik untuk lihat detail">
         <div class="today-item-top">
           <span class="today-team-tag">Tim: ${team}</span>
-          <span class="today-time-badge">${isPrivat ? '🔒 Privat' : 'All Day'}</span>
+          <span class="today-time-badge">${isPrivat ? '🔒 Pribadi' : 'All Day'}</span>
         </div>
         <div class="today-task-name">${ev.title}</div>
       </div>
@@ -1150,18 +1464,18 @@ function hitungCounterKategoriDanTim() {
 function bukaModalEntriHarian() {
   bukaModalTambahAgenda();
   const dInput = document.getElementById('agendaDeadline');
-  if (dInput) dInput.value = currentSelectedCalendarDate || '2026-11-18';
-  
-  const radPrivat = document.getElementById('sifatPrivat');
+  if (dInput) dInput.value = currentSelectedCalendarDate || new Date().toISOString().slice(0, 10);
+
+  const radPrivat = document.querySelector('input[name="agendaSifatOption"][value="Pribadi"]');
   if (radPrivat) radPrivat.checked = true;
 
-  const titleInput = document.getElementById('agendaNama');
+  const titleInput = document.getElementById('agendaTaskName');
   if (titleInput) {
     titleInput.value = 'Logbook Kegiatan Harian Saya: ';
     titleInput.focus();
   }
 
-  showToast('Formulir Entri Harian (Privat) dibuka. Hanya Admin & Anda yang dapat melihatnya.', 'info');
+  showToast('Formulir Agenda Harian Pribadi dibuka. Hanya Anda sendiri yang dapat melihat & mengelolanya.', 'info');
 }
 
 async function sinkronkanKalender() {
@@ -1238,6 +1552,9 @@ async function apiGet(action, params = {}) {
   try {
     const urlObj = new URL(gasApiUrl);
     urlObj.searchParams.set('action', action);
+    if (currentAuthToken && currentAuthToken !== OFFLINE_TOKEN && !params.token) {
+      urlObj.searchParams.set('token', currentAuthToken);
+    }
     for (const key in params) {
       if (params[key] !== undefined && params[key] !== null) {
         urlObj.searchParams.set(key, params[key]);
@@ -1251,6 +1568,11 @@ async function apiGet(action, params = {}) {
 
     if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
     const data = await response.json();
+
+    if (data && !data.success && (data.code === 'UNAUTHORIZED' || data.code === 'SESSION_EXPIRED') && action !== 'verifySession' && action !== 'ping') {
+      handleSessionExpired(data.message);
+    }
+
     return data;
   } catch (err) {
     console.warn(`[SIKODOK API GET ${action} Failed]`, err);
@@ -1260,16 +1582,20 @@ async function apiGet(action, params = {}) {
 
 async function apiPost(action, payload = {}) {
   if (!gasApiUrl) {
-    return { success: false, message: "URL Google Apps Script belum diatur di Pengaturan." };
+    return { success: false, networkError: true, message: "URL Google Apps Script belum diatur di Pengaturan." };
   }
 
   try {
-    const bodyData = { 
-      action, 
+    const bodyData = {
+      action,
       requestUser: currentAuthUser ? currentAuthUser.username : "guest",
       requestRole: currentAuthUser ? currentAuthUser.role : "Anggota Tim",
-      ...payload 
+      ...payload
     };
+
+    if (!bodyData.token && currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
+      bodyData.token = currentAuthToken;
+    }
 
     const response = await fetch(gasApiUrl, {
       method: 'POST',
@@ -1282,10 +1608,15 @@ async function apiPost(action, payload = {}) {
 
     if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
     const data = await response.json();
+
+    if (data && !data.success && (data.code === 'UNAUTHORIZED' || data.code === 'SESSION_EXPIRED') && action !== 'login' && action !== 'verifySession' && action !== 'logout' && action !== 'ping') {
+      handleSessionExpired(data.message);
+    }
+
     return data;
   } catch (err) {
     console.warn(`[SIKODOK API POST ${action} Failed]`, err);
-    return { success: false, message: "Gagal terhubung ke Google Apps Script: " + err.toString() };
+    return { success: false, networkError: true, message: "Gagal terhubung ke Google Apps Script: " + err.toString() };
   }
 }
 
@@ -1330,28 +1661,37 @@ async function loadCalendarEvents() {
   }
 
   if (!loaded) {
-    // Filter sample events sesuai privasi
+    // Filter sample events sesuai aturan privasi ketat PRD:
+    // Pribadi/Privat HANYA untuk pembuatnya (Admin & PIC lain tidak boleh melihat)
     const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : "";
-    const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
+    const reqRole = currentAuthUser ? currentAuthUser.role : "Anggota Tim";
+    const userTeam = currentAuthUser ? (currentAuthUser.team || "") : "";
 
     calendarEventsData = SAMPLE_EVENTS.filter(ev => {
       const props = ev.extendedProps || {};
       const sifat = (props.sifat || 'Publik').toLowerCase();
       const creator = (props.createdBy || '').toLowerCase();
-      const pic = (props.pic || '').toLowerCase();
+      const evTeam = props.team || 'Semua Tim';
 
-      if (sifat === 'privat') {
-        if (!isAdmin && creator !== reqUser && pic !== reqUser) {
-          return false; // Jangan tampilkan agenda pribadi orang lain!
-        }
+      if (isPrivateSifat(sifat)) {
+        return creator !== '' && creator === reqUser;
+      }
+      if (sifat === 'tim' && reqRole !== 'Admin') {
+        return evTeam === userTeam || evTeam === 'Semua Tim' || evTeam === 'Umum' || creator === reqUser;
       }
       return true;
     });
   }
 
+  refreshAgendaViews();
+}
+
+function refreshAgendaViews() {
   renderCalendarGrid();
   renderDaftarAgenda();
   updateStatsOverview();
+  renderCapaianTargetBulanan();
+  renderTransferKipApp();
 }
 
 // ========================================================
@@ -1392,7 +1732,8 @@ function updateStatsOverview() {
 }
 
 function filterAgendaByStatus(status) {
-  navTo('agenda');
+  switchMainModule('agenda');
+  switchAgendaSubView('manajemen');
   const sel = document.getElementById('filterDaftarStatus');
   if (sel) {
     sel.value = status;
@@ -1434,7 +1775,7 @@ const RAW_EMPLOYEE_LIST = [
 ];
 
 const INDO_MONTHS = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni", 
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember"
 ];
 
@@ -1533,7 +1874,7 @@ function renderCalendarGrid() {
   const prevLastDay = new Date(year, month, 0).getDate();
 
   const today = new Date();
-  
+
   // Dapatkan filter dari checklist modal
   const checkedCatNodes = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]:checked');
   const checkedCats = Array.from(checkedCatNodes).map(ch => ch.value);
@@ -1651,7 +1992,7 @@ function renderCalendarGrid() {
         const props = ev.extendedProps || {};
         const st = props.status || 'Pending';
         const cat = props.category || '';
-        const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+        const isPrivat = isPrivateSifat(props.sifat);
 
         let chipClass = 'chip-green';
         let labelPrefix = '🟢 ';
@@ -1674,7 +2015,7 @@ function renderCalendarGrid() {
         }
 
         chipsHtml += `
-          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailAgenda('${ev.id}')" title="${ev.title} (${props.team || 'Tim'}${isPrivat ? ' - 🔒 Privat' : ''})">
+          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailAgenda('${ev.id}')" title="${ev.title} (${props.team || 'Tim'}${isPrivat ? ' - 🔒 Pribadi' : ''})">
             ${labelPrefix}<span>${ev.title}</span>
           </div>
         `;
@@ -1914,7 +2255,7 @@ function bukaDetailTanggal(dateStr) {
       const team = props.team || 'Semua Tim';
       const cat = props.category || 'Umum';
       const st = props.status || 'Pending';
-      const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+      const isPrivat = isPrivateSifat(props.sifat);
       const pic = props.pic || '-';
 
       let statusBadge = '';
@@ -1928,7 +2269,7 @@ function bukaDetailTanggal(dateStr) {
             <div style="display: flex; gap: 6px; align-items: center;">
               <span class="badge-tag bg-emerald-subtle text-emerald" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${team}</span>
               <span class="badge-tag bg-blue-subtle text-blue" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${cat}</span>
-              ${isPrivat ? '<span style="background:#fef9c3; color:#854d0e; font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700;"><i class="fa-solid fa-lock"></i> Privat</span>' : ''}
+              ${isPrivat ? '<span style="background:#fef9c3; color:#854d0e; font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700;"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
             </div>
             <div>${statusBadge}</div>
           </div>
@@ -1986,7 +2327,7 @@ function bukaModalAgendaBerjalan() {
       const props = ev.extendedProps || {};
       const team = props.team || 'Semua Tim';
       const st = props.status || 'Pending';
-      const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+      const isPrivat = isPrivateSifat(props.sifat);
 
       html += `
         <div class="today-agenda-item" style="border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; cursor:pointer;" onclick="bukaDetailAgenda('${ev.id}')">
@@ -2299,20 +2640,21 @@ function renderDaftarAgenda() {
   if (emptyState) emptyState.style.display = 'none';
   let html = '';
 
-  const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
-  const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : '';
-
   filtered.forEach((ev, idx) => {
     const props = ev.extendedProps || {};
     const st = props.status || 'Pending';
-    const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+    const isPrivat = isPrivateSifat(props.sifat);
+    const sifatNorm = (props.sifat || 'Publik').trim();
 
     let chipClass = 'pending';
     let icon = '🔴';
     if (st === 'In Progress') { chipClass = 'progress'; icon = '🟡'; }
     else if (st === 'Completed') { chipClass = 'completed'; icon = '🟢'; }
 
-    const canDelete = isAdmin || (props.createdBy && props.createdBy.toLowerCase() === reqUser);
+    const canManage = canManageAgendaEvent(ev);
+    const sifatBadge = isPrivat
+      ? '<span style="color:#dc2626; font-size:11px; font-weight:700;"><i class="fa-solid fa-lock"></i> Agenda Harian Pribadi</span>'
+      : '<span style="color:#059669; font-size:11px; font-weight:600;"><i class="fa-solid fa-globe"></i> Agenda Publik / Tim Kerja</span>';
 
     html += `
       <tr>
@@ -2326,9 +2668,7 @@ function renderDaftarAgenda() {
         </td>
         <td style="font-weight: 600;"><i class="fa-regular fa-clock" style="color: var(--text-muted); margin-right: 4px;"></i> ${ev.start}</td>
         <td>${props.pic || props.createdBy || '-'}</td>
-        <td>
-          ${isPrivat ? '<span style="color:#dc2626; font-size:11px; font-weight:700;"><i class="fa-solid fa-lock"></i> Privat</span>' : '<span style="color:#059669; font-size:11px; font-weight:600;"><i class="fa-solid fa-globe"></i> Publik</span>'}
-        </td>
+        <td>${sifatBadge}</td>
         <td>
           <span class="status-chip ${chipClass}">
             ${icon} ${st}
@@ -2336,10 +2676,10 @@ function renderDaftarAgenda() {
         </td>
         <td style="text-align: center;">
           <div style="display: flex; gap: 6px; justify-content: center;">
-            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${ev.id}')" title="Detail & Status">
-              <i class="fa-solid fa-pen-to-square"></i>
+            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${ev.id}')" title="${canManage ? 'Detail & Ubah Status' : 'Lihat Detail'}">
+              <i class="fa-solid ${canManage ? 'fa-pen-to-square' : 'fa-eye'}"></i>
             </button>
-            ${canDelete ? `
+            ${canManage ? `
               <button class="btn btn-rose" style="padding: 5px 8px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${ev.title.replace(/'/g, "\\'")}')" title="Hapus Agenda">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
@@ -2464,8 +2804,8 @@ function renderPortalCards(links) {
 
   let filtered = links;
   if (search) {
-    filtered = links.filter(l => 
-      (l.name || '').toLowerCase().includes(search) || 
+    filtered = links.filter(l =>
+      (l.name || '').toLowerCase().includes(search) ||
       (l.description || '').toLowerCase().includes(search)
     );
   }
@@ -2485,10 +2825,16 @@ function renderPortalCards(links) {
   }
 
   let html = '';
-  filtered.forEach(link => {
-    const hasCreds = Boolean(link.username || link.password);
+  const escHtml = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escJs = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  filtered.forEach((link, idx) => {
+    const hasCreds = Boolean(link.username || link.password || link.hasCredentials || link.hasUsername || link.hasPassword);
     const validUrl = formatUrl(link.url);
-    const escapedName = (link.name || '').replace(/'/g, "\\'");
+    const escapedMain = escJs(currentActiveMainTab);
+    const escapedSub = escJs(currentActiveSubTab);
+    const escapedName = escJs(link.name);
+    const hasInlineCreds = Boolean(link.username || link.password);
 
     html += `
       <div class="link-card">
@@ -2497,26 +2843,41 @@ function renderPortalCards(links) {
             <div class="app-icon-circle">
               <i class="fa-solid fa-globe"></i>
             </div>
-            <span class="access-tag"><i class="fa-solid fa-shield-halved"></i> ${link.access || 'Umum'}</span>
+            <span class="access-tag"><i class="fa-solid fa-shield-halved"></i> ${escHtml(link.access || 'Umum')}</span>
           </div>
 
-          <h3 class="link-card-title">${link.name}</h3>
-          <p class="link-card-desc">${link.description || 'Tidak ada deskripsi tersedia.'}</p>
+          <h3 class="link-card-title">${escHtml(link.name)}</h3>
+          <p class="link-card-desc">${escHtml(link.description || 'Tidak ada deskripsi tersedia.')}</p>
 
-          ${hasCreds ? `
-            <div class="credentials-container">
-              ${link.username ? `
-                <div class="cred-row">
-                  <span>User: <strong>${link.username}</strong></span>
-                  <button class="btn-copy-cred" onclick="salinTeks('${link.username}')"><i class="fa-regular fa-copy"></i> Salin</button>
-                </div>
-              ` : ''}
-              ${link.password ? `
-                <div class="cred-row">
-                  <span>Pass: <strong>${link.password}</strong></span>
-                  <button class="btn-copy-cred" onclick="salinTeks('${link.password}')"><i class="fa-regular fa-copy"></i> Salin</button>
-                </div>
-              ` : ''}
+          ${canModify && hasCreds ? `
+            <div class="credentials-container" id="credBox_${idx}">
+              ${hasInlineCreds ? `
+                ${link.username ? `
+                  <div class="cred-row">
+                    <span>User: <strong>${escHtml(link.username)}</strong></span>
+                    <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.username)}')"><i class="fa-regular fa-copy"></i> Salin</button>
+                  </div>
+                ` : ''}
+                ${link.password ? `
+                  <div class="cred-row">
+                    <span>Pass: <strong>${escHtml(link.password)}</strong></span>
+                    <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.password)}')"><i class="fa-regular fa-copy"></i> Salin</button>
+                  </div>
+                ` : ''}
+              ` : `
+                ${link.hasUsername !== false ? `
+                  <div class="cred-row">
+                    <span><i class="fa-solid fa-user-shield text-emerald"></i> Username Tersimpan</span>
+                    <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'username')"><i class="fa-regular fa-copy"></i> Salin User</button>
+                  </div>
+                ` : ''}
+                ${link.hasPassword !== false ? `
+                  <div class="cred-row">
+                    <span><i class="fa-solid fa-key text-amber"></i> Password Terproteksi</span>
+                    <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'password')"><i class="fa-regular fa-copy"></i> Salin Pass</button>
+                  </div>
+                ` : ''}
+              `}
             </div>
           ` : ''}
         </div>
@@ -2526,7 +2887,7 @@ function renderPortalCards(links) {
             <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Aplikasi
           </a>
           ${canModify ? `
-            <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${currentActiveMainTab}', '${currentActiveSubTab}', '${escapedName}')" title="Hapus Link Ini">
+            <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${escapedMain}', '${escapedSub}', '${escapedName}')" title="Hapus Link Ini">
               <i class="fa-solid fa-trash-can"></i>
             </button>
           ` : ''}
@@ -2555,6 +2916,37 @@ function filterPortalCards() {
   const key = `${currentActiveMainTab}_${currentActiveSubTab}`;
   const links = portalLinksCache[key] || SAMPLE_LINKS[key] || [];
   renderPortalCards(links);
+}
+
+async function salinKredensialLink(mainTab, subTab, linkName, field) {
+  if (!isSharedAgendaCreator()) {
+    showToast('Akses ditolak. Kredensial aplikasi hanya dapat diakses Admin dan Ketua Tim.', 'error');
+    return;
+  }
+
+  if (!gasApiUrl || !currentAuthToken || currentAuthToken === OFFLINE_TOKEN) {
+    showToast('Kredensial hanya dapat diambil saat terhubung ke server backend.', 'warning');
+    return;
+  }
+
+  const res = await apiGet('getLinkCredentials', { mainTab, subTab, linkName });
+  if (!res || !res.success || !res.data) {
+    showToast((res && res.message) || 'Gagal mengambil kredensial dari server.', 'error');
+    return;
+  }
+
+  const secretValue = field === 'password' ? (res.data.password || '') : (res.data.username || '');
+  if (!secretValue) {
+    showToast(`Data ${field} tidak tersedia untuk aplikasi ini.`, 'info');
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(secretValue);
+    showToast(`${field === 'password' ? 'Password' : 'Username'} '${linkName}' berhasil disalin ke clipboard!`, 'success');
+  } catch (err) {
+    showToast('Gagal menyalin ke clipboard browser.', 'error');
+  }
 }
 
 function salinTeks(text) {
@@ -2630,13 +3022,37 @@ function bukaModalTambahAgenda(prefilledDate) {
     }
   }
 
-  // Reset sifat ke publik default
+  const canCreateShared = isSharedAgendaCreator();
+  const wrapPublik = document.getElementById('optSifatPublikWrap');
   const radioPublik = document.querySelector('input[name="agendaSifatOption"][value="Publik"]');
-  if (radioPublik) radioPublik.checked = true;
+  const radioPribadi = document.querySelector('input[name="agendaSifatOption"][value="Pribadi"]');
+  const roleHint = document.getElementById('agendaSifatRoleHint');
+  const teamSelect = document.getElementById('agendaTeam');
+
+  if (canCreateShared) {
+    if (wrapPublik) wrapPublik.style.display = 'flex';
+    if (radioPublik) {
+      radioPublik.disabled = false;
+      radioPublik.checked = true;
+    }
+    if (roleHint) roleHint.style.display = 'none';
+    if (teamSelect) teamSelect.disabled = false;
+  } else {
+    // Anggota Tim / Pegawai hanya boleh membuat Agenda Harian Pribadi
+    if (wrapPublik) wrapPublik.style.display = 'none';
+    if (radioPublik) radioPublik.disabled = true;
+    if (radioPribadi) radioPribadi.checked = true;
+    if (roleHint) roleHint.style.display = 'block';
+    if (teamSelect && currentAuthUser && currentAuthUser.team) {
+      if (teamSelect.querySelector(`option[value="${currentAuthUser.team}"]`)) {
+        teamSelect.value = currentAuthUser.team;
+      }
+      teamSelect.disabled = true;
+    }
+  }
 
   if (currentAuthUser) {
-    const teamSelect = document.getElementById('agendaTeam');
-    if (teamSelect && currentAuthUser.team && currentAuthUser.team !== 'Semua Tim') {
+    if (teamSelect && canCreateShared && currentAuthUser.team && currentAuthUser.team !== 'Semua Tim') {
       teamSelect.value = currentAuthUser.team;
     }
     const emailInput = document.getElementById('agendaEmail');
@@ -2652,8 +3068,20 @@ async function simpanAgenda(e) {
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
 
+  const canCreateShared = isSharedAgendaCreator();
   const sifatOption = document.querySelector('input[name="agendaSifatOption"]:checked');
-  const sifatVal = sifatOption ? sifatOption.value : "Publik";
+  let sifatVal = sifatOption ? sifatOption.value : "Pribadi";
+
+  if (!canCreateShared && !isPrivateSifat(sifatVal)) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Agenda';
+    showToast('Anggota Tim hanya diperbolehkan membuat Agenda Harian Pribadi.', 'error');
+    return;
+  }
+
+  if (!canCreateShared) {
+    sifatVal = "Pribadi";
+  }
 
   const formObj = {
     taskName: document.getElementById('agendaTaskName').value,
@@ -2662,10 +3090,9 @@ async function simpanAgenda(e) {
     category: document.getElementById('agendaCategory').value,
     status: document.getElementById('agendaStatus').value,
     repeat: document.getElementById('agendaRepeat').value,
-    team: document.getElementById('agendaTeam').value,
+    team: canCreateShared ? document.getElementById('agendaTeam').value : (currentAuthUser ? currentAuthUser.team : 'Semua Tim'),
     sifat: sifatVal,
-    isPrivate: (sifatVal === "Privat"),
-    createdBy: currentAuthUser ? currentAuthUser.username : "guest",
+    isPrivate: isPrivateSifat(sifatVal),
     buktiUrl: document.getElementById('agendaBuktiUrl').value.trim()
   };
 
@@ -2682,8 +3109,9 @@ async function simpanAgenda(e) {
       message = (res && res.message) ? res.message : "Gagal menyimpan ke server.";
     }
   } else {
-    // Mode demo lokal
+    // Mode offline lokal
     const newId = "TASK-" + new Date().getTime();
+    const creator = currentAuthUser ? currentAuthUser.username : "guest";
     calendarEventsData.push({
       id: newId,
       title: formObj.taskName,
@@ -2697,13 +3125,11 @@ async function simpanAgenda(e) {
         repeatLabel: formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja"),
         team: formObj.team,
         sifat: formObj.sifat,
-        createdBy: formObj.createdBy,
+        createdBy: creator,
         buktiUrl: formObj.buktiUrl
       }
     });
-    renderCalendarGrid();
-    renderDaftarAgenda();
-    updateStatsOverview();
+    refreshAgendaViews();
     success = true;
     message = "Agenda berhasil ditambahkan (" + formObj.sifat + ")!";
   }
@@ -2728,20 +3154,20 @@ function bukaDetailAgenda(id) {
 
   const props = ev.extendedProps || {};
   const currentStatus = props.status || 'Pending';
-  const isPrivat = (props.sifat || '').toLowerCase() === 'privat';
+  const isPrivat = isPrivateSifat(props.sifat);
+  const sifatNorm = (props.sifat || 'Publik').trim();
   const container = document.getElementById('detailAgendaContent');
 
-  const isAdmin = currentAuthUser && currentAuthUser.role === 'Admin';
-  const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : '';
-  const canDelete = isAdmin || (props.createdBy && props.createdBy.toLowerCase() === reqUser);
+  const canManage = canManageAgendaEvent(ev);
+  const sifatChip = isPrivat
+    ? '<span style="background:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-lock"></i> Agenda Harian Pribadi</span>'
+    : '<span style="background:#d1fae5; color:#059669; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-globe"></i> Agenda Publik / Tim Kerja</span>';
 
   container.innerHTML = `
     <div style="background: #f8fafc; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light); margin-bottom: 20px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <div><strong>ID:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${ev.id}</code></div>
-        <div>
-          ${isPrivat ? '<span style="background:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-lock"></i> Kegiatan Pribadi (Privat)</span>' : '<span style="background:#d1fae5; color:#059669; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-globe"></i> Agenda Tim (Publik)</span>'}
-        </div>
+        <div>${sifatChip}</div>
       </div>
 
       <div style="margin-bottom: 8px; font-size: 16px;"><strong>Judul:</strong> <span style="color: #01281a; font-weight: 700;">${props.rawTitle || ev.title}</span></div>
@@ -2749,6 +3175,7 @@ function bukaDetailAgenda(id) {
       <div style="margin-bottom: 8px;"><strong>Kategori:</strong> ${props.category || '-'}</div>
       <div style="margin-bottom: 8px;"><strong>Tanggal Deadline:</strong> <i class="fa-regular fa-calendar"></i> ${ev.start}</div>
       <div style="margin-bottom: 8px;"><strong>PIC / Pembuat:</strong> ${props.pic || props.createdBy || '-'}</div>
+      <div style="margin-bottom: 8px;"><strong>Status Saat Ini:</strong> <strong>${currentStatus}</strong></div>
       
       ${props.buktiUrl ? `
         <div style="margin-top: 10px; padding: 8px 12px; background: #eff6ff; border-radius: 6px; border: 1px solid #bfdbfe;">
@@ -2760,25 +3187,33 @@ function bukaDetailAgenda(id) {
       ` : ''}
     </div>
 
-    <div class="form-group">
-      <label><strong>Ubah Status Agenda:</strong></label>
-      <select id="editStatusSelect" style="font-weight: 700; padding: 12px; font-size: 14px;">
-        <option value="Pending" ${currentStatus === 'Pending' ? 'selected' : ''}>🔴 Pending (Menunggu Dikerjakan)</option>
-        <option value="In Progress" ${currentStatus === 'In Progress' ? 'selected' : ''}>🟡 In Progress (Sedang Berjalan)</option>
-        <option value="Completed" ${currentStatus === 'Completed' ? 'selected' : ''}>🟢 Completed (Sudah Selesai)</option>
-      </select>
-    </div>
+    ${canManage ? `
+      <div class="form-group">
+        <label><strong>Ubah Status Agenda:</strong></label>
+        <select id="editStatusSelect" style="font-weight: 700; padding: 12px; font-size: 14px;">
+          <option value="Pending" ${currentStatus === 'Pending' ? 'selected' : ''}>🔴 Pending (Menunggu Dikerjakan)</option>
+          <option value="In Progress" ${currentStatus === 'In Progress' ? 'selected' : ''}>🟡 In Progress (Sedang Berjalan)</option>
+          <option value="Completed" ${currentStatus === 'Completed' ? 'selected' : ''}>🟢 Completed (Sudah Selesai)</option>
+        </select>
+      </div>
 
-    <div style="display: flex; gap: 10px; margin-top: 24px;">
-      ${canDelete ? `
+      <div style="display: flex; gap: 10px; margin-top: 24px;">
         <button type="button" class="btn btn-rose" style="flex: 1; justify-content: center;" onclick="bukaModalKonfirmasiHapusAgenda('${ev.id}', '${(props.rawTitle || ev.title).replace(/'/g, "\\'")}')">
           <i class="fa-solid fa-trash-can"></i> Hapus
         </button>
-      ` : ''}
-      <button type="button" class="btn btn-emerald" style="flex: 2; justify-content: center;" onclick="simpanPerubahanStatus('${ev.id}')">
-        <i class="fa-solid fa-floppy-disk"></i> Simpan Status Baru
-      </button>
-    </div>
+        <button type="button" class="btn btn-emerald" style="flex: 2; justify-content: center;" onclick="simpanPerubahanStatus('${ev.id}')">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Status Baru
+        </button>
+      </div>
+    ` : `
+      <div class="alert-box-info" style="margin-bottom: 0;">
+        <i class="fa-solid fa-circle-info"></i>
+        <div>
+          <strong>Mode Baca (Read-Only)</strong>
+          <p>Agenda bersama hanya dapat diubah atau dihapus oleh Admin atau Ketua Tim terkait.</p>
+        </div>
+      </div>
+    `}
   `;
 
   tutupSemuaModal();
@@ -2786,6 +3221,12 @@ function bukaDetailAgenda(id) {
 }
 
 async function simpanPerubahanStatus(taskId) {
+  const evTarget = calendarEventsData.find(e => String(e.id) === String(taskId));
+  if (evTarget && !canManageAgendaEvent(evTarget)) {
+    showToast('Anda tidak berhak mengubah status agenda ini.', 'error');
+    return;
+  }
+
   const newStatus = document.getElementById('editStatusSelect').value;
 
   if (gasApiUrl) {
@@ -2805,9 +3246,7 @@ async function simpanPerubahanStatus(taskId) {
       ev.extendedProps.status = newStatus;
       ev.backgroundColor = newStatus === "Completed" ? "#059669" : (newStatus === "In Progress" ? "#D97706" : "#DC2626");
     }
-    renderCalendarGrid();
-    renderDaftarAgenda();
-    updateStatsOverview();
+    refreshAgendaViews();
     tutupSemuaModal();
     showToast('Status berhasil diperbarui!', 'success');
   }
@@ -2825,6 +3264,12 @@ function bukaModalKonfirmasiHapusAgenda(taskId, title) {
 }
 
 async function prosesEksekusiHapusAgenda() {
+  const evTarget = calendarEventsData.find(e => String(e.id) === String(selectedAgendaIdForDelete));
+  if (evTarget && !canManageAgendaEvent(evTarget)) {
+    showToast('Anda tidak berhak menghapus agenda ini.', 'error');
+    return;
+  }
+
   const pin = document.getElementById('inputPinDeleteAgenda').value;
   if (pin !== '1611') {
     showToast('Kode konfirmasi PIN salah! Masukkan angka 1611.', 'error');
@@ -2842,9 +3287,7 @@ async function prosesEksekusiHapusAgenda() {
     }
   } else {
     calendarEventsData = calendarEventsData.filter(e => String(e.id) !== String(selectedAgendaIdForDelete));
-    renderCalendarGrid();
-    renderDaftarAgenda();
-    updateStatsOverview();
+    refreshAgendaViews();
     tutupSemuaModal();
     showToast('Agenda berhasil dihapus!', 'success');
   }
@@ -2907,12 +3350,18 @@ async function bukaModalUserMgmt() {
   document.getElementById('modalUserMgmt').style.display = 'flex';
 }
 
-function switchUserTab(tabId, evt) {
-  document.querySelectorAll('#modalUserMgmt .panel-subtab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('#modalUserMgmt .panel-tab-content').forEach(c => c.classList.remove('active'));
+function activateModalSubTab(modalSelector, tabId, evt) {
+  document.querySelectorAll(`${modalSelector} .panel-subtab-btn`).forEach(b => {
+    const onclickAttr = b.getAttribute('onclick') || '';
+    b.classList.toggle('active', evt ? b === evt.currentTarget : onclickAttr.includes(`'${tabId}'`));
+  });
+  document.querySelectorAll(`${modalSelector} .panel-tab-content`).forEach(c => c.classList.remove('active'));
+  const targetTab = document.getElementById(tabId);
+  if (targetTab) targetTab.classList.add('active');
+}
 
-  if (evt) evt.currentTarget.classList.add('active');
-  document.getElementById(tabId).classList.add('active');
+function switchUserTab(tabId, evt) {
+  activateModalSubTab('#modalUserMgmt', tabId, evt);
 }
 
 async function muatDaftarUser() {
@@ -2938,22 +3387,26 @@ async function muatDaftarUser() {
 
   let html = '';
   list.forEach(u => {
+    const displayName = u.fullName || u.name || u.username;
+    const displayTeam = u.team || 'Semua Tim';
+    const targetKey = (u.id || u.username || '').replace(/'/g, "\\'");
+    const escapedUsername = (u.username || '').replace(/'/g, "\\'");
     let roleClass = 'admin';
     if (u.role === 'Ketua Tim') roleClass = 'ketua';
-    else if (u.role === 'Anggota Tim') roleClass = 'anggota';
+    else if (u.role === 'Anggota Tim' || u.role === 'Pegawai') roleClass = 'anggota';
 
     const isSelf = currentAuthUser && currentAuthUser.username === u.username;
 
     html += `
       <tr>
         <td><strong>${u.username}</strong></td>
-        <td>${u.fullName}</td>
+        <td>${displayName}</td>
         <td><span class="role-badge-pill ${roleClass}">${u.role}</span></td>
-        <td>${u.team}</td>
+        <td>${displayTeam}</td>
         <td><span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${u.status || 'Aktif'}</span></td>
         <td style="text-align:center;">
           ${!isSelf && u.username !== 'admin' ? `
-            <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${u.username}')" title="Hapus User">
+            <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${targetKey}', '${escapedUsername}')" title="Hapus User">
               <i class="fa-solid fa-trash-can"></i>
             </button>
           ` : '<span style="font-size:11px; color:#94a3b8;">Protected</span>'}
@@ -2971,14 +3424,15 @@ async function simpanUserBaru(e) {
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mendaftarkan...';
 
+  const fullNameVal = document.getElementById('newFullName').value.trim();
   const formObj = {
     username: document.getElementById('newUsername').value.trim(),
     password: document.getElementById('newPassword').value.trim(),
-    fullName: document.getElementById('newFullName').value.trim(),
+    name: fullNameVal,
+    fullName: fullNameVal,
     email: document.getElementById('newEmail').value.trim(),
     role: document.getElementById('newRole').value,
-    team: document.getElementById('newTeam').value,
-    requestRole: "Admin"
+    team: document.getElementById('newTeam').value
   };
 
   let success = false;
@@ -3019,8 +3473,9 @@ async function simpanUserBaru(e) {
   }
 }
 
-async function hapusUserAksi(username) {
-  const pin = prompt(`Masukkan PIN Konfirmasi (1611) untuk menghapus user '${username}':`);
+async function hapusUserAksi(userId, username) {
+  const displayUser = username || userId;
+  const pin = prompt(`Masukkan PIN Konfirmasi (1611) untuk menghapus user '${displayUser}':`);
   if (!pin) return;
 
   if (pin !== '1611') {
@@ -3029,7 +3484,7 @@ async function hapusUserAksi(username) {
   }
 
   if (gasApiUrl) {
-    const res = await apiPost('deleteUser', { targetUsername: username, pin: '1611', requestRole: 'Admin' });
+    const res = await apiPost('deleteUser', { userId, targetUsername: displayUser, pin: '1611' });
     if (res && res.success) {
       showToast(res.message || 'User berhasil dihapus!', 'success');
       await muatDaftarUser();
@@ -3037,9 +3492,9 @@ async function hapusUserAksi(username) {
       showToast((res && res.message) || 'Gagal menghapus user.', 'error');
     }
   } else {
-    usersListData = usersListData.filter(u => u.username !== username);
+    usersListData = usersListData.filter(u => u.username !== displayUser && u.id !== userId);
     await muatDaftarUser();
-    showToast(`User '${username}' berhasil dihapus (Mode Demo)!`, 'success');
+    showToast(`User '${displayUser}' berhasil dihapus (Mode Offline)!`, 'success');
   }
 }
 
@@ -3047,8 +3502,8 @@ async function hapusUserAksi(username) {
 // KELOLA PANEL MODAL
 // ========================================================
 function bukaModalKelolaPanel() {
-  if (currentAuthUser && currentAuthUser.role === 'Anggota Tim') {
-    showToast('Anggota Tim hanya memiliki hak akses baca (Read-Only).', 'warning');
+  if (currentAuthUser && currentAuthUser.role !== 'Admin' && currentAuthUser.role !== 'Ketua Tim') {
+    showToast('Akun Anda hanya memiliki hak akses baca (Read-Only) untuk Direktori Link.', 'warning');
     return;
   }
   tutupSemuaModal();
@@ -3057,11 +3512,7 @@ function bukaModalKelolaPanel() {
 }
 
 function switchPanelTab(tabId, evt) {
-  document.querySelectorAll('#modalKelolaPanel .panel-subtab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('#modalKelolaPanel .panel-tab-content').forEach(c => c.classList.remove('active'));
-
-  if (evt) evt.currentTarget.classList.add('active');
-  document.getElementById(tabId).classList.add('active');
+  activateModalSubTab('#modalKelolaPanel', tabId, evt);
 }
 
 function populatePanelDropdowns() {
@@ -3194,8 +3645,9 @@ async function simpanLinkAplikasi(e) {
       url: formObj.url,
       description: formObj.description,
       access: formObj.allowedEmails || 'Umum',
-      username: formObj.username,
-      password: formObj.password
+      hasUsername: Boolean(formObj.username),
+      hasPassword: Boolean(formObj.password),
+      hasCredentials: Boolean(formObj.username || formObj.password)
     });
     tutupSemuaModal();
     renderPortalCards(SAMPLE_LINKS[key]);
@@ -3332,49 +3784,8 @@ async function hapusMainTabAksi(e) {
 }
 
 // ========================================================
-// PENGATURAN API MODAL & PROFILE
+// PROFILE INFO HELPER
 // ========================================================
-function bukaModalConfig() {
-  tutupSemuaModal();
-  document.getElementById('inputGasApiUrl').value = gasApiUrl;
-  document.getElementById('modalConfig').style.display = 'flex';
-}
-
-function simpanConfigApi() {
-  const url = document.getElementById('inputGasApiUrl').value.trim();
-  gasApiUrl = url;
-  localStorage.setItem(CONFIG_KEY, url);
-  tutupSemuaModal();
-  showToast('Pengaturan API disimpan! Memuat ulang data...', 'success');
-  loadAllData();
-}
-
-async function ujiKoneksiApi() {
-  const testUrl = document.getElementById('inputGasApiUrl').value.trim();
-  if (!testUrl) {
-    showToast('Masukkan URL Web App terlebih dahulu!', 'warning');
-    return;
-  }
-
-  showToast('Menguji koneksi ke Google Cloud...', 'info');
-
-  try {
-    const urlObj = new URL(testUrl);
-    urlObj.searchParams.set('action', 'ping');
-
-    const res = await fetch(urlObj.toString(), { method: 'GET', redirect: 'follow' });
-    const data = await res.json();
-
-    if (data && data.success) {
-      showToast('Koneksi Sukses! Backend Google Apps Script aktif.', 'success');
-    } else {
-      showToast('Respon diterima namun format tidak sesuai.', 'warning');
-    }
-  } catch (err) {
-    showToast('Gagal terhubung. Pastikan Web App diset ke "Anyone".', 'error');
-  }
-}
-
 function bukaModalUbahUser() {
   tutupSemuaModal();
   if (currentAuthUser) {
