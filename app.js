@@ -626,6 +626,22 @@ function resetGoogleLoginButton() {
   }
 }
 
+function tampilkanErrorLogin(msg) {
+  const banner = document.getElementById('loginErrorBanner');
+  if (!banner) return;
+  const safeText = String(msg || 'Gagal masuk ke sistem.').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  banner.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>${safeText}</span>`;
+  banner.style.display = 'flex';
+}
+
+function sembunyikanErrorLogin() {
+  const banner = document.getElementById('loginErrorBanner');
+  if (banner) {
+    banner.style.display = 'none';
+    banner.innerHTML = '';
+  }
+}
+
 function resetLoginForm() {
   const form = document.getElementById('formLogin');
   if (form) form.reset();
@@ -642,6 +658,7 @@ function resetLoginForm() {
     btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk ke Sistem</span>';
   }
   resetGoogleLoginButton();
+  sembunyikanErrorLogin();
 }
 
 let lastGasPrewarmAt = 0;
@@ -757,6 +774,7 @@ async function prosesLogin(e) {
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa...';
   }
+  sembunyikanErrorLogin();
 
   let loginSuccess = false;
   let userData = null;
@@ -815,7 +833,9 @@ async function prosesLogin(e) {
   if (loginSuccess && userData) {
     await selesaikanLoginBerhasil(userData, sessionToken, loginDashboard, message);
   } else {
-    showToast(message || "Gagal masuk.", 'error');
+    const errMsg = message || "Gagal masuk.";
+    tampilkanErrorLogin(errMsg);
+    showToast(errMsg, 'error');
     if (pInput) {
       pInput.value = '';
       pInput.focus();
@@ -951,19 +971,26 @@ async function syncEventToUserGoogleCalendar(formObj) {
 function mulaiLoginGoogle() {
   const gBtn = document.getElementById('btnGoogleLogin');
   if (gBtn && gBtn.disabled) return;
+  sembunyikanErrorLogin();
 
   if (!isGoogleOAuthConfigured()) {
-    showToast('Google OAuth Client ID belum dikonfigurasi di app.js. Ikuti PANDUAN_GOOGLE_SSO.md untuk mengaktifkannya.', 'warning');
+    const msg = 'Google OAuth Client ID belum dikonfigurasi di app.js. Ikuti PANDUAN_GOOGLE_SSO.md untuk mengaktifkannya.';
+    tampilkanErrorLogin(msg);
+    showToast(msg, 'warning');
     return;
   }
 
   if (!gasApiUrl) {
-    showToast('URL Google Apps Script belum dikonfigurasi.', 'error');
+    const msg = 'URL Google Apps Script belum dikonfigurasi.';
+    tampilkanErrorLogin(msg);
+    showToast(msg, 'error');
     return;
   }
 
   if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) {
-    showToast('Layanan Google Sign-In sedang dimuat. Silakan coba beberapa detik lagi.', 'warning');
+    const msg = 'Layanan Google Sign-In sedang dimuat. Silakan coba beberapa detik lagi.';
+    tampilkanErrorLogin(msg);
+    showToast(msg, 'warning');
     return;
   }
 
@@ -976,14 +1003,21 @@ function mulaiLoginGoogle() {
     googleOAuthTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_OAUTH_CLIENT_ID,
       scope: GOOGLE_OAUTH_SCOPES,
-      error_callback: () => {
+      error_callback: (errObj) => {
         resetGoogleLoginButton();
+        if (errObj && errObj.type && errObj.type !== 'popup_closed') {
+          const msg = 'Popup login Google gagal dibuka (' + errObj.type + '). Pastikan popup tidak diblokir browser.';
+          tampilkanErrorLogin(msg);
+          showToast(msg, 'error');
+        }
       },
       callback: async (tokenResponse) => {
         if (!tokenResponse || tokenResponse.error || !tokenResponse.access_token) {
           resetGoogleLoginButton();
           if (tokenResponse && tokenResponse.error !== 'access_denied') {
-            showToast('Login Google dibatalkan atau gagal memperoleh izin.', 'error');
+            const msg = 'Login Google dibatalkan atau gagal memperoleh izin (' + (tokenResponse.error || 'unknown') + ').';
+            tampilkanErrorLogin(msg);
+            showToast(msg, 'error');
           }
           return;
         }
@@ -1007,12 +1041,18 @@ function mulaiLoginGoogle() {
           } else {
             clearGoogleAccessToken();
             resetGoogleLoginButton();
-            showToast((res && res.message) ? res.message : 'Akun Google Anda tidak dapat masuk ke sistem.', 'error');
+            const errMsg = (res && res.message)
+              ? res.message
+              : 'Akun Google Anda tidak dapat masuk ke sistem (respons server tidak valid).';
+            tampilkanErrorLogin(errMsg);
+            showToast(errMsg, 'error');
           }
         } catch (err) {
           clearGoogleAccessToken();
           resetGoogleLoginButton();
-          showToast('Terjadi kesalahan saat memverifikasi akun Google.', 'error');
+          const errMsg = 'Terjadi kesalahan saat memverifikasi akun Google: ' + (err && err.message ? err.message : err);
+          tampilkanErrorLogin(errMsg);
+          showToast(errMsg, 'error');
         }
       }
     });
@@ -1020,7 +1060,9 @@ function mulaiLoginGoogle() {
     googleOAuthTokenClient.requestAccessToken({ prompt: 'select_account' });
   } catch (err) {
     resetGoogleLoginButton();
-    showToast('Gagal membuka jendela login Google: ' + err.message, 'error');
+    const errMsg = 'Gagal membuka jendela login Google: ' + err.message;
+    tampilkanErrorLogin(errMsg);
+    showToast(errMsg, 'error');
   }
 }
 

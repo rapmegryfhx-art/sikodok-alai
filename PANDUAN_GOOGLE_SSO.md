@@ -41,6 +41,8 @@ Fitur **Masuk dengan Akun Google** di SIKODOK ALAI menggunakan **Google Identity
 3. Ganti teks placeholder dengan **Client ID** yang Anda salin dari Langkah 3, lalu simpan dan deploy ulang ke Vercel.
 
 ## 5. Update Backend Google Apps Script & Daftar Email di Sheet `Users`
-1. Salin seluruh isi `Backend_GAS_API.js` terbaru ke editor Google Apps Script Anda, lalu lakukan **Deploy** > **Kelola Deployment** > **Edit** > **Versi Baru** (agar action `loginWithGoogle` aktif).
-2. Pastikan setiap pegawai yang boleh login menggunakan Google SSO sudah didaftarkan oleh Admin di sheet **`Users`** (kolom **`Email`** harus sama persis dengan alamat email Google yang digunakan untuk login, dan **`Status`** = `Aktif`).
+1. Salin seluruh isi `Backend_GAS_API.js` terbaru ke editor Google Apps Script Anda, lalu simpan.
+2. **Wajib 1 kali saja:** di toolbar editor Apps Script, pilih fungsi **`testAuthorizeGoogleSSO`** lalu klik **Run (Jalankan)** dan setujui dialog izin (*Authorize / Connect to an external service*) agar `UrlFetchApp` diizinkan memverifikasi akun Google.
+3. Lakukan **Deploy** > **Kelola Deployment** > **Edit** > **Versi Baru** (agar action `loginWithGoogle` aktif).
+4. Pastikan setiap pegawai yang boleh login menggunakan Google SSO sudah didaftarkan oleh Admin di sheet **`Users`** (kolom **`Email`** harus sama persis dengan alamat email Google yang digunakan untuk login, dan **`Status`** = `Aktif`).
    - Akun Google yang emailnya belum terdaftar di sheet `Users` akan otomatis ditolak demi keamanan satker.
