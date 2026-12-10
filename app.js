@@ -720,6 +720,11 @@ async function checkAuthSession() {
 
   // Muat data terbaru dari server di latar belakang (validasi token otomatis terjadi di endpoint data)
   await loadAllData();
+
+  // Jika sesi Google Calendar masih aktif, otomatis sinkronkan agenda bersama baru ke Google Calendar akun ini
+  if (getValidGoogleAccessToken()) {
+    syncAllVisibleAgendasToUserGoogleCalendar({ notify: false }).catch(() => { });
+  }
 }
 
 function tampilkanLoginOverlay() {
@@ -869,6 +874,11 @@ async function selesaikanLoginBerhasil(userData, sessionToken, loginDashboard, m
   } else {
     await loadAllData();
   }
+
+  // Jika login via Google SSO, sinkronkan otomatis seluruh agenda bersama (Publik/Tim) + agenda pribadi milik sendiri ke Google Calendar akun ini
+  if (getValidGoogleAccessToken()) {
+    syncAllVisibleAgendasToUserGoogleCalendar({ notify: false }).catch(() => { });
+  }
 }
 
 function isGoogleOAuthConfigured() {
@@ -907,7 +917,9 @@ function addOneDayStr(dateStr) {
   return formatLocalDateStr(dt);
 }
 
-async function syncEventToUserGoogleCalendar(formObj) {
+let isBulkSyncingGoogleCalendar = false;
+
+async function syncEventToUserGoogleCalendar(formObj, taskId) {
   const googleToken = getValidGoogleAccessToken();
   if (!googleToken) return { ok: false, skipped: true };
 
@@ -933,6 +945,15 @@ async function syncEventToUserGoogleCalendar(formObj) {
     start: { date: startDate },
     end: { date: addOneDayStr(endDate) }
   };
+
+  if (taskId) {
+    eventBody.extendedProperties = {
+      private: {
+        sikodokSource: 'sikodok_alai',
+        sikodokId: String(taskId)
+      }
+    };
+  }
 
   if (formObj.repeat === 'weekly') {
     eventBody.recurrence = ['RRULE:FREQ=WEEKLY'];
@@ -966,6 +987,159 @@ async function syncEventToUserGoogleCalendar(formObj) {
     console.warn('[SIKODOK Google Calendar Sync Failed]', err);
     return { ok: false };
   }
+}
+
+function shouldSyncEventToCurrentUserCalendar(ev) {
+  if (!ev || !ev.id) return false;
+  const props = ev.extendedProps || {};
+  const sifat = props.sifat || 'Publik';
+
+  // Agenda Pribadi HANYA disinkronkan ke Google Calendar pembuatnya sendiri
+  if (isPrivateSifat(sifat)) {
+    if (!currentAuthUser) return false;
+    const creator = String(props.createdBy || '').trim().toLowerCase();
+    const myUser = String(currentAuthUser.username || '').trim().toLowerCase();
+    const myEmail = String(currentAuthUser.email || '').trim().toLowerCase();
+    return Boolean(creator && (creator === myUser || (myEmail && creator === myEmail)));
+  }
+
+  // Seluruh agenda bersama (Publik / Tim) disinkronkan ke Google Calendar semua pegawai
+  return true;
+}
+
+function dedupeVisibleEventsForCalendarSync(events) {
+  const byId = new Map();
+  (events || []).forEach(ev => {
+    if (!ev || !ev.id || !shouldSyncEventToCurrentUserCalendar(ev)) return;
+    const idKey = String(ev.id);
+    const startStr = getEventStartDate(ev);
+    if (!startStr) return;
+
+    const existing = byId.get(idKey);
+    if (!existing || startStr < getEventStartDate(existing)) {
+      byId.set(idKey, ev);
+    }
+  });
+  return Array.from(byId.values());
+}
+
+async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
+  const map = new Map();
+  const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+    + '?privateExtendedProperty=sikodokSource%3Dsikodok_alai'
+    + '&maxResults=2500'
+    + '&fields=items(id,extendedProperties)';
+
+  const resp = await fetchWithTimeout(url, {
+    method: 'GET',
+    headers: { 'Authorization': `Bearer ${googleToken}` }
+  }, 15000);
+
+  if (resp.status === 401) {
+    clearGoogleAccessToken();
+    return { expired: true, map };
+  }
+  if (!resp.ok) {
+    return { ok: false, map };
+  }
+
+  const data = await resp.json();
+  const items = Array.isArray(data.items) ? data.items : [];
+  items.forEach(item => {
+    const sid = item && item.extendedProperties && item.extendedProperties.private && item.extendedProperties.private.sikodokId;
+    if (sid) map.set(String(sid), item.id);
+  });
+  return { ok: true, map };
+}
+
+async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
+  const { notify = false } = options;
+  if (isBulkSyncingGoogleCalendar) return { ok: false, busy: true };
+
+  const googleToken = getValidGoogleAccessToken();
+  if (!googleToken) {
+    if (notify) {
+      showToast('Kalender SIKODOK diperbarui. Untuk sinkron ke Google Calendar pribadi Anda, silakan login menggunakan Akun Google.', 'info');
+    }
+    return { ok: false, skipped: true };
+  }
+
+  isBulkSyncingGoogleCalendar = true;
+  let syncedCount = 0;
+
+  try {
+    const lookup = await fetchSyncedSikodokMapFromGoogleCalendar(googleToken);
+    if (lookup.expired) {
+      showToast('Sesi izin Google Calendar berakhir. Login ulang dengan Google untuk menyinkronkan kalender.', 'warning');
+      return { ok: false, expired: true };
+    }
+    if (!lookup.ok) {
+      if (notify) showToast('Gagal memeriksa kalender Google Anda saat ini.', 'warning');
+      return { ok: false };
+    }
+
+    const candidates = dedupeVisibleEventsForCalendarSync(calendarEventsData);
+    const missing = candidates.filter(ev => !lookup.map.has(String(ev.id)));
+
+    for (const ev of missing) {
+      const props = ev.extendedProps || {};
+      const repeatLbl = String(props.repeatLabel || '').toLowerCase();
+      const repeatVal = repeatLbl.includes('mingguan') ? 'weekly' : (repeatLbl.includes('bulanan') ? 'monthly' : 'none');
+
+      const resSync = await syncEventToUserGoogleCalendar({
+        taskName: props.rawTitle || ev.title,
+        emailRecipient: props.pic || '-',
+        startDate: getEventStartDate(ev),
+        endDate: getEventEndDate(ev),
+        category: props.category || 'Kegiatan Umum',
+        status: props.status || 'Pending',
+        repeat: repeatVal,
+        team: props.team || 'Semua Tim',
+        sifat: props.sifat || 'Publik',
+        buktiUrl: props.buktiUrl || ''
+      }, ev.id);
+
+      if (resSync.expired) return { ok: false, expired: true, syncedCount };
+      if (resSync.ok) syncedCount++;
+    }
+
+    if (syncedCount > 0) {
+      showToast(`${syncedCount} agenda baru berhasil disinkronkan ke Google Calendar Anda!`, 'success');
+    } else if (notify) {
+      showToast('Sinkronisasi selesai! Seluruh agenda bersama & agenda pribadi Anda sudah terbaru di Google Calendar.', 'success');
+    }
+    return { ok: true, syncedCount };
+  } catch (err) {
+    console.warn('[SIKODOK Bulk Google Calendar Sync Failed]', err);
+    return { ok: false };
+  } finally {
+    isBulkSyncingGoogleCalendar = false;
+  }
+}
+
+async function deleteEventFromUserGoogleCalendar(taskId) {
+  const googleToken = getValidGoogleAccessToken();
+  if (!googleToken || !taskId) return;
+
+  try {
+    const propQuery = encodeURIComponent(`sikodokId=${String(taskId)}`);
+    const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?privateExtendedProperty=${propQuery}&fields=items(id)`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${googleToken}` }
+    }, 10000);
+    if (!resp.ok) return;
+
+    const data = await resp.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    for (const item of items) {
+      if (!item.id) continue;
+      await fetchWithTimeout(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${googleToken}` }
+      }, 10000).catch(() => { });
+    }
+  } catch (err) { }
 }
 
 function mulaiLoginGoogle() {
@@ -1821,12 +1995,17 @@ function bukaModalEntriHarian() {
 }
 
 async function sinkronkanKalender() {
-  showToast('Memperbarui kalender satker dari Google Apps Script...', 'info');
+  showToast('Memperbarui kalender satker & menyinkronkan Google Calendar Anda...', 'info');
   await loadCalendarEvents();
   renderCalendarGrid();
   renderAgendaHariIni(currentSelectedCalendarDate);
   hitungCounterKategoriDanTim();
-  showToast('Sinkronisasi Google Calendar Berhasil! Kalender Satker telah terbarui.', 'success');
+
+  if (getValidGoogleAccessToken()) {
+    await syncAllVisibleAgendasToUserGoogleCalendar({ notify: true });
+  } else {
+    showToast('Kalender Satker telah diperbarui! Login dengan Akun Google agar seluruh agenda bersama & pribadi Anda ikut masuk ke Google Calendar.', 'success');
+  }
 }
 
 // Notification Popover Toggle & Render
@@ -3729,19 +3908,20 @@ async function simpanAgenda(e) {
         currentDateState = parseDateStr(formObj.startDate);
         currentSelectedCalendarDate = formObj.startDate;
 
+        const createdTaskId = res.id || (Array.isArray(res.createdEvents) && res.createdEvents[0] && res.createdEvents[0].id) || ("TASK-" + Date.now());
         if (Array.isArray(res.createdEvents)) {
           appendAgendaEventsDedup(res.createdEvents);
         } else if (Array.isArray(res.events)) {
           calendarEventsData = res.events;
         } else {
           const creator = currentAuthUser ? currentAuthUser.username : "guest";
-          appendAgendaEventsDedup([buildLocalAgendaEvent(formObj, res.id || ("TASK-" + Date.now()), creator)]);
+          appendAgendaEventsDedup([buildLocalAgendaEvent(formObj, createdTaskId, creator)]);
         }
 
         refreshAgendaViews();
         if (getValidGoogleAccessToken()) {
-          // Login via Google SSO: sinkron otomatis semua agenda (Pribadi & Publik) ke Google Calendar akun masing-masing
-          syncEventToUserGoogleCalendar(formObj).catch(() => { });
+          // Login via Google SSO: sinkron otomatis agenda baru (Pribadi maupun Publik) ke Google Calendar akun ini dengan penanda sikodokId anti-duplikat
+          syncEventToUserGoogleCalendar(formObj, createdTaskId).catch(() => { });
         } else if (!isPrivateSifat(formObj.sifat) && currentAuthToken !== OFFLINE_TOKEN) {
           // Login via username/password: fallback sinkron agenda bersama lewat backend GAS di latar belakang
           apiPost('syncAgendaToGoogleCalendar', formObj).catch(() => { });
@@ -3937,14 +4117,18 @@ async function prosesEksekusiHapusAgenda(e) {
     if (gasApiUrl && currentAuthToken !== OFFLINE_TOKEN) {
       const res = await apiPost('deleteAgenda', { taskId: selectedAgendaIdForDelete, pin });
       if (res && res.success) {
+        const deletedId = selectedAgendaIdForDelete;
         if (Array.isArray(res.events)) {
           calendarEventsData = res.events;
         } else {
-          calendarEventsData = calendarEventsData.filter(ev => String(ev.id) !== String(selectedAgendaIdForDelete));
+          calendarEventsData = calendarEventsData.filter(ev => String(ev.id) !== String(deletedId));
         }
         refreshAgendaViews();
         tutupSemuaModal();
         showToast(res.message || 'Agenda berhasil dihapus!', 'success');
+        if (getValidGoogleAccessToken()) {
+          deleteEventFromUserGoogleCalendar(deletedId).catch(() => { });
+        }
       } else {
         showToast((res && res.message) || 'Gagal menghapus agenda dari server.', 'error');
       }
