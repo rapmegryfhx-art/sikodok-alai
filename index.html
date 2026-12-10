@@ -21,6 +21,9 @@
 
   <!-- Custom Stylesheet -->
   <link rel="stylesheet" href="style.css">
+
+  <!-- Google Identity Services (SSO Google & Sinkronisasi Google Calendar per Akun) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -31,7 +34,7 @@
   <!-- ========================================================
        LOGIN SCREEN OVERLAY (AUTHENTICATION - WAJIB LOGIN)
        ======================================================== -->
-  <div class="login-screen-overlay" id="loginScreenOverlay" style="display: flex;">
+  <div class="login-screen-overlay" id="loginScreenOverlay" style="display: none;">
     <div class="login-card-container">
       <div class="login-card-glow"></div>
 
@@ -76,9 +79,39 @@
             <span>Masuk ke Sistem</span>
           </button>
         </form>
+
+        <div class="login-divider"><span>atau</span></div>
+
+        <button type="button" class="btn-google-sso" id="btnGoogleLogin" onclick="mulaiLoginGoogle()">
+          <svg class="google-sso-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+          </svg>
+          <span>Masuk dengan Akun Google</span>
+        </button>
+        <p class="google-sso-hint">
+          <i class="fa-regular fa-calendar-check"></i> Agenda yang Anda tambahkan otomatis tersinkron ke Google Calendar akun Anda.
+        </p>
       </div>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var u = JSON.parse(localStorage.getItem('SIKODOK_AUTH_SESSION_USER') || 'null');
+        var t = localStorage.getItem('SIKODOK_AUTH_TOKEN') || '';
+        var el = document.getElementById('loginScreenOverlay');
+        if (el && (!u || !u.username || !u.role || !t)) {
+          el.style.display = 'flex';
+        }
+      } catch (e) {
+        var el2 = document.getElementById('loginScreenOverlay');
+        if (el2) el2.style.display = 'flex';
+      }
+    })();
+  </script>
 
   <!-- NOTIFICATION DROPDOWN POPOVER -->
   <div class="notif-dropdown-popover" id="notifDropdownPopover">
@@ -179,9 +212,9 @@
           <i class="fa-solid fa-circle-question"></i>
           <span>Bantuan</span>
         </button>
-        <button class="nav-item nav-item-logout" onclick="tampilkanLoginOverlay()">
+        <button class="nav-item nav-item-logout" onclick="konfirmasiKeluar()">
           <i class="fa-solid fa-right-from-bracket"></i>
-          <span>Ganti Akun / Keluar</span>
+          <span>Keluar (Logout)</span>
         </button>
       </nav>
 
@@ -240,7 +273,7 @@
         <div class="user-bell-group" style="position: relative;">
           <!-- User Profile Pill Button -->
           <div class="user-profile-pill" onclick="toggleUserAccountDropdown(event)" id="userProfilePillBtn"
-            title="Klik untuk menu akun, manajemen user, dan login/logout">
+            title="Klik untuk menu akun, manajemen user, dan logout">
             <div class="user-avatar-circle" id="userAvatarCircle"><i class="fa-solid fa-user"></i></div>
             <div class="user-welcome-text">
               <div class="user-welcome-row">
@@ -268,13 +301,22 @@
             </div>
 
             <div class="account-menu-body">
-              <!-- Menu Khusus Admin: Manajemen User -->
+              <!-- Menu Khusus Admin: Manajemen User & Tim Kerja -->
               <button type="button" class="account-menu-item item-admin" id="menuBtnAdminUserMgmt"
                 onclick="bukaModalUserMgmt()" title="Kelola Akun Pengguna & Hak Akses">
                 <i class="fa-solid fa-users-gear text-gold"></i>
                 <div>
                   <strong>Manajemen User</strong>
                   <small>Tambah user, kelola peran &amp; hak akses</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item item-admin" id="menuBtnAdminTeamMgmt"
+                onclick="bukaModalKelolaTim()" title="Tambah & Kelola Tim Kerja Satker">
+                <i class="fa-solid fa-people-group text-amber"></i>
+                <div>
+                  <strong>Kelola Tim Kerja</strong>
+                  <small>Tambah atau hapus daftar tim kerja</small>
                 </div>
               </button>
 
@@ -287,14 +329,6 @@
               </button>
 
               <div class="account-divider"></div>
-
-              <button type="button" class="account-menu-item item-switch" onclick="tampilkanLoginOverlay()">
-                <i class="fa-solid fa-arrow-right-to-bracket text-cyan"></i>
-                <div>
-                  <strong>Ganti Akun / Login</strong>
-                  <small>Masuk dengan username lain</small>
-                </div>
-              </button>
 
               <button type="button" class="account-menu-item item-logout" onclick="konfirmasiKeluar()">
                 <i class="fa-solid fa-power-off text-rose"></i>
@@ -460,7 +494,7 @@
                   <button type="button" class="btn-cal-arrow" onclick="geserBulan(-1)" title="Bulan Sebelumnya">
                     <i class="fa-solid fa-chevron-left"></i>
                   </button>
-                  <h3 class="month-nav-title" id="monthTitleDisplay">November 2026</h3>
+                  <h3 class="month-nav-title" id="monthTitleDisplay">Memuat...</h3>
                   <button type="button" class="btn-cal-arrow" onclick="geserBulan(1)" title="Bulan Berikutnya">
                     <i class="fa-solid fa-chevron-right"></i>
                   </button>
@@ -729,7 +763,7 @@
                       <th style="width: 40px;">No</th>
                       <th>Nama Pekerjaan / Agenda</th>
                       <th>Tim &amp; PIC</th>
-                      <th>Deadline</th>
+                      <th>Rentang Tanggal</th>
                       <th>Status Capaian</th>
                       <th style="min-width: 250px;">Input Link Upload Bukti Dukung</th>
                       <th>Bukti Tersimpan</th>
@@ -975,7 +1009,7 @@
                     <th style="width: 40px;">No</th>
                     <th>Nama Pekerjaan / Agenda</th>
                     <th>Tim / Kategori</th>
-                    <th>Deadline</th>
+                    <th>Rentang Tanggal</th>
                     <th>PIC / Pembuat</th>
                     <th>Sifat</th>
                     <th>Status</th>
@@ -1123,23 +1157,28 @@
             </small>
           </div>
 
+          <div class="form-group">
+            <label>Tim Pelaksana *</label>
+            <select id="agendaTeam">
+              <option value="Semua Tim">Semua Tim (Lintas Sektoral)</option>
+              <option value="Subbag Umum">Subbag Umum</option>
+              <option value="Tim Distribusi">Tim Distribusi</option>
+              <option value="Tim Produksi">Tim Produksi</option>
+              <option value="Tim Sosial">Tim Sosial</option>
+              <option value="Tim Nerwilis">Tim Nerwilis</option>
+              <option value="Tim IPDS">Tim IPDS</option>
+            </select>
+          </div>
+
           <div class="form-row-2">
             <div class="form-group">
-              <label>Tim Pelaksana *</label>
-              <select id="agendaTeam">
-                <option value="Semua Tim">Semua Tim (Lintas Sektoral)</option>
-                <option value="Subbag Umum">Subbag Umum</option>
-                <option value="Tim Distribusi">Tim Distribusi</option>
-                <option value="Tim Produksi">Tim Produksi</option>
-                <option value="Tim Sosial">Tim Sosial</option>
-                <option value="Tim Nerwilis">Tim Nerwilis</option>
-                <option value="Tim IPDS">Tim IPDS</option>
-              </select>
+              <label>Tanggal Mulai *</label>
+              <input type="date" id="agendaStartDate" onchange="syncAgendaDateRange()" required>
             </div>
 
             <div class="form-group">
-              <label>Deadline Tanggal *</label>
-              <input type="date" id="agendaDeadline" required>
+              <label>Tanggal Selesai *</label>
+              <input type="date" id="agendaEndDate" required>
             </div>
           </div>
 
@@ -1147,11 +1186,13 @@
             <div class="form-group">
               <label>Kategori *</label>
               <select id="agendaCategory">
-                <option value="Agenda Utama">Agenda Utama</option>
-                <option value="Keuangan">Keuangan</option>
-                <option value="Subbag Umum">Subbag Umum</option>
-                <option value="Kepegawaian">Kepegawaian</option>
-                <option value="Statistik">Statistik</option>
+                <option value="Kegiatan Statistik">Kegiatan Statistik</option>
+                <option value="Rapat Koordinasi">Rapat Koordinasi</option>
+                <option value="Pelatihan / Sosialisasi">Pelatihan / Sosialisasi</option>
+                <option value="Supervisi Lapangan">Supervisi Lapangan</option>
+                <option value="Jadwal Lembur Satker">Jadwal Lembur Satker</option>
+                <option value="Kegiatan Eksternal">Kegiatan Eksternal</option>
+                <option value="Kegiatan Umum">Kegiatan Umum</option>
               </select>
             </div>
 
@@ -1243,6 +1284,9 @@
         <button class="panel-subtab-btn" onclick="switchUserTab('tabTambahUser', event)">
           <i class="fa-solid fa-user-plus"></i> + Daftarkan User Baru
         </button>
+        <button class="panel-subtab-btn" onclick="switchUserTab('tabKelolaTim', event)">
+          <i class="fa-solid fa-people-group"></i> Kelola Tim Kerja
+        </button>
       </div>
 
       <!-- TAB 1: DAFTAR USER -->
@@ -1320,6 +1364,43 @@
             </button>
           </div>
         </form>
+      </div>
+
+      <!-- TAB 3: KELOLA TIM KERJA (ADMIN ONLY) -->
+      <div class="panel-tab-content" id="tabKelolaTim">
+        <form id="formTambahTim" onsubmit="simpanTimBaru(event)" style="margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0;">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Nama Tim Kerja Baru *</label>
+              <input type="text" id="newTeamName" placeholder="Contoh: Tim Sensus / Tim Humas" required>
+            </div>
+            <div class="form-group">
+              <label>Sasaran / IKU KIPApp (Opsional)</label>
+              <input type="text" id="newTeamIku" placeholder="Deskripsi Rencana Kinerja Atasan...">
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn btn-emerald" id="btnSubmitNewTeam">
+              <i class="fa-solid fa-plus-circle"></i> + Tambah Tim Kerja
+            </button>
+          </div>
+        </form>
+
+        <div class="table-responsive-box">
+          <table class="data-table" id="tableTeamsList">
+            <thead>
+              <tr>
+                <th style="width: 50px;">No</th>
+                <th>Nama Tim Kerja</th>
+                <th>Sasaran / IKU KIPApp</th>
+                <th style="width: 90px; text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTeamsList">
+              <!-- Populated by app.js -->
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -1551,24 +1632,26 @@
         <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
       </div>
 
-      <div class="modal-body" style="text-align: center;">
-        <p style="margin-bottom: 16px; color: var(--text-secondary); font-size: 14px;">
-          Apakah Anda yakin ingin menghapus agenda <strong id="delAgendaTitleText"
-            style="color: var(--text-primary);"></strong>?
-        </p>
+      <form id="formDeleteAgenda" onsubmit="prosesEksekusiHapusAgenda(event)">
+        <div class="modal-body" style="text-align: center;">
+          <p style="margin-bottom: 16px; color: var(--text-secondary); font-size: 14px;">
+            Apakah Anda yakin ingin menghapus agenda <strong id="delAgendaTitleText"
+              style="color: var(--text-primary);"></strong>?
+          </p>
 
-        <div class="form-group" style="max-width: 200px; margin: 0 auto 16px auto;">
-          <label style="font-size: 12px; color: var(--text-secondary);">Masukkan PIN Keamanan (1611)</label>
-          <input type="password" id="inputPinDeleteAgenda" placeholder="1611" class="pin-input">
+          <div class="form-group" style="max-width: 200px; margin: 0 auto 16px auto;">
+            <label style="font-size: 12px; color: var(--text-secondary);">Masukkan PIN Keamanan (1611)</label>
+            <input type="password" id="inputPinDeleteAgenda" placeholder="1611" class="pin-input" required>
+          </div>
         </div>
-      </div>
 
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
-        <button type="button" class="btn btn-rose" onclick="prosesEksekusiHapusAgenda()">
-          <i class="fa-solid fa-trash"></i> Ya, Hapus Agenda
-        </button>
-      </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+          <button type="submit" class="btn btn-rose" id="btnConfirmDeleteAgenda">
+            <i class="fa-solid fa-trash"></i> Ya, Hapus Agenda
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
