@@ -1047,9 +1047,30 @@ async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
   const items = Array.isArray(data.items) ? data.items : [];
   items.forEach(item => {
     const sid = item && item.extendedProperties && item.extendedProperties.private && item.extendedProperties.private.sikodokId;
-    if (sid) map.set(String(sid), item.id);
+    if (sid && item.id) {
+      const key = String(sid);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(item.id);
+    }
   });
   return { ok: true, map };
+}
+
+async function deleteGoogleCalendarEventById(googleEventId, googleToken) {
+  if (!googleEventId || !googleToken) return false;
+  try {
+    const resp = await fetchWithTimeout(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}`,
+      {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${googleToken}` }
+      },
+      10000
+    );
+    return resp.ok || resp.status === 404 || resp.status === 410;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
@@ -1066,6 +1087,7 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
 
   isBulkSyncingGoogleCalendar = true;
   let syncedCount = 0;
+  let deletedCount = 0;
 
   try {
     const lookup = await fetchSyncedSikodokMapFromGoogleCalendar(googleToken);
@@ -1079,8 +1101,22 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
     }
 
     const candidates = dedupeVisibleEventsForCalendarSync(calendarEventsData);
-    const missing = candidates.filter(ev => !lookup.map.has(String(ev.id)));
+    const candidateIds = new Set(candidates.map(ev => String(ev.id)));
 
+    // 1. Hapus dari Google Calendar akun ini jika agenda bertag SIKODOK sudah dihapus di website
+    if (currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
+      for (const [sid, gEventIds] of lookup.map.entries()) {
+        if (!candidateIds.has(sid)) {
+          for (const gid of gEventIds) {
+            const okDel = await deleteGoogleCalendarEventById(gid, googleToken);
+            if (okDel) deletedCount++;
+          }
+        }
+      }
+    }
+
+    // 2. Tambahkan ke Google Calendar akun ini jika agenda belum tersinkron
+    const missing = candidates.filter(ev => !lookup.map.has(String(ev.id)));
     for (const ev of missing) {
       const props = ev.extendedProps || {};
       const repeatLbl = String(props.repeatLabel || '').toLowerCase();
@@ -1099,16 +1135,19 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
         buktiUrl: props.buktiUrl || ''
       }, ev.id);
 
-      if (resSync.expired) return { ok: false, expired: true, syncedCount };
+      if (resSync.expired) return { ok: false, expired: true, syncedCount, deletedCount };
       if (resSync.ok) syncedCount++;
     }
 
-    if (syncedCount > 0) {
-      showToast(`${syncedCount} agenda baru berhasil disinkronkan ke Google Calendar Anda!`, 'success');
+    if (syncedCount > 0 || deletedCount > 0) {
+      const parts = [];
+      if (syncedCount > 0) parts.push(`${syncedCount} ditambahkan`);
+      if (deletedCount > 0) parts.push(`${deletedCount} dihapus`);
+      showToast(`Google Calendar diperbarui (${parts.join(', ')}).`, 'success');
     } else if (notify) {
       showToast('Sinkronisasi selesai! Seluruh agenda bersama & agenda pribadi Anda sudah terbaru di Google Calendar.', 'success');
     }
-    return { ok: true, syncedCount };
+    return { ok: true, syncedCount, deletedCount };
   } catch (err) {
     console.warn('[SIKODOK Bulk Google Calendar Sync Failed]', err);
     return { ok: false };
@@ -1117,29 +1156,76 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
   }
 }
 
-async function deleteEventFromUserGoogleCalendar(taskId) {
+async function deleteEventFromUserGoogleCalendar(taskId, evSnapshot) {
   const googleToken = getValidGoogleAccessToken();
   if (!googleToken || !taskId) return;
 
   try {
+    let deletedAny = false;
+
+    // 1. Cari & hapus berdasarkan tag sikodokId
     const propQuery = encodeURIComponent(`sikodokId=${String(taskId)}`);
     const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?privateExtendedProperty=${propQuery}&fields=items(id)`;
     const resp = await fetchWithTimeout(url, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${googleToken}` }
     }, 10000);
-    if (!resp.ok) return;
 
-    const data = await resp.json();
-    const items = Array.isArray(data.items) ? data.items : [];
-    for (const item of items) {
-      if (!item.id) continue;
-      await fetchWithTimeout(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(item.id)}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${googleToken}` }
-      }, 10000).catch(() => { });
+    if (resp.status === 401) {
+      clearGoogleAccessToken();
+      return;
     }
-  } catch (err) { }
+
+    if (resp.ok) {
+      const data = await resp.json();
+      const items = Array.isArray(data.items) ? data.items : [];
+      for (const item of items) {
+        if (!item.id) continue;
+        const okDel = await deleteGoogleCalendarEventById(item.id, googleToken);
+        if (okDel) deletedAny = true;
+      }
+    }
+
+    // 2. Fallback untuk agenda lama di Google Calendar yang belum memiliki tag sikodokId: cocokkan judul & tanggal mulai
+    if (!deletedAny && evSnapshot) {
+      const props = evSnapshot.extendedProps || {};
+      const title = String(props.rawTitle || evSnapshot.title || '').trim();
+      const startDate = getEventStartDate(evSnapshot);
+      const endDate = getEventEndDate(evSnapshot) || startDate;
+      if (title && startDate) {
+        const dtMin = parseDateStr(startDate);
+        dtMin.setDate(dtMin.getDate() - 1);
+        const dtMax = parseDateStr(endDate);
+        dtMax.setDate(dtMax.getDate() + 2);
+
+        const fbUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+          + `?q=${encodeURIComponent(title)}`
+          + `&timeMin=${encodeURIComponent(dtMin.toISOString())}`
+          + `&timeMax=${encodeURIComponent(dtMax.toISOString())}`
+          + '&fields=items(id,summary,start)';
+
+        const fbResp = await fetchWithTimeout(fbUrl, {
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${googleToken}` }
+        }, 10000);
+
+        if (fbResp.ok) {
+          const fbData = await fbResp.json();
+          const fbItems = Array.isArray(fbData.items) ? fbData.items : [];
+          const targetTitleLow = title.toLowerCase();
+          for (const item of fbItems) {
+            const itemTitleLow = String(item.summary || '').trim().toLowerCase();
+            const itemStartDate = (item.start && item.start.date) ? String(item.start.date) : '';
+            if (item.id && itemTitleLow === targetTitleLow && itemStartDate === startDate) {
+              await deleteGoogleCalendarEventById(item.id, googleToken);
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[SIKODOK Delete Google Calendar Event Failed]', err);
+  }
 }
 
 function mulaiLoginGoogle() {
@@ -4127,7 +4213,7 @@ async function prosesEksekusiHapusAgenda(e) {
         tutupSemuaModal();
         showToast(res.message || 'Agenda berhasil dihapus!', 'success');
         if (getValidGoogleAccessToken()) {
-          deleteEventFromUserGoogleCalendar(deletedId).catch(() => { });
+          deleteEventFromUserGoogleCalendar(deletedId, evTarget).catch(() => { });
         }
       } else {
         showToast((res && res.message) || 'Gagal menghapus agenda dari server.', 'error');
