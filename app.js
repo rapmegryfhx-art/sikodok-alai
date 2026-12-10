@@ -556,12 +556,29 @@ function canManageAgendaEvent(ev) {
 // ========================================================
 // INITIALIZATION & SESSION CHECK
 // ========================================================
+let lastAutoVisibilitySyncAt = 0;
+
 window.addEventListener('DOMContentLoaded', () => {
   checkAuthSession();
 
   // Setup Keyboard Shortcut ESC untuk tutup modal (hanya jika sudah login)
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && currentAuthUser) tutupSemuaModal();
+  });
+
+  // Auto-sinkron ringan saat user kembali membuka tab SIKODOK agar perubahan/hapus dari akun lain ikut tersinkron ke Google Calendar
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!currentAuthUser || !currentAuthToken || currentAuthToken === OFFLINE_TOKEN) return;
+    if (!getValidGoogleAccessToken()) return;
+
+    const now = Date.now();
+    if (now - lastAutoVisibilitySyncAt < 30000) return;
+    lastAutoVisibilitySyncAt = now;
+
+    loadCalendarEvents()
+      .then(() => syncAllVisibleAgendasToUserGoogleCalendar({ notify: false }))
+      .catch(() => { });
   });
 });
 
@@ -1023,37 +1040,116 @@ function dedupeVisibleEventsForCalendarSync(events) {
   return Array.from(byId.values());
 }
 
+function buildEventMatchSignature(title, startDate, endDate) {
+  const t = String(title || '').trim().toLowerCase();
+  const s = String(startDate || '').trim();
+  const e = String(endDate || s).trim();
+  return `${t}|${s}|${e}`;
+}
+
+function getGoogleEventEndDateInclusive(item) {
+  const startDate = (item && item.start && item.start.date) ? String(item.start.date) : '';
+  const endExcl = (item && item.end && item.end.date) ? String(item.end.date) : '';
+  if (!startDate) return '';
+  if (!endExcl) return startDate;
+  const dt = parseDateStr(endExcl);
+  dt.setDate(dt.getDate() - 1);
+  const incl = formatLocalDateStr(dt);
+  return incl >= startDate ? incl : startDate;
+}
+
+async function patchGoogleCalendarEventTag(googleEventId, taskId, googleToken) {
+  if (!googleEventId || !taskId || !googleToken) return false;
+  try {
+    const resp = await fetchWithTimeout(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${googleToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          extendedProperties: {
+            private: {
+              sikodokSource: 'sikodok_alai',
+              sikodokId: String(taskId)
+            }
+          }
+        })
+      },
+      10000
+    );
+    return resp.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
-  const map = new Map();
-  const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+  const bySikodokId = new Map();
+  const legacyItems = [];
+  const seenGoogleIds = new Set();
+
+  const taggedUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
     + '?privateExtendedProperty=sikodokSource%3Dsikodok_alai'
-    + '&maxResults=2500'
-    + '&fields=items(id,extendedProperties)';
+    + '&showDeleted=false&maxResults=2500'
+    + '&fields=items(id,status,summary,description,start,end,extendedProperties)';
 
-  const resp = await fetchWithTimeout(url, {
-    method: 'GET',
-    headers: { 'Authorization': `Bearer ${googleToken}` }
-  }, 15000);
+  const legacyUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+    + '?q=SIKODOK+ALAI'
+    + '&showDeleted=false&maxResults=2500'
+    + '&fields=items(id,status,summary,description,start,end,extendedProperties)';
 
-  if (resp.status === 401) {
+  const [taggedResp, legacyResp] = await Promise.all([
+    fetchWithTimeout(taggedUrl, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${googleToken}` }
+    }, 15000),
+    fetchWithTimeout(legacyUrl, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${googleToken}` }
+    }, 15000).catch(() => null)
+  ]);
+
+  if (taggedResp.status === 401 || (legacyResp && legacyResp.status === 401)) {
     clearGoogleAccessToken();
-    return { expired: true, map };
+    return { expired: true, map: bySikodokId, legacyItems };
   }
-  if (!resp.ok) {
-    return { ok: false, map };
+  if (!taggedResp.ok) {
+    return { ok: false, map: bySikodokId, legacyItems };
   }
 
-  const data = await resp.json();
-  const items = Array.isArray(data.items) ? data.items : [];
-  items.forEach(item => {
-    const sid = item && item.extendedProperties && item.extendedProperties.private && item.extendedProperties.private.sikodokId;
-    if (sid && item.id) {
-      const key = String(sid);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(item.id);
+  const processItem = (item, fromLegacyQuery) => {
+    if (!item || !item.id || item.status === 'cancelled') return;
+    if (seenGoogleIds.has(item.id)) return;
+    seenGoogleIds.add(item.id);
+
+    const priv = item.extendedProperties && item.extendedProperties.private;
+    const sid = priv && priv.sikodokId ? String(priv.sikodokId).trim() : '';
+    const isTaggedSikodok = Boolean(priv && priv.sikodokSource === 'sikodok_alai');
+    const desc = String(item.description || '');
+    const isLegacySikodok = desc.includes('SIKODOK ALAI');
+
+    if (fromLegacyQuery && !isTaggedSikodok && !isLegacySikodok) return;
+
+    if (sid) {
+      if (!bySikodokId.has(sid)) bySikodokId.set(sid, []);
+      bySikodokId.get(sid).push(item);
+    } else if (isTaggedSikodok || isLegacySikodok) {
+      legacyItems.push(item);
     }
-  });
-  return { ok: true, map };
+  };
+
+  const taggedData = await taggedResp.json();
+  (Array.isArray(taggedData.items) ? taggedData.items : []).forEach(it => processItem(it, false));
+
+  if (legacyResp && legacyResp.ok) {
+    const legacyData = await legacyResp.json();
+    (Array.isArray(legacyData.items) ? legacyData.items : []).forEach(it => processItem(it, true));
+  }
+
+  return { ok: true, map: bySikodokId, legacyItems };
 }
 
 async function deleteGoogleCalendarEventById(googleEventId, googleToken) {
@@ -1102,31 +1198,65 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
 
     const candidates = dedupeVisibleEventsForCalendarSync(calendarEventsData);
     const candidateIds = new Set(candidates.map(ev => String(ev.id)));
+    const activeSignatures = new Set();
 
-    // 1. Hapus dari Google Calendar akun ini jika agenda bertag SIKODOK sudah dihapus di website
+    // 1. Bersihkan event bertag SIKODOK yang sudah dihapus di website, serta hapus duplikat untuk sikodokId yang sama
     if (currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
-      for (const [sid, gEventIds] of lookup.map.entries()) {
+      for (const [sid, gItems] of lookup.map.entries()) {
         if (!candidateIds.has(sid)) {
-          for (const gid of gEventIds) {
-            const okDel = await deleteGoogleCalendarEventById(gid, googleToken);
+          for (const gItem of gItems) {
+            const okDel = await deleteGoogleCalendarEventById(gItem.id, googleToken);
+            if (okDel) deletedCount++;
+          }
+          lookup.map.delete(sid);
+        } else {
+          // Pertahankan 1 event saja per sikodokId, hapus salinan duplikat bila ada
+          const keep = gItems[0];
+          const keepStart = (keep.start && keep.start.date) ? String(keep.start.date) : '';
+          activeSignatures.add(buildEventMatchSignature(keep.summary, keepStart, getGoogleEventEndDateInclusive(keep)));
+          for (let idx = 1; idx < gItems.length; idx++) {
+            const okDel = await deleteGoogleCalendarEventById(gItems[idx].id, googleToken);
             if (okDel) deletedCount++;
           }
         }
       }
     }
 
-    // 2. Tambahkan ke Google Calendar akun ini jika agenda belum tersinkron
+    // 2. Indeks event lama SIKODOK (yang belum bertag sikodokId) agar tidak dobel dan yang sudah dihapus ikut terhapus
+    const legacyBySig = new Map();
+    (lookup.legacyItems || []).forEach(gItem => {
+      const startD = (gItem.start && gItem.start.date) ? String(gItem.start.date) : '';
+      const sig = buildEventMatchSignature(gItem.summary, startD, getGoogleEventEndDateInclusive(gItem));
+      if (!legacyBySig.has(sig)) legacyBySig.set(sig, []);
+      legacyBySig.get(sig).push(gItem);
+    });
+
+    // 3. Sinkronkan agenda yang belum memiliki pasangan sikodokId di Google Calendar akun ini
     const missing = candidates.filter(ev => !lookup.map.has(String(ev.id)));
     for (const ev of missing) {
       const props = ev.extendedProps || {};
+      const title = props.rawTitle || ev.title;
+      const startDate = getEventStartDate(ev);
+      const endDate = getEventEndDate(ev);
+      const sig = buildEventMatchSignature(title, startDate, endDate);
+
+      // Jika sudah ada event SIKODOK lama dengan judul & tanggal persis sama, cukup pasang tag sikodokId (tidak bikin duplikat!)
+      const legacyMatches = legacyBySig.get(sig);
+      if (legacyMatches && legacyMatches.length > 0) {
+        const adopted = legacyMatches.shift();
+        await patchGoogleCalendarEventTag(adopted.id, ev.id, googleToken);
+        activeSignatures.add(sig);
+        continue;
+      }
+
       const repeatLbl = String(props.repeatLabel || '').toLowerCase();
       const repeatVal = repeatLbl.includes('mingguan') ? 'weekly' : (repeatLbl.includes('bulanan') ? 'monthly' : 'none');
 
       const resSync = await syncEventToUserGoogleCalendar({
-        taskName: props.rawTitle || ev.title,
+        taskName: title,
         emailRecipient: props.pic || '-',
-        startDate: getEventStartDate(ev),
-        endDate: getEventEndDate(ev),
+        startDate,
+        endDate,
         category: props.category || 'Kegiatan Umum',
         status: props.status || 'Pending',
         repeat: repeatVal,
@@ -1136,7 +1266,20 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
       }, ev.id);
 
       if (resSync.expired) return { ok: false, expired: true, syncedCount, deletedCount };
-      if (resSync.ok) syncedCount++;
+      if (resSync.ok) {
+        syncedCount++;
+        activeSignatures.add(sig);
+      }
+    }
+
+    // 4. Hapus sisa event lama SIKODOK (yang sudah dihapus di website atau merupakan salinan duplikat)
+    if (currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
+      for (const remainingList of legacyBySig.values()) {
+        for (const leftover of remainingList) {
+          const okDel = await deleteGoogleCalendarEventById(leftover.id, googleToken);
+          if (okDel) deletedCount++;
+        }
+      }
     }
 
     if (syncedCount > 0 || deletedCount > 0) {
