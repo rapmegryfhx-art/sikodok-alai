@@ -78,10 +78,88 @@ function getEventEndDate(ev) {
   return (ev && ev.extendedProps && ev.extendedProps.endDate) || (ev && ev.end) || getEventStartDate(ev);
 }
 
+function escHtml(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function debounce(fn, delay = 200) {
+  let timer = null;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
+}
+
+function getEventRepeatType(ev) {
+  const props = (ev && ev.extendedProps) || {};
+  const raw = String(props.repeat || '').trim().toLowerCase();
+  if (raw === 'weekly' || raw === 'monthly') return raw;
+  const lbl = String(props.repeatLabel || '').trim().toLowerCase();
+  if (lbl.includes('mingguan')) return 'weekly';
+  if (lbl.includes('bulanan')) return 'monthly';
+  return 'none';
+}
+
+function daysBetweenDateStr(startStr, endStr) {
+  const s = parseDateStr(startStr);
+  const e = parseDateStr(endStr);
+  return Math.round((e.getTime() - s.getTime()) / 86400000);
+}
+
 function isEventOnDate(ev, dateStr) {
   const s = getEventStartDate(ev);
+  if (!s || !dateStr) return false;
   const e = getEventEndDate(ev) || s;
-  return Boolean(s && dateStr >= s && dateStr <= e);
+  if (dateStr >= s && dateStr <= e) return true;
+
+  const rep = getEventRepeatType(ev);
+  if (rep === 'none' || dateStr < s) return false;
+
+  const durationDays = Math.max(0, daysBetweenDateStr(s, e));
+  if (rep === 'weekly') {
+    const diff = daysBetweenDateStr(s, dateStr);
+    return diff >= 0 && (diff % 7) <= durationDays;
+  }
+
+  if (rep === 'monthly') {
+    const startDt = parseDateStr(s);
+    const targetDt = parseDateStr(dateStr);
+    const startDay = startDt.getDate();
+    // Cek bulan target dan bulan sebelumnya (untuk agenda multi-hari yang melewati akhir bulan)
+    for (let offset = 0; offset >= -1; offset--) {
+      const mDate = new Date(targetDt.getFullYear(), targetDt.getMonth() + offset, 1);
+      const lastOfM = new Date(mDate.getFullYear(), mDate.getMonth() + 1, 0).getDate();
+      const occStart = new Date(mDate.getFullYear(), mDate.getMonth(), Math.min(startDay, lastOfM));
+      if (occStart < startDt) continue;
+      const occEnd = new Date(occStart.getFullYear(), occStart.getMonth(), occStart.getDate() + durationDays);
+      if (targetDt >= occStart && targetDt <= occEnd) return true;
+    }
+  }
+  return false;
+}
+
+function doesEventOverlapRange(ev, rangeStartStr, rangeEndStr) {
+  const s = getEventStartDate(ev);
+  if (!s) return false;
+  const e = getEventEndDate(ev) || s;
+  if (s <= rangeEndStr && e >= rangeStartStr) return true;
+
+  const rep = getEventRepeatType(ev);
+  if (rep === 'none' || s > rangeEndStr) return false;
+
+  // Untuk agenda berulang, cek apakah minimal 1 hari di rentang cocok
+  const cur = parseDateStr(rangeStartStr);
+  const end = parseDateStr(rangeEndStr);
+  while (cur <= end) {
+    if (isEventOnDate(ev, formatLocalDateStr(cur))) return true;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return false;
 }
 
 function formatAgendaDateRange(ev) {
@@ -573,7 +651,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!getValidGoogleAccessToken()) return;
 
     const now = Date.now();
-    if (now - lastAutoVisibilitySyncAt < 30000) return;
+    if (now - lastAutoVisibilitySyncAt < 180000) return;
     lastAutoVisibilitySyncAt = now;
 
     loadCalendarEvents()
@@ -604,7 +682,40 @@ function normalizeAuthUser(user) {
   };
 }
 
+const DASHBOARD_CACHE_PREFIX = 'SIKODOK_DASH_CACHE_';
+
+function getDashboardCacheKey() {
+  const uname = currentAuthUser && currentAuthUser.username ? String(currentAuthUser.username).trim().toLowerCase() : '';
+  return uname ? (DASHBOARD_CACHE_PREFIX + uname) : '';
+}
+
+function saveDashboardCache(dash) {
+  try {
+    const key = getDashboardCacheKey();
+    if (!key || !dash) return;
+    localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: dash }));
+  } catch (e) { }
+}
+
+function loadDashboardCache() {
+  try {
+    const key = getDashboardCacheKey();
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.data && (Date.now() - (parsed.ts || 0) < 24 * 60 * 60 * 1000)) {
+      return parsed.data;
+    }
+  } catch (e) { }
+  return null;
+}
+
 function clearAuthStorage() {
+  try {
+    const cacheKey = getDashboardCacheKey();
+    if (cacheKey) localStorage.removeItem(cacheKey);
+  } catch (e) { }
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(GOOGLE_TOKEN_KEY);
@@ -733,6 +844,13 @@ async function checkAuthSession() {
     switchAgendaSubView(savedSubView);
   } else {
     switchMainModule(savedModule);
+  }
+
+  // Render instan dari cache lokal (stale-while-revalidate) agar kalender tidak kosong sambil menunggu GAS
+  const cachedDash = loadDashboardCache();
+  if (cachedDash) {
+    applyDashboardPayload(cachedDash, { skipSaveCache: true });
+    updateStatsOverview();
   }
 
   // Muat data terbaru dari server di latar belakang (validasi token otomatis terjadi di endpoint data)
@@ -1086,10 +1204,31 @@ async function patchGoogleCalendarEventTag(googleEventId, taskId, googleToken) {
   }
 }
 
-async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
+function getGcalLegacyCleanedKey() {
+  const email = currentAuthUser && (currentAuthUser.email || currentAuthUser.username)
+    ? String(currentAuthUser.email || currentAuthUser.username).trim().toLowerCase()
+    : 'default';
+  return 'SIKODOK_GCAL_LEGACY_DONE_' + email;
+}
+
+async function runWithConcurrency(items, concurrency, workerFn) {
+  const results = [];
+  let idx = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (idx < items.length) {
+      const current = items[idx++];
+      results.push(await workerFn(current));
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken, forceLegacyScan) {
   const bySikodokId = new Map();
   const legacyItems = [];
   const seenGoogleIds = new Set();
+  const needLegacyScan = Boolean(forceLegacyScan || !localStorage.getItem(getGcalLegacyCleanedKey()));
 
   const taggedUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
     + '?privateExtendedProperty=sikodokSource%3Dsikodok_alai'
@@ -1101,23 +1240,26 @@ async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
     + '&showDeleted=false&maxResults=2500'
     + '&fields=items(id,status,summary,description,start,end,extendedProperties)';
 
-  const [taggedResp, legacyResp] = await Promise.all([
-    fetchWithTimeout(taggedUrl, {
-      method: 'GET',
-      headers: { 'Authorization': `Bearer ${googleToken}` }
-    }, 15000),
-    fetchWithTimeout(legacyUrl, {
+  const taggedPromise = fetchWithTimeout(taggedUrl, {
+    method: 'GET',
+    headers: { 'Authorization': `Bearer ${googleToken}` }
+  }, 15000);
+
+  const legacyPromise = needLegacyScan
+    ? fetchWithTimeout(legacyUrl, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${googleToken}` }
     }, 15000).catch(() => null)
-  ]);
+    : Promise.resolve(null);
+
+  const [taggedResp, legacyResp] = await Promise.all([taggedPromise, legacyPromise]);
 
   if (taggedResp.status === 401 || (legacyResp && legacyResp.status === 401)) {
     clearGoogleAccessToken();
-    return { expired: true, map: bySikodokId, legacyItems };
+    return { expired: true, map: bySikodokId, legacyItems, ranLegacyScan: needLegacyScan };
   }
   if (!taggedResp.ok) {
-    return { ok: false, map: bySikodokId, legacyItems };
+    return { ok: false, map: bySikodokId, legacyItems, ranLegacyScan: needLegacyScan };
   }
 
   const processItem = (item, fromLegacyQuery) => {
@@ -1149,7 +1291,7 @@ async function fetchSyncedSikodokMapFromGoogleCalendar(googleToken) {
     (Array.isArray(legacyData.items) ? legacyData.items : []).forEach(it => processItem(it, true));
   }
 
-  return { ok: true, map: bySikodokId, legacyItems };
+  return { ok: true, map: bySikodokId, legacyItems, ranLegacyScan: needLegacyScan };
 }
 
 async function deleteGoogleCalendarEventById(googleEventId, googleToken) {
@@ -1186,7 +1328,7 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
   let deletedCount = 0;
 
   try {
-    const lookup = await fetchSyncedSikodokMapFromGoogleCalendar(googleToken);
+    const lookup = await fetchSyncedSikodokMapFromGoogleCalendar(googleToken, notify);
     if (lookup.expired) {
       showToast('Sesi izin Google Calendar berakhir. Login ulang dengan Google untuk menyinkronkan kalender.', 'warning');
       return { ok: false, expired: true };
@@ -1231,8 +1373,9 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
       legacyBySig.get(sig).push(gItem);
     });
 
-    // 3. Sinkronkan agenda yang belum memiliki pasangan sikodokId di Google Calendar akun ini
+    // 3. Sinkronkan agenda yang belum memiliki pasangan sikodokId di Google Calendar akun ini (paralel 4 request sekaligus)
     const missing = candidates.filter(ev => !lookup.map.has(String(ev.id)));
+    const toCreate = [];
     for (const ev of missing) {
       const props = ev.extendedProps || {};
       const title = props.rawTitle || ev.title;
@@ -1249,37 +1392,54 @@ async function syncAllVisibleAgendasToUserGoogleCalendar(options = {}) {
         continue;
       }
 
-      const repeatLbl = String(props.repeatLabel || '').toLowerCase();
-      const repeatVal = repeatLbl.includes('mingguan') ? 'weekly' : (repeatLbl.includes('bulanan') ? 'monthly' : 'none');
+      toCreate.push({
+        id: ev.id,
+        formObj: {
+          taskName: title,
+          emailRecipient: props.pic || '-',
+          startDate,
+          endDate,
+          category: props.category || 'Kegiatan Umum',
+          status: props.status || 'Pending',
+          repeat: getEventRepeatType(ev),
+          team: props.team || 'Semua Tim',
+          sifat: props.sifat || 'Publik',
+          buktiUrl: props.buktiUrl || ''
+        }
+      });
+    }
 
-      const resSync = await syncEventToUserGoogleCalendar({
-        taskName: title,
-        emailRecipient: props.pic || '-',
-        startDate,
-        endDate,
-        category: props.category || 'Kegiatan Umum',
-        status: props.status || 'Pending',
-        repeat: repeatVal,
-        team: props.team || 'Semua Tim',
-        sifat: props.sifat || 'Publik',
-        buktiUrl: props.buktiUrl || ''
-      }, ev.id);
-
-      if (resSync.expired) return { ok: false, expired: true, syncedCount, deletedCount };
-      if (resSync.ok) {
-        syncedCount++;
-        activeSignatures.add(sig);
+    let tokenExpiredDuringSync = false;
+    await runWithConcurrency(toCreate, 4, async (item) => {
+      if (tokenExpiredDuringSync) return;
+      const resSync = await syncEventToUserGoogleCalendar(item.formObj, item.id);
+      if (resSync.expired) {
+        tokenExpiredDuringSync = true;
+        return;
       }
+      if (resSync.ok) syncedCount++;
+    });
+
+    if (tokenExpiredDuringSync) {
+      return { ok: false, expired: true, syncedCount, deletedCount };
     }
 
     // 4. Hapus sisa event lama SIKODOK (yang sudah dihapus di website atau merupakan salinan duplikat)
     if (currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
+      const leftoverIds = [];
       for (const remainingList of legacyBySig.values()) {
         for (const leftover of remainingList) {
-          const okDel = await deleteGoogleCalendarEventById(leftover.id, googleToken);
-          if (okDel) deletedCount++;
+          leftoverIds.push(leftover.id);
         }
       }
+      await runWithConcurrency(leftoverIds, 4, async (gid) => {
+        const okDel = await deleteGoogleCalendarEventById(gid, googleToken);
+        if (okDel) deletedCount++;
+      });
+    }
+
+    if (lookup.ranLegacyScan) {
+      try { localStorage.setItem(getGcalLegacyCleanedKey(), '1'); } catch (e) { }
     }
 
     if (syncedCount > 0 || deletedCount > 0) {
@@ -1787,28 +1947,35 @@ function renderCapaianTargetBulanan() {
         ? '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Berjalan</span>'
         : '<span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Belum Tercapai</span>');
 
+    const safeBukti = escHtml(buktiUrl);
+    const safeTitle = escHtml(ev.title);
+    const safeTeam = escHtml(props.team || 'Semua Tim');
+    const safePic = escHtml(props.pic || '-');
+    const safeId = escHtml(ev.id);
+    const jsId = String(ev.id).replace(/'/g, "\\'");
+
     const buktiView = buktiUrl
-      ? `<a href="${buktiUrl}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${buktiUrl}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Bukti 🔗</a>`
+      ? `<a href="${safeBukti}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${safeBukti}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Bukti 🔗</a>`
       : '<span style="color: #94a3b8; font-size: 11px;">Belum Ada Bukti</span>';
 
     html += `
       <tr>
         <td style="font-weight: 700; color: #64748b; text-align: center;">${idx + 1}</td>
         <td>
-          <strong style="color: #0f172a; font-size: 13px;">${ev.title}</strong>
+          <strong style="color: #0f172a; font-size: 13px;">${safeTitle}</strong>
           ${isPrivat ? '<span class="badge badge-warning" style="margin-left: 6px;"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
         </td>
         <td>
-          <span class="today-team-tag">${props.team || 'Semua Tim'}</span>
-          <small style="display: block; color: #64748b; margin-top: 2px;">${props.pic || '-'}</small>
+          <span class="today-team-tag">${safeTeam}</span>
+          <small style="display: block; color: #64748b; margin-top: 2px;">${safePic}</small>
         </td>
         <td style="font-size: 12px; font-weight: 600;">${formatAgendaDateRange(ev)}</td>
         <td>${statusBadge}</td>
         <td>
           ${canManage ? `
             <div class="bukti-dukung-input-wrap">
-              <input type="url" id="inputBukti_${ev.id}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${buktiUrl}">
-              <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${ev.id}', 'inputBukti_${ev.id}')">
+              <input type="url" id="inputBukti_${safeId}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${safeBukti}">
+              <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${jsId}', 'inputBukti_${jsId}')">
                 <i class="fa-solid fa-floppy-disk"></i> Simpan
               </button>
             </div>
@@ -1816,7 +1983,7 @@ function renderCapaianTargetBulanan() {
         </td>
         <td>${buktiView}</td>
         <td style="text-align: center;">
-          <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px;" onclick="bukaDetailAgenda('${ev.id}')">
+          <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px;" onclick="bukaDetailAgenda('${jsId}')">
             <i class="fa-solid fa-eye"></i> Detail
           </button>
         </td>
@@ -2131,16 +2298,17 @@ function renderAgendaHariIni(dateStr) {
   let html = '';
   events.forEach(ev => {
     const props = ev.extendedProps || {};
-    const team = props.team || 'Semua Tim';
+    const team = escHtml(props.team || 'Semua Tim');
     const isPrivat = isPrivateSifat(props.sifat);
+    const jsId = String(ev.id).replace(/'/g, "\\'");
 
     html += `
-      <div class="today-agenda-item" onclick="bukaDetailAgenda('${ev.id}')" title="Klik untuk lihat detail">
+      <div class="today-agenda-item" onclick="bukaDetailAgenda('${jsId}')" title="Klik untuk lihat detail">
         <div class="today-item-top">
           <span class="today-team-tag">Tim: ${team}</span>
           <span class="today-time-badge">${isPrivat ? '🔒 Pribadi' : 'All Day'}</span>
         </div>
-        <div class="today-task-name">${ev.title}</div>
+        <div class="today-task-name">${escHtml(ev.title)}</div>
       </div>
     `;
   });
@@ -2388,8 +2556,12 @@ async function apiPost(action, payload = {}) {
   }
 }
 
-function applyDashboardPayload(dash) {
+function applyDashboardPayload(dash, options = {}) {
   if (!dash || typeof dash !== 'object') return;
+
+  if (!options.skipSaveCache && currentAuthToken && currentAuthToken !== OFFLINE_TOKEN) {
+    saveDashboardCache(dash);
+  }
 
   if (Array.isArray(dash.teams) && dash.teams.length > 0) {
     teamsListData = dash.teams;
@@ -2592,26 +2764,29 @@ async function loadCalendarEvents() {
   }
 
   if (!loaded) {
-    // Filter sample events sesuai aturan privasi ketat PRD:
-    // Pribadi/Privat HANYA untuk pembuatnya (Admin & PIC lain tidak boleh melihat)
-    const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : "";
-    const reqRole = currentAuthUser ? currentAuthUser.role : "Anggota Tim";
-    const userTeam = currentAuthUser ? (currentAuthUser.team || "") : "";
+    // Data contoh hanya untuk mode demo/offline; user login asli tetap mempertahankan data terakhir
+    if (!gasApiUrl || currentAuthToken === OFFLINE_TOKEN) {
+      const reqUser = currentAuthUser ? currentAuthUser.username.toLowerCase() : "";
+      const reqRole = currentAuthUser ? currentAuthUser.role : "Anggota Tim";
+      const userTeam = currentAuthUser ? (currentAuthUser.team || "") : "";
 
-    calendarEventsData = SAMPLE_EVENTS.filter(ev => {
-      const props = ev.extendedProps || {};
-      const sifat = (props.sifat || 'Publik').toLowerCase();
-      const creator = (props.createdBy || '').toLowerCase();
-      const evTeam = props.team || 'Semua Tim';
+      calendarEventsData = SAMPLE_EVENTS.filter(ev => {
+        const props = ev.extendedProps || {};
+        const sifat = (props.sifat || 'Publik').toLowerCase();
+        const creator = (props.createdBy || '').toLowerCase();
+        const evTeam = props.team || 'Semua Tim';
 
-      if (isPrivateSifat(sifat)) {
-        return creator !== '' && creator === reqUser;
-      }
-      if (sifat === 'tim' && reqRole !== 'Admin') {
-        return evTeam === userTeam || evTeam === 'Semua Tim' || evTeam === 'Umum' || creator === reqUser;
-      }
-      return true;
-    });
+        if (isPrivateSifat(sifat)) {
+          return creator !== '' && creator === reqUser;
+        }
+        if (sifat === 'tim' && reqRole !== 'Admin') {
+          return evTeam === userTeam || evTeam === 'Semua Tim' || evTeam === 'Umum' || creator === reqUser;
+        }
+        return true;
+      });
+    } else {
+      showToast('Gagal memuat pembaruan agenda dari server. Menampilkan data terakhir yang tersimpan.', 'warning');
+    }
   }
 
   refreshAgendaViews();
@@ -2796,6 +2971,27 @@ const INDONESIA_HOLIDAYS = [
 let filterShowLibur = true;
 let filterShowHut = true;
 
+// Indeks statis hari libur & ulang tahun pegawai agar lookup di kalender O(1)
+const HOLIDAYS_BY_MMDD = new Map();
+INDONESIA_HOLIDAYS.forEach(h => {
+  const mmdd = String(h.date || '').slice(5);
+  if (!mmdd) return;
+  if (!HOLIDAYS_BY_MMDD.has(mmdd)) HOLIDAYS_BY_MMDD.set(mmdd, []);
+  HOLIDAYS_BY_MMDD.get(mmdd).push(h);
+});
+
+const BIRTHDAYS_BY_MD = new Map();
+PARSED_EMPLOYEES.forEach(emp => {
+  const key = `${emp.birthMonth}-${emp.birthDay}`;
+  if (!BIRTHDAYS_BY_MD.has(key)) BIRTHDAYS_BY_MD.set(key, []);
+  BIRTHDAYS_BY_MD.get(key).push(emp);
+});
+
+const debouncedRenderCapaian = debounce(() => renderCapaianTargetBulanan(), 200);
+const debouncedRenderDaftarAgenda = debounce(() => renderDaftarAgenda(), 200);
+const debouncedFilterPortalCards = debounce(() => filterPortalCards(), 200);
+const debouncedFilterTabelPegawai = debounce(() => filterTabelPegawai(), 200);
+
 // ========================================================
 // CALENDAR ENGINE (FULL-WIDTH, KOTAK BESAR & RAPIH)
 // ========================================================
@@ -2822,20 +3018,40 @@ function renderCalendarGrid() {
   const allCatNodes = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]');
   const checkedCatNodes = document.querySelectorAll('#filterChecklistKategori input[type="checkbox"]:checked');
   const checkedCats = Array.from(checkedCatNodes).map(ch => ch.value);
+  const checkedCatsLower = checkedCats.map(c => c.toLowerCase());
   const isCatFilterActive = allCatNodes.length > 0 && checkedCats.length < allCatNodes.length;
 
   const allTimNodes = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]');
   const checkedTimNodes = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]:checked');
-  const checkedTims = Array.from(checkedTimNodes).map(ch => ch.value);
-  const isTimFilterActive = allTimNodes.length > 0 && checkedTims.length < allTimNodes.length;
+  const checkedTimsSet = new Set(Array.from(checkedTimNodes).map(ch => ch.value));
+  const isTimFilterActive = allTimNodes.length > 0 && checkedTimsSet.size < allTimNodes.length;
+
+  // Saring agenda berdasarkan kategori & tim SEKALI saja sebelum loop 1..31
+  const filteredMonthEvents = calendarEventsData.filter(e => {
+    const props = e.extendedProps || {};
+    if (isCatFilterActive) {
+      const c = props.category || 'Kegiatan Umum';
+      const cLow = c.toLowerCase();
+      const matchCat = checkedCats.includes(c) || checkedCatsLower.some(chk => cLow.includes(chk) || chk.includes(cLow));
+      if (!matchCat) return false;
+    }
+    if (isTimFilterActive) {
+      const t = props.team || 'Semua Tim';
+      if (t !== 'Semua Tim' && !checkedTimsSet.has(t)) return false;
+    }
+    return true;
+  });
 
   // Hari di bulan sebelumnya
+  const frag = document.createDocumentFragment();
   for (let x = firstDayIndex; x > 0; x--) {
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell other-month';
     cell.innerHTML = `<div class="day-num">${prevLastDay - x + 1}</div>`;
-    grid.appendChild(cell);
+    frag.appendChild(cell);
   }
+
+  const monthPad = String(month + 1).padStart(2, '0');
 
   // Hari di bulan aktif
   for (let i = 1; i <= lastDay; i++) {
@@ -2849,8 +3065,9 @@ function renderCalendarGrid() {
     const isToday = (i === today.getDate() && month === today.getMonth() && year === today.getFullYear());
     if (isToday) cell.classList.add('is-today');
 
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
-    const mmdd = `${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+    const dayPad = String(i).padStart(2, '0');
+    const dateStr = `${year}-${monthPad}-${dayPad}`;
+    const mmdd = `${monthPad}-${dayPad}`;
 
     const isSelected = (dateStr === currentSelectedCalendarDate);
     if (isSelected) {
@@ -2858,37 +3075,19 @@ function renderCalendarGrid() {
       cell.style.background = '#f0f9ff';
     }
 
-    // Hari Libur Nasional & Cuti Bersama
-    const dayHolidays = filterShowLibur ? INDONESIA_HOLIDAYS.filter(h => h.date === dateStr || h.date.slice(5) === mmdd) : [];
+    // Hari Libur Nasional & Cuti Bersama (O(1) lookup)
+    const dayHolidays = filterShowLibur ? (HOLIDAYS_BY_MMDD.get(mmdd) || []) : [];
     const hasLibur = dayHolidays.some(h => h.type === 'libur');
     const hasCuti = dayHolidays.some(h => h.type === 'cuti');
     const hasPeringatan = dayHolidays.some(h => h.type === 'peringatan');
 
     if (hasLibur || hasCuti) cell.classList.add('is-holiday');
 
-    // Ulang Tahun Pegawai
-    const dayBirthdays = filterShowHut ? PARSED_EMPLOYEES.filter(e => e.birthMonth === (month + 1) && e.birthDay === i) : [];
+    // Ulang Tahun Pegawai (O(1) lookup)
+    const dayBirthdays = filterShowHut ? (BIRTHDAYS_BY_MD.get(`${month + 1}-${i}`) || []) : [];
 
-    // Agenda Satker (mendukung rentang tanggal mulai s.d. tanggal selesai)
-    let dayEvents = calendarEventsData.filter(e => isEventOnDate(e, dateStr));
-
-    // Filter Kategori (hanya menyaring jika ada checkbox kategori yang dimatikan)
-    if (isCatFilterActive) {
-      dayEvents = dayEvents.filter(e => {
-        const c = (e.extendedProps && e.extendedProps.category) || 'Kegiatan Umum';
-        return checkedCats.includes(c) || checkedCats.some(chk =>
-          c.toLowerCase().includes(chk.toLowerCase()) || chk.toLowerCase().includes(c.toLowerCase())
-        );
-      });
-    }
-
-    // Filter Tim (hanya menyaring jika ada checkbox tim yang dimatikan)
-    if (isTimFilterActive) {
-      dayEvents = dayEvents.filter(e => {
-        const t = (e.extendedProps && e.extendedProps.team) || 'Semua Tim';
-        return t === 'Semua Tim' || checkedTims.includes(t);
-      });
-    }
+    // Agenda Satker (mendukung rentang tanggal & pengulangan mingguan/bulanan)
+    const dayEvents = filteredMonthEvents.filter(e => isEventOnDate(e, dateStr));
 
     // Header Badges logic
     let badgeHtml = '';
@@ -2963,9 +3162,12 @@ function renderCalendarGrid() {
           labelPrefix = '🟠 ';
         }
 
+        const safeTitle = escHtml(ev.title);
+        const safeTeam = escHtml(props.team || 'Tim');
+        const safeId = String(ev.id).replace(/'/g, "\\'");
         chipsHtml += `
-          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailAgenda('${ev.id}')" title="${ev.title} (${formatAgendaDateRange(ev)} • ${props.team || 'Tim'}${isPrivat ? ' - 🔒 Pribadi' : ''})">
-            ${labelPrefix}<span>${ev.title}</span>
+          <div class="spark-event-chip ${chipClass}" onclick="event.stopPropagation(); bukaDetailAgenda('${safeId}')" title="${safeTitle} (${formatAgendaDateRange(ev)} • ${safeTeam}${isPrivat ? ' - 🔒 Pribadi' : ''})">
+            ${labelPrefix}<span>${safeTitle}</span>
           </div>
         `;
       }
@@ -2992,7 +3194,7 @@ function renderCalendarGrid() {
     `;
 
     cell.onclick = () => bukaDetailTanggal(dateStr);
-    grid.appendChild(cell);
+    frag.appendChild(cell);
   }
 
   // Hari di bulan berikutnya agar grid rata 7 kolom
@@ -3002,8 +3204,10 @@ function renderCalendarGrid() {
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell other-month';
     cell.innerHTML = `<div class="day-num">${j}</div>`;
-    grid.appendChild(cell);
+    frag.appendChild(cell);
   }
+
+  grid.appendChild(frag);
 
   // Perbarui widgets atas, counter filter, dan badge
   updateTopWidgets();
@@ -3032,12 +3236,8 @@ function updateTopWidgets() {
   const monthLastDay = new Date(year, month + 1, 0).getDate();
   const monthEndStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(monthLastDay).padStart(2, '0')}`;
 
-  // 1. Agenda Berjalan Bulan Ini (mempertimbangkan rentang tanggal yang overlap bulan aktif)
-  const monthAgendas = calendarEventsData.filter(e => {
-    const s = getEventStartDate(e);
-    const end = getEventEndDate(e) || s;
-    return s && s <= monthEndStr && end >= monthStartStr;
-  });
+  // 1. Agenda Berjalan Bulan Ini (mempertimbangkan rentang tanggal & pengulangan yang overlap bulan aktif)
+  const monthAgendas = calendarEventsData.filter(e => doesEventOverlapRange(e, monthStartStr, monthEndStr));
   const runningAgendas = monthAgendas.filter(e => {
     const st = (e.extendedProps && e.extendedProps.status) || '';
     return st === 'In Progress' || st === 'Pending';
@@ -3062,11 +3262,7 @@ function updateTopWidgets() {
   const refStr = formatLocalDateStr(refDate);
   const h3Str = formatLocalDateStr(h3Date);
 
-  const upcomingList = calendarEventsData.filter(e => {
-    const s = getEventStartDate(e);
-    const end = getEventEndDate(e) || s;
-    return s && s <= h3Str && end >= refStr;
-  });
+  const upcomingList = calendarEventsData.filter(e => doesEventOverlapRange(e, refStr, h3Str));
 
   const elUpcomingCount = document.getElementById('topWidgetUpcomingCount');
   const elUpcomingSub = document.getElementById('topWidgetUpcomingSub');
@@ -3331,11 +3527,7 @@ function bukaModalAgendaUpcoming() {
   const refStr = formatLocalDateStr(refDate);
   const h3Str = formatLocalDateStr(h3Date);
 
-  const upcomingList = calendarEventsData.filter(e => {
-    const s = getEventStartDate(e);
-    const end = getEventEndDate(e) || s;
-    return s && s <= h3Str && end >= refStr;
-  });
+  const upcomingList = calendarEventsData.filter(e => doesEventOverlapRange(e, refStr, h3Str));
 
   if (upcomingList.length === 0) {
     body.innerHTML = `
@@ -3625,31 +3817,37 @@ function renderDaftarAgenda() {
       ? '<span style="color:#dc2626; font-size:11px; font-weight:700;"><i class="fa-solid fa-lock"></i> Agenda Harian Pribadi</span>'
       : '<span style="color:#059669; font-size:11px; font-weight:600;"><i class="fa-solid fa-globe"></i> Agenda Publik / Tim Kerja</span>';
 
+    const safeTitle = escHtml(ev.title);
+    const safeBukti = props.buktiUrl ? escHtml(props.buktiUrl) : '';
+    const safeTeam = escHtml(props.team || 'Umum');
+    const safePic = escHtml(props.pic || props.createdBy || '-');
+    const jsId = String(ev.id).replace(/'/g, "\\'");
+
     html += `
       <tr>
         <td style="font-weight: 700; color: var(--text-secondary); text-align: center;">${idx + 1}</td>
         <td>
-          <strong style="color: var(--text-primary); cursor: pointer;" onclick="bukaDetailAgenda('${ev.id}')">${ev.title}</strong>
-          ${props.buktiUrl ? `<a href="${props.buktiUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; font-size:11px; color:#2563eb;" title="Buka Bukti Pekerjaan"><i class="fa-solid fa-paperclip"></i> Bukti</a>` : ''}
+          <strong style="color: var(--text-primary); cursor: pointer;" onclick="bukaDetailAgenda('${jsId}')">${safeTitle}</strong>
+          ${safeBukti ? `<a href="${safeBukti}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; font-size:11px; color:#2563eb;" title="Buka Bukti Pekerjaan"><i class="fa-solid fa-paperclip"></i> Bukti</a>` : ''}
         </td>
         <td>
-          <span class="meta-tag" style="background:#f1f5f9; border: 1px solid #e2e8f0; color:#334155; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;">${props.team || 'Umum'}</span>
+          <span class="meta-tag" style="background:#f1f5f9; border: 1px solid #e2e8f0; color:#334155; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;">${safeTeam}</span>
         </td>
         <td style="font-weight: 600;"><i class="fa-regular fa-clock" style="color: var(--text-muted); margin-right: 4px;"></i> ${formatAgendaDateRange(ev)}</td>
-        <td>${props.pic || props.createdBy || '-'}</td>
+        <td>${safePic}</td>
         <td>${sifatBadge}</td>
         <td>
           <span class="status-chip ${chipClass}">
-            ${icon} ${st}
+            ${icon} ${escHtml(st)}
           </span>
         </td>
         <td style="text-align: center;">
           <div style="display: flex; gap: 6px; justify-content: center;">
-            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${ev.id}')" title="${canManage ? 'Detail & Ubah Status' : 'Lihat Detail'}">
+            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${jsId}')" title="${canManage ? 'Detail & Ubah Status' : 'Lihat Detail'}">
               <i class="fa-solid ${canManage ? 'fa-pen-to-square' : 'fa-eye'}"></i>
             </button>
             ${canManage ? `
-              <button class="btn btn-rose" style="padding: 5px 8px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${String(ev.id).replace(/'/g, "\\'")}')" title="Hapus Agenda">
+              <button class="btn btn-rose" style="padding: 5px 8px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${jsId}')" title="Hapus Agenda">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             ` : ''}
@@ -4057,6 +4255,7 @@ function buildLocalAgendaEvent(formObj, taskId, creator) {
       pic: formObj.emailRecipient,
       category: formObj.category,
       status: formObj.status,
+      repeat: formObj.repeat || "none",
       repeatLabel: formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja"),
       team: formObj.team,
       sifat: formObj.sifat,
@@ -4209,17 +4408,17 @@ function bukaDetailAgenda(id) {
         <div>${sifatChip}</div>
       </div>
 
-      <div style="margin-bottom: 8px; font-size: 16px;"><strong>Judul:</strong> <span style="color: #01281a; font-weight: 700;">${props.rawTitle || ev.title}</span></div>
-      <div style="margin-bottom: 8px;"><strong>Tim Penanggung Jawab:</strong> <span class="meta-tag" style="background:#e0f2fe; color:#0369a1; padding: 3px 8px; border-radius: 4px; font-weight:700;">${props.team || '-'}</span></div>
-      <div style="margin-bottom: 8px;"><strong>Kategori:</strong> ${props.category || '-'}</div>
+      <div style="margin-bottom: 8px; font-size: 16px;"><strong>Judul:</strong> <span style="color: #01281a; font-weight: 700;">${escHtml(props.rawTitle || ev.title)}</span></div>
+      <div style="margin-bottom: 8px;"><strong>Tim Penanggung Jawab:</strong> <span class="meta-tag" style="background:#e0f2fe; color:#0369a1; padding: 3px 8px; border-radius: 4px; font-weight:700;">${escHtml(props.team || '-')}</span></div>
+      <div style="margin-bottom: 8px;"><strong>Kategori:</strong> ${escHtml(props.category || '-')}</div>
       <div style="margin-bottom: 8px;"><strong>Rentang Tanggal:</strong> <i class="fa-regular fa-calendar"></i> ${formatAgendaDateRange(ev)}</div>
-      <div style="margin-bottom: 8px;"><strong>PIC / Pembuat:</strong> ${props.pic || props.createdBy || '-'}</div>
-      <div style="margin-bottom: 8px;"><strong>Status Saat Ini:</strong> <strong>${currentStatus}</strong></div>
+      <div style="margin-bottom: 8px;"><strong>PIC / Pembuat:</strong> ${escHtml(props.pic || props.createdBy || '-')}</div>
+      <div style="margin-bottom: 8px;"><strong>Status Saat Ini:</strong> <strong>${escHtml(currentStatus)}</strong></div>
       
       ${props.buktiUrl ? `
         <div style="margin-top: 10px; padding: 8px 12px; background: #eff6ff; border-radius: 6px; border: 1px solid #bfdbfe;">
           <strong>Bukti Pekerjaan:</strong> 
-          <a href="${props.buktiUrl}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; font-weight: 700; margin-left: 6px;">
+          <a href="${escHtml(props.buktiUrl)}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; font-weight: 700; margin-left: 6px;">
             <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tautan Bukti Dokumen
           </a>
         </div>
