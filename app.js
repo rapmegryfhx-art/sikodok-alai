@@ -35,14 +35,89 @@ let usersListData = [];
 let teamsListData = [];
 
 const DEFAULT_TEAMS = [
-  { id: "TIM-01", name: "Subbag Umum", iku: "Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor" },
-  { id: "TIM-02", name: "Tim Distribusi", iku: "Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah" },
-  { id: "TIM-03", name: "Tim Produksi", iku: "Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur" },
-  { id: "TIM-04", name: "Tim Sosial", iku: "Meningkatnya Kualitas Data Statistik Kependudukan, Ketenagakerjaan, dan Kesejahteraan Rakyat" },
-  { id: "TIM-05", name: "Tim Nerwilis", iku: "Meningkatnya Kualitas Penyusunan Neraca Wilayah dan Analisis Statistik Daerah" },
-  { id: "TIM-06", name: "Tim IPDS", iku: "Terselenggaranya Pengolahan Data, Diseminasi Publikasi, dan Infrastruktur TI Satker" }
+  { id: "TIM-01", name: "Kepala", iku: "Meningkatnya Kepemimpinan, Koordinasi Strategis, dan Kinerja Organisasi BPS Kabupaten Empat Lawang" },
+  { id: "TIM-02", name: "Umum", iku: "Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor" },
+  { id: "TIM-03", name: "Sosial", iku: "Meningkatnya Kualitas Data Statistik Kependudukan, Ketenagakerjaan, dan Kesejahteraan Rakyat" },
+  { id: "TIM-04", name: "Produksi", iku: "Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur" },
+  { id: "TIM-05", name: "Distribusi", iku: "Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah" },
+  { id: "TIM-06", name: "Nerwilis", iku: "Meningkatnya Kualitas Penyusunan Neraca Wilayah dan Analisis Statistik Daerah" },
+  { id: "TIM-07", name: "SPPBE", iku: "Terselenggaranya Pengolahan Data, Diseminasi Publikasi, dan Infrastruktur TI Satker" },
+  { id: "TIM-08", name: "EPSS", iku: "Meningkatnya Kualitas Evaluasi Penyelenggaraan Statistik Sektoral Daerah" },
+  { id: "TIM-09", name: "Desa Cantik", iku: "Terwujudnya Pembinaan Statistik Sektoral Desa/Kelurahan Cinta Statistik" },
+  { id: "TIM-10", name: "Pojok Statistik", iku: "Meningkatnya Layanan Edukasi dan Konsultasi Statistik melalui Pojok Statistik" },
+  { id: "TIM-11", name: "SAKIP", iku: "Terwujudnya Sistem Akuntabilitas Kinerja Instansi Pemerintah yang Berkualitas" },
+  { id: "TIM-12", name: "ZI/RB", iku: "Terwujudnya Pembangunan Zona Integritas menuju WBK/WBBM dan Reformasi Birokrasi" },
+  { id: "TIM-13", name: "Humas", iku: "Meningkatnya Kualitas Kehumasan, Diseminasi Informasi, dan Literasi Statistik Publik" }
 ];
 teamsListData = DEFAULT_TEAMS.map(t => ({ ...t }));
+
+const STANDARD_TEAM_ORDER = DEFAULT_TEAMS.map(t => t.name);
+const LEGACY_TEAM_ALIAS_MAP = {
+  "subbag umum": "umum",
+  "tim distribusi": "distribusi",
+  "tim produksi": "produksi",
+  "tim sosial": "sosial",
+  "tim nerwilis": "nerwilis",
+  "tim ipds": "sppbe",
+  "kepala bps": "kepala"
+};
+
+function normalizeTeamFilterKey(teamName) {
+  const raw = String(teamName || '').trim().toLowerCase();
+  return LEGACY_TEAM_ALIAS_MAP[raw] || raw;
+}
+
+function isTeamMatchFilter(eventTeam, selectedFilter) {
+  if (!selectedFilter || selectedFilter === 'ALL') return true;
+  const evNorm = normalizeTeamFilterKey(eventTeam || 'Semua Tim');
+  if (!evNorm || evNorm === 'semua tim') return true;
+  return evNorm === normalizeTeamFilterKey(selectedFilter);
+}
+
+function sortNamesByStandardOrder(names) {
+  const orderMap = new Map(STANDARD_TEAM_ORDER.map((n, idx) => [n.toLowerCase(), idx]));
+  return [...names].sort((a, b) => {
+    const ia = orderMap.has(String(a).toLowerCase()) ? orderMap.get(String(a).toLowerCase()) : 9999;
+    const ib = orderMap.has(String(b).toLowerCase()) ? orderMap.get(String(b).toLowerCase()) : 9999;
+    if (ia !== ib) return ia - ib;
+    return 0;
+  });
+}
+
+function sortHierarchyObjByStandardOrder(obj) {
+  if (!obj || typeof obj !== 'object') return {};
+  const sorted = {};
+  sortNamesByStandardOrder(Object.keys(obj)).forEach(k => {
+    sorted[k] = obj[k];
+  });
+  return sorted;
+}
+
+function sortTeamsByStandardOrder(list) {
+  const orderMap = new Map(STANDARD_TEAM_ORDER.map((n, idx) => [n.toLowerCase(), idx]));
+  return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+    const ia = orderMap.has(String((a && a.name) || '').toLowerCase()) ? orderMap.get(String(a.name).toLowerCase()) : 9999;
+    const ib = orderMap.has(String((b && b.name) || '').toLowerCase()) ? orderMap.get(String(b.name).toLowerCase()) : 9999;
+    if (ia !== ib) return ia - ib;
+    return 0;
+  });
+}
+
+function selectOptionMatchingTeam(sel, teamName) {
+  if (!sel || !teamName) return false;
+  const direct = Array.from(sel.options).find(opt => opt.value === teamName);
+  if (direct) {
+    sel.value = direct.value;
+    return true;
+  }
+  const targetNorm = normalizeTeamFilterKey(teamName);
+  const aliasOpt = Array.from(sel.options).find(opt => opt.value !== 'ALL' && normalizeTeamFilterKey(opt.value) === targetNorm);
+  if (aliasOpt) {
+    sel.value = aliasOpt.value;
+    return true;
+  }
+  return false;
+}
 
 function formatLocalDateStr(dateObj) {
   const y = dateObj.getFullYear();
@@ -85,6 +160,15 @@ function escHtml(v) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function isSafeHttpUrl(url) {
+  const s = String(url || '').trim();
+  return /^https?:\/\//i.test(s);
+}
+
+function isOnlineGasSession() {
+  return Boolean(gasApiUrl && currentAuthToken && currentAuthToken !== OFFLINE_TOKEN);
 }
 
 function debounce(fn, delay = 200) {
@@ -206,13 +290,49 @@ const SAMPLE_USERS = [
   }
 ];
 
-// Mock / Sample Hierarchy
+// Mock / Sample Hierarchy (13 Kelompok Standar BPS Kab. Empat Lawang)
 const SAMPLE_HIERARCHY = {
-  "Subbag Umum": ["Keuangan", "Kepegawaian", "Rumah Tangga"],
-  "Tim Distribusi": ["Survei Harga", "Pariwisata"],
-  "Tim Produksi": ["Pertanian", "Industri"],
-  "Tim Sosial": ["Susenas", "Sakernas"]
+  "Kepala": ["Kepala"],
+  "Umum": ["Umum", "Kepegawaian", "Keuangan", "Rumah Tangga", "Pengadaan"],
+  "Sosial": ["Statistik Duknaker", "Statistik Kesra", "Statistik Hansos", "DTSEN"],
+  "Produksi": ["Statistik Hayati", "Statistik Industri dan PEK"],
+  "Distribusi": ["Statistik Harga", "Statistik Keuangan, Teknologi Informasi dan Pariwisata", "Statistik Distribusi / Sensus Ekonomi"],
+  "Nerwilis": ["NWAS", "ALS"],
+  "SPPBE": ["Pengolahan", "DLS"],
+  "EPSS": ["EPSS"],
+  "Desa Cantik": ["Desa Cantik"],
+  "Pojok Statistik": ["Pojok Statistik"],
+  "SAKIP": ["SAKIP"],
+  "ZI/RB": ["ZI/RB"],
+  "Humas": ["Humas"]
 };
+
+let innovationsListData = [];
+let currentInnovationCategory = 'ALL';
+let linkViewMode = localStorage.getItem('SIKODOK_LINK_VIEW_MODE') || 'thumb';
+let innovationViewMode = localStorage.getItem('SIKODOK_INOV_VIEW_MODE') || 'thumb';
+let selectedInnovationForDelete = null;
+
+const SAMPLE_INNOVATIONS = [
+  {
+    id: "INOV-1001",
+    name: "SIKODOK ALAI",
+    url: "https://sikodok-alai.vercel.app",
+    description: "Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instan Berbasis AI BPS Kabupaten Empat Lawang.",
+    category: "Aplikasi & Sistem",
+    creator: "Megry Fatra Humbara, S.ST, M.M.",
+    year: "2026"
+  },
+  {
+    id: "INOV-1002",
+    name: "SANDI-AI",
+    url: "https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec",
+    description: "Asisten Kecerdasan Buatan penyusun draf naskah dinas operasional (Surat Tugas, KAK, Nota Dinas) secara instan.",
+    category: "Otomasi & AI",
+    creator: "Tim Inovasi BPS Kab. Empat Lawang",
+    year: "2026"
+  }
+];
 
 // Mock / Sample Events (Lengkap Seluruh Kegiatan November 2026 Sesuai Screenshot SPARK BPS)
 const SAMPLE_EVENTS = [
@@ -576,7 +696,7 @@ const SAMPLE_EVENTS = [
 ];
 
 const SAMPLE_LINKS = {
-  "Subbag Umum_Keuangan": [
+  "Umum_Keuangan": [
     {
       name: "Aplikasi SAKTI Kemenkeu",
       url: "https://sakti.kemenkeu.go.id",
@@ -592,7 +712,7 @@ const SAMPLE_LINKS = {
       hasCredentials: false
     }
   ],
-  "Subbag Umum_Kepegawaian": [
+  "Umum_Kepegawaian": [
     {
       name: "Simpeg BPS",
       url: "https://simpeg.bps.go.id",
@@ -635,8 +755,77 @@ function canManageAgendaEvent(ev) {
 // INITIALIZATION & SESSION CHECK
 // ========================================================
 let lastAutoVisibilitySyncAt = 0;
+let sidebarAutoHideTimer = null;
+
+function syncSidebarPinButtonUI() {
+  const isAutoHide = document.body.classList.contains('sidebar-autohide');
+  const pinText = document.getElementById('sidebarPinText');
+  const pinBtn = document.getElementById('btnToggleSidebarPin');
+  if (pinText) pinText.innerText = isAutoHide ? 'Auto-Hide' : 'Terkunci';
+  if (pinBtn) pinBtn.classList.toggle('is-pinned', !isAutoHide);
+}
+
+function toggleSidebarAutoHide() {
+  const sideEl = document.getElementById('sidebarContainer');
+  if (window.innerWidth <= 900 && sideEl) {
+    sideEl.classList.toggle('sidebar-mobile-open');
+    return;
+  }
+  const willAutoHide = !document.body.classList.contains('sidebar-autohide');
+  document.body.classList.toggle('sidebar-autohide', willAutoHide);
+  if (sideEl) {
+    sideEl.classList.remove('sidebar-peek-open');
+  }
+  try {
+    localStorage.setItem('SIKODOK_SIDEBAR_AUTOHIDE', willAutoHide ? '1' : '0');
+  } catch (e) { }
+  syncSidebarPinButtonUI();
+}
+
+function initSidebarAutoHide() {
+  const sideEl = document.getElementById('sidebarContainer');
+  let stored = '1';
+  try {
+    const raw = localStorage.getItem('SIKODOK_SIDEBAR_AUTOHIDE');
+    if (raw === '0' || raw === '1') stored = raw;
+  } catch (e) { }
+
+  if (stored === '1') {
+    document.body.classList.add('sidebar-autohide');
+  } else {
+    document.body.classList.remove('sidebar-autohide');
+  }
+  syncSidebarPinButtonUI();
+
+  if (sideEl) {
+    sideEl.addEventListener('mouseenter', () => {
+      if (sidebarAutoHideTimer) clearTimeout(sidebarAutoHideTimer);
+      if (document.body.classList.contains('sidebar-autohide')) {
+        sideEl.classList.add('sidebar-peek-open');
+      }
+    });
+    sideEl.addEventListener('mouseleave', () => {
+      if (sidebarAutoHideTimer) clearTimeout(sidebarAutoHideTimer);
+      if (document.body.classList.contains('sidebar-autohide')) {
+        sidebarAutoHideTimer = setTimeout(() => {
+          sideEl.classList.remove('sidebar-peek-open');
+        }, 160);
+      }
+    });
+  }
+
+  document.addEventListener('mousemove', (e) => {
+    if (!sideEl || window.innerWidth <= 900) return;
+    if (!document.body.classList.contains('sidebar-autohide')) return;
+    if (e.clientX <= 16) {
+      if (sidebarAutoHideTimer) clearTimeout(sidebarAutoHideTimer);
+      sideEl.classList.add('sidebar-peek-open');
+    }
+  });
+}
 
 window.addEventListener('DOMContentLoaded', () => {
+  initSidebarAutoHide();
   checkAuthSession();
 
   // Setup Keyboard Shortcut ESC untuk tutup modal (hanya jika sudah login)
@@ -1700,9 +1889,9 @@ function applyUserPermissions() {
   const addAgendaTeam = document.getElementById('agendaTeam');
 
   if (role !== 'Admin' && team !== 'Semua Tim') {
-    if (dafTeamFilter && dafTeamFilter.querySelector(`option[value="${team}"]`)) dafTeamFilter.value = team;
-    if (capTeamFilter && capTeamFilter.querySelector(`option[value="${team}"]`)) capTeamFilter.value = team;
-    if (addAgendaTeam && addAgendaTeam.querySelector(`option[value="${team}"]`)) addAgendaTeam.value = team;
+    selectOptionMatchingTeam(dafTeamFilter, team);
+    selectOptionMatchingTeam(capTeamFilter, team);
+    selectOptionMatchingTeam(addAgendaTeam, team);
   } else {
     if (dafTeamFilter) dafTeamFilter.value = 'ALL';
     if (capTeamFilter) capTeamFilter.value = 'ALL';
@@ -1727,12 +1916,14 @@ function switchMainModule(moduleName) {
     sessionStorage.setItem('SIKODOK_ACTIVE_SUBVIEW', 'dashboard');
   }
 
-  // Update Top Nav Buttons
+  // Update Top Nav Buttons & Sidebar Beranda
   document.querySelectorAll('.top-main-menu-btn').forEach(btn => btn.classList.remove('active'));
+  const sideBeranda = document.getElementById('sideBtnBeranda');
+  if (sideBeranda) sideBeranda.classList.remove('active');
 
   const bAgenda = document.getElementById('topBtnAgenda');
   const bDirektori = document.getElementById('topBtnDirektori');
-  const bBeranda = document.getElementById('topBtnBeranda');
+  const bInnovation = document.getElementById('topBtnInnovationPool');
 
   const breadcrumb = document.getElementById('topNavBreadcrumb');
   const moduleTitle = document.getElementById('sidebarActiveModuleName');
@@ -1740,17 +1931,20 @@ function switchMainModule(moduleName) {
 
   const subAgendaGroup = document.getElementById('subMenuAgendaGroup');
   const subLinkGroup = document.getElementById('subMenuLinkGroup');
+  const subInovGroup = document.getElementById('subMenuInnovationGroup');
 
   // Hide all view panels
   document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+  if (subAgendaGroup) subAgendaGroup.style.display = 'none';
+  if (subLinkGroup) subLinkGroup.style.display = 'none';
+  if (subInovGroup) subInovGroup.style.display = 'none';
 
   if (moduleName === 'agenda') {
     if (bAgenda) bAgenda.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-calendar-days text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>';
     if (moduleTitle) moduleTitle.innerText = 'Agenda Kegiatan';
-    if (subMenuBadge) subMenuBadge.innerText = '4 Sub-Menu';
+    if (subMenuBadge) subMenuBadge.innerText = '3 Sub-Menu';
     if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
-    if (subLinkGroup) subLinkGroup.style.display = 'none';
 
     // Tampilkan sub-view Dashboard Agenda
     const view = document.getElementById('viewAgenda');
@@ -1762,19 +1956,32 @@ function switchMainModule(moduleName) {
     if (bDirektori) bDirektori.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-link text-gold"></i> <span>Direktori Link Aplikasi &gt; <b>Pusat Tautan Satker</b></span>';
     if (moduleTitle) moduleTitle.innerText = 'Direktori Link';
-    if (subMenuBadge) subMenuBadge.innerText = `${teamsListData.length} Tim`;
-    if (subAgendaGroup) subAgendaGroup.style.display = 'none';
+    const tabCount = Object.keys(hierarchyData || {}).length;
+    if (subMenuBadge) subMenuBadge.innerText = `${tabCount} Kelompok`;
     if (subLinkGroup) subLinkGroup.style.display = 'flex';
+    syncSidebarDirectoryLinks();
+    updateViewModeToggleUI('link');
 
     const view = document.getElementById('viewDirektori');
     if (view) view.classList.add('active');
+    renderPortalCategoryPills();
+  } else if (moduleName === 'innovation') {
+    if (bInnovation) bInnovation.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-lightbulb text-gold"></i> <span>Innovation Pool &gt; <b>Galeri Inovasi Pegawai BPS Empat Lawang</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'Innovation Pool';
+    if (subMenuBadge) subMenuBadge.innerText = '4 Kategori';
+    if (subInovGroup) subInovGroup.style.display = 'flex';
+    updateViewModeToggleUI('innovation');
+
+    const view = document.getElementById('viewInnovationPool');
+    if (view) view.classList.add('active');
+    loadInnovations();
   } else if (moduleName === 'beranda') {
-    if (bBeranda) bBeranda.classList.add('active');
+    if (sideBeranda) sideBeranda.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-house text-gold"></i> <span>Beranda Eksekutif &gt; <b>SIKODOK ALAI BPS</b></span>';
     if (moduleTitle) moduleTitle.innerText = 'Beranda Eksekutif';
     if (subMenuBadge) subMenuBadge.innerText = 'Ringkasan';
     if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
-    if (subLinkGroup) subLinkGroup.style.display = 'none';
 
     const view = document.getElementById('viewBeranda');
     if (view) view.classList.add('active');
@@ -1877,9 +2084,157 @@ window.addEventListener('click', (e) => {
 });
 
 // ========================================================
-// RENDER CAPAIAN TARGET BULANAN & MONITORING BUKTI DUKUNG
+// RENDER CAPAIAN TARGET BULANAN & MODAL FORMAT KIPAPP
 // ========================================================
+const INDO_SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+const KIPAPP_IKI_MAP = {
+  "Kepala": "Persentase pencapaian target kinerja utama pimpinan & tata kelola organisasi 100%",
+  "Umum": "Persentase ketercapaian akuntabilitas administrasi keuangan dan tata usaha 100%",
+  "Sosial": "Persentase ketepatan waktu pendataan dan supervisi statistik sosial 100%",
+  "Produksi": "Persentase ketepatan waktu dan kelengkapan data statistik pertanian & industri 100%",
+  "Distribusi": "Persentase ketepatan waktu dan akurasi data statistik distribusi & pariwisata 100%",
+  "Nerwilis": "Persentase ketepatan waktu penyusunan neraca wilayah dan analisis statistik 100%",
+  "SPPBE": "Persentase kesiapan infrastruktur TI, pengolahan, dan diseminasi publikasi 100%",
+  "EPSS": "Persentase pembinaan dan evaluasi penyelenggaraan statistik sektoral 100%",
+  "Desa Cantik": "Persentase pembinaan statistik sektoral Desa Cantik tepat waktu 100%",
+  "Pojok Statistik": "Persentase layanan konsultasi dan edukasi Pojok Statistik terlaksana 100%",
+  "SAKIP": "Persentase pemenuhan dokumen dan pelaporan akuntabilitas kinerja (SAKIP) 100%",
+  "ZI/RB": "Persentase pemenuhan rencana aksi Pembangunan Zona Integritas & RB 100%",
+  "Humas": "Persentase publikasi, rilis media, dan diseminasi informasi kehumasan 100%",
+  "Tim Distribusi": "Persentase ketepatan waktu dan akurasi data statistik distribusi & pariwisata 100%",
+  "Tim Produksi": "Persentase ketepatan waktu dan kelengkapan data statistik pertanian & industri 100%",
+  "Subbag Umum": "Persentase ketercapaian akuntabilitas administrasi keuangan dan tata usaha 100%",
+  "Tim Sosial": "Persentase ketepatan waktu pendataan dan supervisi statistik sosial 100%",
+  "Tim Nerwilis": "Persentase ketepatan waktu penyusunan neraca wilayah dan analisis statistik 100%",
+  "Tim IPDS": "Persentase kesiapan infrastruktur TI, pengolahan, dan diseminasi publikasi 100%",
+  "Semua Tim": "Persentase petugas dan kegiatan yang terlaksana/terawasi 100%"
+};
+
+function getDefaultProgresByStatus(status) {
+  if (status === 'Completed') return 100;
+  if (status === 'In Progress') return 50;
+  return 0;
+}
+
+function getEventProgres(ev) {
+  const props = (ev && ev.extendedProps) || {};
+  if (props.progres !== undefined && props.progres !== null && String(props.progres).trim() !== '') {
+    const n = parseInt(props.progres, 10);
+    if (!isNaN(n)) return Math.max(0, Math.min(100, n));
+  }
+  return getDefaultProgresByStatus(props.status || 'Pending');
+}
+
+function getStatusFromProgres(progres) {
+  const p = parseInt(progres, 10);
+  if (isNaN(p) || p <= 0) return 'Pending';
+  if (p >= 100) return 'Completed';
+  return 'In Progress';
+}
+
+function getSkpPeriodFromDate(dateStr) {
+  const dt = parseDateStr(dateStr || getTodayDateStr());
+  const year = dt.getFullYear();
+  const m = dt.getMonth() + 1;
+  if (m <= 3) {
+    return { year, quarter: 1, shortQuarter: 'Triwulan I', rangeText: '1 Januari - 31 Maret', fullLabel: '1 Januari - 31 Maret (Triwulan I)' };
+  }
+  if (m <= 6) {
+    return { year, quarter: 2, shortQuarter: 'Triwulan II', rangeText: '1 April - 30 Juni', fullLabel: '1 April - 30 Juni (Triwulan II)' };
+  }
+  if (m <= 9) {
+    return { year, quarter: 3, shortQuarter: 'Triwulan III', rangeText: '1 Juli - 30 September', fullLabel: '1 Juli - 30 September (Triwulan III)' };
+  }
+  return { year, quarter: 4, shortQuarter: 'Triwulan IV', rangeText: '1 Oktober - 31 Desember', fullLabel: '1 Oktober - 31 Desember (Triwulan IV)' };
+}
+
+function formatIndoShortDate(dateStr) {
+  if (!dateStr) return '-';
+  const dt = parseDateStr(dateStr);
+  return `${dt.getDate()} ${INDO_SHORT_MONTHS[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+function formatKipAppDateDisplay(ev) {
+  const props = (ev && ev.extendedProps) || {};
+  const s = getEventStartDate(ev);
+  const e = getEventEndDate(ev) || s;
+  const isPeriod = Boolean(props.useDatePeriod) || (Boolean(s && e) && s !== e);
+  const dateText = (!s)
+    ? '-'
+    : (isPeriod && s !== e ? `${formatIndoShortDate(s)} s.d. ${formatIndoShortDate(e)}` : formatIndoShortDate(s));
+  const hasTime = Boolean(props.useTime && (props.jamMulai || props.jamSelesai));
+  const timeText = hasTime ? `${props.jamMulai || '08:00'} - ${props.jamSelesai || '16:00'}` : '';
+  return { dateText, isPeriod, timeText, startDate: s, endDate: e };
+}
+
+function resolvePegawaiLabel(picStr) {
+  const raw = String(picStr || '').trim();
+  if (!raw) return '-';
+  const low = raw.toLowerCase();
+  if (Array.isArray(RAW_EMPLOYEE_LIST)) {
+    const found = RAW_EMPLOYEE_LIST.find(emp =>
+      emp.nip === raw ||
+      emp.name.toLowerCase() === low ||
+      low.includes(emp.name.split(',')[0].trim().toLowerCase())
+    );
+    if (found) return `[${found.nip}] ${found.name}`;
+  }
+  return raw;
+}
+
+function syncCapaianYearFilterOptions() {
+  const yrSel = document.getElementById('filterCapaianTahun');
+  if (!yrSel) return;
+  const prev = yrSel.value;
+  const years = new Set([String(new Date().getFullYear()), '2025', '2026', '2027']);
+  calendarEventsData.forEach(ev => {
+    const s = getEventStartDate(ev);
+    if (s && /^\d{4}/.test(s)) years.add(s.slice(0, 4));
+  });
+  const sorted = Array.from(years).sort();
+  let html = '<option value="ALL">Semua Tahun</option>';
+  sorted.forEach(y => { html += `<option value="${y}">${y}</option>`; });
+  yrSel.innerHTML = html;
+  if (prev && yrSel.querySelector(`option[value="${CSS.escape(prev)}"]`)) {
+    yrSel.value = prev;
+  }
+}
+
+function doesEventMatchCapaianPeriodFilter(ev, filterBulan, filterTahun) {
+  if (filterBulan === 'ALL' && filterTahun === 'ALL') return true;
+  const s = getEventStartDate(ev);
+  if (!s) return false;
+  const e = getEventEndDate(ev) || s;
+
+  if (filterTahun !== 'ALL' && filterBulan !== 'ALL') {
+    const y = parseInt(filterTahun, 10);
+    const m = parseInt(filterBulan, 10);
+    const lastDay = new Date(y, m, 0).getDate();
+    const rStart = `${y}-${String(m).padStart(2, '0')}-01`;
+    const rEnd = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    return doesEventOverlapRange(ev, rStart, rEnd);
+  }
+  if (filterTahun !== 'ALL') {
+    return doesEventOverlapRange(ev, `${filterTahun}-01-01`, `${filterTahun}-12-31`);
+  }
+  // Hanya bulan tertentu (semua tahun)
+  const targetM = parseInt(filterBulan, 10);
+  const sDt = parseDateStr(s);
+  const eDt = parseDateStr(e);
+  const years = new Set([sDt.getFullYear(), eDt.getFullYear(), new Date().getFullYear()]);
+  for (const y of years) {
+    const lastDay = new Date(y, targetM, 0).getDate();
+    const rStart = `${y}-${String(targetM).padStart(2, '0')}-01`;
+    const rEnd = `${y}-${String(targetM).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    if (doesEventOverlapRange(ev, rStart, rEnd)) return true;
+  }
+  return false;
+}
+
 function renderCapaianTargetBulanan() {
+  syncCapaianYearFilterOptions();
+
   const tbody = document.getElementById('tbodyCapaianMonitoring');
   const elTotal = document.getElementById('capaianTotalTarget');
   const elTercapai = document.getElementById('capaianTercapai');
@@ -1887,23 +2242,32 @@ function renderCapaianTargetBulanan() {
   const elPersen = document.getElementById('capaianPersen');
   const elProgress = document.getElementById('capaianProgressFill');
 
+  const filterBulan = document.getElementById('filterCapaianBulan') ? document.getElementById('filterCapaianBulan').value : 'ALL';
+  const filterTahun = document.getElementById('filterCapaianTahun') ? document.getElementById('filterCapaianTahun').value : 'ALL';
   const filterTim = document.getElementById('filterCapaianTim') ? document.getElementById('filterCapaianTim').value : 'ALL';
   const filterStatus = document.getElementById('filterCapaianStatus') ? document.getElementById('filterCapaianStatus').value : 'ALL';
   const search = (document.getElementById('inputSearchCapaian') ? document.getElementById('inputSearchCapaian').value : '').toLowerCase().trim();
+
+  const periodAndTeamEvents = calendarEventsData.filter(ev => {
+    const props = ev.extendedProps || {};
+    if ((props.category || '') === 'Hari Libur Nasional') return false;
+    const team = props.team || 'Semua Tim';
+    const matchTim = isTeamMatchFilter(team, filterTim);
+    return matchTim && doesEventMatchCapaianPeriodFilter(ev, filterBulan, filterTahun);
+  });
 
   let total = 0;
   let tercapai = 0;
   let belum = 0;
 
-  calendarEventsData.forEach(ev => {
-    const props = ev.extendedProps || {};
-    const st = props.status || 'Pending';
+  periodAndTeamEvents.forEach(ev => {
+    const prog = getEventProgres(ev);
     total++;
-    if (st === 'Completed') tercapai++;
+    if (prog >= 100) tercapai++;
     else belum++;
   });
 
-  const persenVal = total > 0 ? ((tercapai / total) * 100).toFixed(1) : 0;
+  const persenVal = total > 0 ? ((tercapai / total) * 100).toFixed(1) : '0.0';
 
   if (elTotal) elTotal.innerText = total;
   if (elTercapai) elTercapai.innerText = tercapai;
@@ -1913,79 +2277,151 @@ function renderCapaianTargetBulanan() {
 
   if (!tbody) return;
 
-  let filtered = calendarEventsData.filter(ev => {
+  const filtered = periodAndTeamEvents.filter(ev => {
     const props = ev.extendedProps || {};
     const title = (ev.title || '').toLowerCase();
+    const deskripsi = (props.deskripsiKegiatan || '').toLowerCase();
     const pic = (props.pic || '').toLowerCase();
     const team = (props.team || 'Semua Tim');
+    const rk = (props.rencanaKinerja || KIPAPP_IKU_MAP[team] || '').toLowerCase();
+    const cap = (props.capaian || '').toLowerCase();
     const st = props.status || 'Pending';
 
-    const matchSearch = !search || title.includes(search) || pic.includes(search) || team.toLowerCase().includes(search);
-    const matchTim = (filterTim === 'ALL') || (team === filterTim || team === 'Semua Tim');
+    const matchSearch = !search ||
+      title.includes(search) ||
+      deskripsi.includes(search) ||
+      pic.includes(search) ||
+      team.toLowerCase().includes(search) ||
+      rk.includes(search) ||
+      cap.includes(search);
     const matchStatus = (filterStatus === 'ALL') || (st === filterStatus);
 
-    return matchSearch && matchTim && matchStatus;
+    return matchSearch && matchStatus;
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #94a3b8; padding: 24px;">Tidak ada agenda yang sesuai filter.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: #94a3b8; padding: 28px;">Tidak ada capaian kegiatan pada periode / filter yang dipilih.</td></tr>';
     return;
   }
 
   let html = '';
   filtered.forEach((ev, idx) => {
     const props = ev.extendedProps || {};
-    const st = props.status || 'Pending';
-    const isCompleted = (st === 'Completed');
+    const team = props.team || 'Semua Tim';
+    const progresVal = getEventProgres(ev);
     const buktiUrl = props.buktiUrl || '';
     const isPrivat = isPrivateSifat(props.sifat);
     const canManage = canManageAgendaEvent(ev);
-
-    const statusBadge = isCompleted
-      ? '<span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Tercapai</span>'
-      : (st === 'In Progress'
-        ? '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Berjalan</span>'
-        : '<span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Belum Tercapai</span>');
+    const skpInfo = getSkpPeriodFromDate(getEventStartDate(ev));
+    const dateInfo = formatKipAppDateDisplay(ev);
+    const rkText = props.rencanaKinerja || KIPAPP_IKU_MAP[team] || `Pelaksanaan Rencana Kerja ${team}`;
+    const ikiText = props.ikiRencanaKinerja || KIPAPP_IKI_MAP[team] || 'Persentase penyelesaian kegiatan 100%';
+    const capaianText = props.capaian || '';
+    const masukSkp = props.masukSkp !== undefined ? Boolean(props.masukSkp) : (progresVal >= 100);
+    const pegLabel = resolvePegawaiLabel(props.pic || props.createdBy || '-');
 
     const safeBukti = escHtml(buktiUrl);
     const safeTitle = escHtml(ev.title);
-    const safeTeam = escHtml(props.team || 'Semua Tim');
-    const safePic = escHtml(props.pic || '-');
+    const safeDesk = escHtml(props.deskripsiKegiatan || '');
+    const safeTeam = escHtml(team);
+    const safePeg = escHtml(pegLabel);
+    const safeRk = escHtml(rkText);
+    const safeIki = escHtml(ikiText);
+    const safeCap = escHtml(capaianText);
     const safeId = escHtml(ev.id);
-    const jsId = String(ev.id).replace(/'/g, "\\'");
+    const jsId = String(ev.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
+    const barColor = progresVal >= 100 ? '#65a30d' : (progresVal > 0 ? '#d97706' : '#dc2626');
+    const progCheck = progresVal >= 100
+      ? '<i class="fa-solid fa-circle-check" style="color:#65a30d;" title="Selesai 100%"></i>'
+      : '';
+
+    const safeHrefValid = isSafeHttpUrl(buktiUrl);
     const buktiView = buktiUrl
-      ? `<a href="${safeBukti}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${safeBukti}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Bukti 🔗</a>`
-      : '<span style="color: #94a3b8; font-size: 11px;">Belum Ada Bukti</span>';
+      ? (safeHrefValid
+        ? `<a href="${safeBukti}" target="_blank" rel="noopener noreferrer" class="link-bukti-view" title="${safeBukti}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Data Dukung</a>`
+        : `<span style="color:#dc2626; font-size:11px;">URL tidak valid</span>`)
+      : '<span style="color: #94a3b8; font-size: 11px;">Belum ada link</span>';
 
     html += `
       <tr>
         <td style="font-weight: 700; color: #64748b; text-align: center;">${idx + 1}</td>
         <td>
-          <strong style="color: #0f172a; font-size: 13px;">${safeTitle}</strong>
-          ${isPrivat ? '<span class="badge badge-warning" style="margin-left: 6px;"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
+          <div style="font-weight: 700; color: #0f172a; line-height: 1.3;">${safePeg}</div>
+          <div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap;">
+            <span class="today-team-tag">${safeTeam}</span>
+            ${isPrivat ? '<span class="badge badge-warning"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
+          </div>
         </td>
         <td>
-          <span class="today-team-tag">${safeTeam}</span>
-          <small style="display: block; color: #64748b; margin-top: 2px;">${safePic}</small>
+          <div style="font-weight: 800; color: #0f172a;">${skpInfo.year}</div>
+          <span class="kipapp-table-skp-pill" title="${escHtml(skpInfo.fullLabel)}">${escHtml(skpInfo.shortQuarter)}</span>
+          <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">${escHtml(skpInfo.rangeText)}</div>
         </td>
-        <td style="font-size: 12px; font-weight: 600;">${formatAgendaDateRange(ev)}</td>
-        <td>${statusBadge}</td>
+        <td>
+          <div style="font-weight: 600; color: #1e293b; line-height: 1.35;">${safeRk}</div>
+          <div class="kipapp-table-iki-box"><strong>IKI:</strong> ${safeIki}</div>
+        </td>
+        <td>
+          <div style="font-weight: 700; color: #0f172a; line-height: 1.35;">${escHtml(dateInfo.dateText)}</div>
+          <div style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">
+            ${dateInfo.isPeriod ? '<span class="badge badge-info" style="font-size:10px; padding:2px 6px;">Periode</span>' : '<span class="badge badge-secondary" style="font-size:10px; padding:2px 6px; background:#f1f5f9; color:#475569;">Harian</span>'}
+            ${dateInfo.timeText ? `<span style="font-size:10.5px; color:#0369a1; font-weight:700;"><i class="fa-regular fa-clock"></i> ${escHtml(dateInfo.timeText)}</span>` : ''}
+          </div>
+        </td>
+        <td>
+          <strong style="color: #0f172a; line-height: 1.35; display: block;">${safeTitle}</strong>
+          ${safeDesk && safeDesk !== safeTitle ? `<small style="color: #475569; display: block; margin-top: 3px;">${safeDesk}</small>` : ''}
+        </td>
+        <td>
+          <div class="kipapp-table-progres-wrap">
+            <div class="kipapp-table-progres-top">
+              <span style="color:${barColor};">${progresVal}%</span>
+              ${progCheck}
+            </div>
+            <div class="kipapp-table-progres-track">
+              <div class="kipapp-table-progres-fill" style="width:${progresVal}%; background:${barColor};"></div>
+            </div>
+          </div>
+        </td>
+        <td>
+          ${safeCap
+            ? `<div style="color:#1e293b; line-height:1.35;">${safeCap}</div>`
+            : `<span style="color:#94a3b8; font-style:italic; font-size:11px;">Belum diisi</span>`}
+        </td>
         <td>
           ${canManage ? `
-            <div class="bukti-dukung-input-wrap">
-              <input type="url" id="inputBukti_${safeId}" class="bukti-dukung-input" placeholder="https://drive.google.com/..." value="${safeBukti}">
+            <div class="bukti-dukung-input-wrap" style="margin-bottom: 4px;">
+              <input type="url" id="inputBukti_${safeId}" class="bukti-dukung-input" style="min-width: 130px;" placeholder="Link Data Dukung..." value="${safeBukti}">
               <button type="button" class="btn-simpan-bukti" onclick="simpanBuktiDukung('${jsId}', 'inputBukti_${jsId}')">
-                <i class="fa-solid fa-floppy-disk"></i> Simpan
+                <i class="fa-solid fa-floppy-disk"></i>
               </button>
             </div>
-          ` : '<span style="color: #94a3b8; font-size: 11px;"><i class="fa-solid fa-lock"></i> Hanya Admin / Ketua Tim</span>'}
+          ` : ''}
+          <div>${buktiView}</div>
         </td>
-        <td>${buktiView}</td>
         <td style="text-align: center;">
-          <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px;" onclick="bukaDetailAgenda('${jsId}')">
-            <i class="fa-solid fa-eye"></i> Detail
-          </button>
+          <label class="kipapp-skp-toggle-label" title="${canManage ? 'Tandai masuk capaian SKP' : 'Hanya Admin / Ketua Tim / Pemilik'}">
+            <input type="checkbox" ${masukSkp ? 'checked' : ''} ${canManage ? '' : 'disabled'} onchange="toggleMasukSkpInline('${jsId}', this.checked, this)">
+            <span>${masukSkp ? 'Ya' : 'Tidak'}</span>
+          </label>
+        </td>
+        <td style="text-align: center;">
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: stretch;">
+            ${canManage ? `
+              <button type="button" class="btn btn-emerald" style="padding: 4px 8px; font-size: 11px; justify-content: center;" onclick="bukaModalCapaianKipApp('${jsId}')" title="Isi / Edit Capaian format KIPApp">
+                <i class="fa-solid fa-pen-to-square"></i> Isi/Edit
+              </button>
+            ` : ''}
+            <div style="display: flex; gap: 4px;">
+              <button type="button" class="btn btn-outline" style="flex:1; padding: 4px 6px; font-size: 11px; justify-content: center;" onclick="salinRowKipApp('${jsId}')" title="Salin format isian KIPApp">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+              <button type="button" class="btn btn-outline" style="flex:1; padding: 4px 6px; font-size: 11px; justify-content: center;" onclick="bukaDetailAgenda('${jsId}')" title="Lihat Detail Agenda">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
         </td>
       </tr>
     `;
@@ -1994,18 +2430,540 @@ function renderCapaianTargetBulanan() {
   tbody.innerHTML = html;
 }
 
+async function toggleMasukSkpInline(agendaId, checked, chkEl) {
+  const targetEv = calendarEventsData.find(e => String(e.id) === String(agendaId));
+  if (targetEv && !canManageAgendaEvent(targetEv)) {
+    if (chkEl) chkEl.checked = !checked;
+    showToast('Anda tidak berhak mengubah status SKP agenda ini.', 'error');
+    return;
+  }
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('updateAgendaCapaian', { taskId: agendaId, masukSkp: checked });
+    if (res && res.success) {
+      if (targetEv) {
+        if (!targetEv.extendedProps) targetEv.extendedProps = {};
+        targetEv.extendedProps.masukSkp = checked;
+      }
+      refreshAgendaViews();
+      showToast(checked ? 'Ditandai masuk ke capaian SKP.' : 'Dikeluarkan dari capaian SKP.', 'success');
+    } else {
+      if (chkEl) chkEl.checked = !checked;
+      showToast((res && res.message) || 'Gagal memperbarui status SKP.', 'error');
+    }
+  } else {
+    if (targetEv) {
+      if (!targetEv.extendedProps) targetEv.extendedProps = {};
+      targetEv.extendedProps.masukSkp = checked;
+    }
+    refreshAgendaViews();
+    showToast(checked ? 'Ditandai masuk ke capaian SKP.' : 'Dikeluarkan dari capaian SKP.', 'success');
+  }
+}
+
+function populateKipAppPegawaiDropdown(selectedPic) {
+  const sel = document.getElementById('kipappPegawaiSelect');
+  if (!sel) return;
+  let html = '';
+  const seen = new Set();
+
+  if (Array.isArray(RAW_EMPLOYEE_LIST)) {
+    RAW_EMPLOYEE_LIST.forEach(emp => {
+      const label = `[${emp.nip}] ${emp.name}`;
+      seen.add(emp.name.toLowerCase());
+      html += `<option value="${escHtml(emp.name)}">${escHtml(label)}</option>`;
+    });
+  }
+
+  if (currentAuthUser) {
+    const myName = currentAuthUser.fullName || currentAuthUser.username;
+    const myEmail = currentAuthUser.email || myName;
+    if (!seen.has(myName.toLowerCase())) {
+      html = `<option value="${escHtml(myEmail)}">[${escHtml(currentAuthUser.username)}] ${escHtml(myName)}</option>` + html;
+    }
+  }
+
+  const cleanPic = String(selectedPic || '').trim();
+  if (cleanPic && !Array.from(RAW_EMPLOYEE_LIST || []).some(e => e.name.toLowerCase() === cleanPic.toLowerCase())) {
+    html = `<option value="${escHtml(cleanPic)}">${escHtml(resolvePegawaiLabel(cleanPic))}</option>` + html;
+  }
+
+  sel.innerHTML = html;
+
+  if (cleanPic) {
+    const matchEmp = (RAW_EMPLOYEE_LIST || []).find(emp =>
+      emp.name.toLowerCase() === cleanPic.toLowerCase() ||
+      cleanPic.toLowerCase().includes(emp.name.split(',')[0].trim().toLowerCase()) ||
+      emp.nip === cleanPic
+    );
+    sel.value = matchEmp ? matchEmp.name : cleanPic;
+  } else if (currentAuthUser) {
+    const myName = (currentAuthUser.fullName || '').toLowerCase();
+    const matchMe = (RAW_EMPLOYEE_LIST || []).find(emp => myName && emp.name.toLowerCase().includes(myName.split(',')[0].trim()));
+    if (matchMe) sel.value = matchMe.name;
+  }
+}
+
+function populateKipAppRencanaOptions(teamName, currentRkValue) {
+  const sel = document.getElementById('kipappRencanaSelect');
+  const customInput = document.getElementById('kipappRencanaCustom');
+  if (!sel) return;
+
+  const opts = [];
+  if (teamName && KIPAPP_IKU_MAP[teamName]) {
+    opts.push(KIPAPP_IKU_MAP[teamName]);
+  }
+  teamsListData.forEach(t => {
+    const text = t.iku || KIPAPP_IKU_MAP[t.name] || '';
+    if (text && !opts.includes(text)) opts.push(text);
+  });
+  Object.values(KIPAPP_IKU_MAP).forEach(text => {
+    if (text && !opts.includes(text)) opts.push(text);
+  });
+
+  let html = '';
+  opts.forEach(text => {
+    html += `<option value="${escHtml(text)}">${escHtml(text)}</option>`;
+  });
+  html += '<option value="__CUSTOM__">-- Tulis Rencana Kinerja Sendiri --</option>';
+  sel.innerHTML = html;
+
+  const targetRk = String(currentRkValue || '').trim();
+  if (targetRk) {
+    if (opts.includes(targetRk)) {
+      sel.value = targetRk;
+      if (customInput) customInput.style.display = 'none';
+    } else {
+      sel.value = '__CUSTOM__';
+      if (customInput) {
+        customInput.style.display = 'block';
+        customInput.value = targetRk;
+      }
+    }
+  } else {
+    sel.value = opts[0] || '__CUSTOM__';
+    if (customInput) customInput.style.display = sel.value === '__CUSTOM__' ? 'block' : 'none';
+  }
+}
+
+function onKipAppTeamChange() {
+  const team = document.getElementById('kipappTeamSelect') ? document.getElementById('kipappTeamSelect').value : 'Semua Tim';
+  const sel = document.getElementById('kipappRencanaSelect');
+  const ikiInput = document.getElementById('kipappIkiInput');
+  if (sel && sel.value !== '__CUSTOM__' && KIPAPP_IKU_MAP[team]) {
+    sel.value = KIPAPP_IKU_MAP[team];
+  }
+  if (ikiInput && !ikiInput.dataset.edited) {
+    ikiInput.value = KIPAPP_IKI_MAP[team] || KIPAPP_IKI_MAP['Semua Tim'];
+  }
+}
+
+function onKipAppRencanaSelectChange() {
+  const sel = document.getElementById('kipappRencanaSelect');
+  const customInput = document.getElementById('kipappRencanaCustom');
+  if (!sel || !customInput) return;
+  if (sel.value === '__CUSTOM__') {
+    customInput.style.display = 'block';
+    customInput.focus();
+  } else {
+    customInput.style.display = 'none';
+  }
+}
+
+function toggleKipAppDateMode() {
+  const isPeriod = Boolean(document.getElementById('kipappUseDatePeriod') && document.getElementById('kipappUseDatePeriod').checked);
+  const singleWrap = document.getElementById('kipappSingleDateWrap');
+  const periodWrap = document.getElementById('kipappPeriodDateWrap');
+  const singleInput = document.getElementById('kipappSingleDate');
+  const startInput = document.getElementById('kipappStartDate');
+  const endInput = document.getElementById('kipappEndDate');
+
+  if (isPeriod) {
+    if (singleWrap) singleWrap.style.display = 'none';
+    if (periodWrap) periodWrap.style.display = 'flex';
+    if (startInput && singleInput && singleInput.value) startInput.value = singleInput.value;
+    if (endInput && startInput && (!endInput.value || endInput.value < startInput.value)) {
+      endInput.value = startInput.value;
+    }
+  } else {
+    if (singleWrap) singleWrap.style.display = 'block';
+    if (periodWrap) periodWrap.style.display = 'none';
+    if (singleInput && startInput && startInput.value) singleInput.value = startInput.value;
+  }
+  onKipAppDateChange();
+}
+
+function toggleKipAppTimeMode() {
+  const useTime = Boolean(document.getElementById('kipappUseTime') && document.getElementById('kipappUseTime').checked);
+  const timeWrap = document.getElementById('kipappTimeWrap');
+  if (timeWrap) timeWrap.style.display = useTime ? 'flex' : 'none';
+}
+
+function onKipAppDateChange() {
+  const isPeriod = Boolean(document.getElementById('kipappUseDatePeriod') && document.getElementById('kipappUseDatePeriod').checked);
+  const singleVal = document.getElementById('kipappSingleDate') ? document.getElementById('kipappSingleDate').value : '';
+  const startVal = document.getElementById('kipappStartDate') ? document.getElementById('kipappStartDate').value : '';
+  const activeDate = (isPeriod ? startVal : singleVal) || getTodayDateStr();
+
+  const endInput = document.getElementById('kipappEndDate');
+  if (isPeriod && startVal && endInput) {
+    endInput.min = startVal;
+    if (!endInput.value || endInput.value < startVal) endInput.value = startVal;
+  }
+
+  const skp = getSkpPeriodFromDate(activeDate);
+  const yrEl = document.getElementById('kipappTahunDisplay');
+  const skpEl = document.getElementById('kipappSkpDisplay');
+  if (yrEl) yrEl.innerText = skp.year;
+  if (skpEl) skpEl.innerText = skp.fullLabel;
+}
+
+function updateKipAppProgresBar() {
+  const input = document.getElementById('kipappProgres');
+  const fill = document.getElementById('kipappProgresBarFill');
+  const check = document.getElementById('kipappProgresCheck');
+  if (!input || !fill) return;
+  let val = parseInt(input.value, 10);
+  if (isNaN(val)) val = 0;
+  val = Math.max(0, Math.min(100, val));
+  const color = val >= 100 ? '#65a30d' : (val > 0 ? '#d97706' : '#dc2626');
+  fill.style.width = `${val}%`;
+  fill.style.background = color;
+  if (check) {
+    check.style.display = val >= 100 ? 'inline-block' : 'none';
+    check.style.color = '#65a30d';
+  }
+}
+
+function salinKegiatanKipApp() {
+  const el = document.getElementById('kipappKegiatan');
+  const txt = el ? el.value.trim() : '';
+  if (!txt) {
+    showToast('Isi deskripsi kegiatan terlebih dahulu.', 'warning');
+    return;
+  }
+  salinTeks(txt);
+}
+
+function salinFormatKipAppModal() {
+  const peg = document.getElementById('kipappPegawaiSelect') ? document.getElementById('kipappPegawaiSelect').value : '';
+  const thn = document.getElementById('kipappTahunDisplay') ? document.getElementById('kipappTahunDisplay').innerText : '';
+  const skp = document.getElementById('kipappSkpDisplay') ? document.getElementById('kipappSkpDisplay').innerText : '';
+  const selRk = document.getElementById('kipappRencanaSelect') ? document.getElementById('kipappRencanaSelect').value : '';
+  const custRk = document.getElementById('kipappRencanaCustom') ? document.getElementById('kipappRencanaCustom').value.trim() : '';
+  const rk = selRk === '__CUSTOM__' ? custRk : selRk;
+  const iki = document.getElementById('kipappIkiInput') ? document.getElementById('kipappIkiInput').value.trim() : '';
+  const isPeriod = Boolean(document.getElementById('kipappUseDatePeriod') && document.getElementById('kipappUseDatePeriod').checked);
+  const tgl = isPeriod
+    ? `${document.getElementById('kipappStartDate').value} s.d. ${document.getElementById('kipappEndDate').value}`
+    : document.getElementById('kipappSingleDate').value;
+  const keg = document.getElementById('kipappKegiatan') ? document.getElementById('kipappKegiatan').value.trim() : '';
+  const prog = document.getElementById('kipappProgres') ? document.getElementById('kipappProgres').value : '100';
+  const cap = document.getElementById('kipappCapaian') ? document.getElementById('kipappCapaian').value.trim() : '';
+  const bukti = document.getElementById('kipappDataDukung') ? document.getElementById('kipappDataDukung').value.trim() : '';
+
+  const text = [
+    `Pegawai: ${resolvePegawaiLabel(peg)}`,
+    `Tahun / SKP: ${thn} | ${skp}`,
+    `Rencana Kinerja: ${rk}`,
+    `IKI: ${iki}`,
+    `Tanggal: ${tgl}`,
+    `Kegiatan: ${keg}`,
+    `Progres: ${prog}%`,
+    `Capaian: ${cap}`,
+    `Data Dukung: ${bukti || '-'}`
+  ].join('\n');
+  salinTeks(text);
+}
+
+function salinRowKipApp(taskId) {
+  const ev = calendarEventsData.find(e => String(e.id) === String(taskId));
+  if (!ev) return;
+  const props = ev.extendedProps || {};
+  const team = props.team || 'Semua Tim';
+  const skp = getSkpPeriodFromDate(getEventStartDate(ev));
+  const dInfo = formatKipAppDateDisplay(ev);
+  const text = [
+    `Pegawai: ${resolvePegawaiLabel(props.pic || props.createdBy || '-')}`,
+    `Tahun / SKP: ${skp.year} | ${skp.fullLabel}`,
+    `Rencana Kinerja: ${props.rencanaKinerja || KIPAPP_IKU_MAP[team] || '-'}`,
+    `IKI: ${props.ikiRencanaKinerja || KIPAPP_IKI_MAP[team] || '-'}`,
+    `Tanggal: ${dInfo.dateText}${dInfo.timeText ? ' (' + dInfo.timeText + ')' : ''}`,
+    `Kegiatan: ${ev.title}${props.deskripsiKegiatan && props.deskripsiKegiatan !== ev.title ? ' - ' + props.deskripsiKegiatan : ''}`,
+    `Progres: ${getEventProgres(ev)}%`,
+    `Capaian: ${props.capaian || '-'}`,
+    `Data Dukung: ${props.buktiUrl || '-'}`
+  ].join('\n');
+  salinTeks(text);
+}
+
+function bukaModalCapaianKipApp(taskId) {
+  tutupSemuaModal();
+  const modal = document.getElementById('modalCapaianKipApp');
+  if (!modal) return;
+
+  const isEdit = Boolean(taskId);
+  const ev = isEdit ? calendarEventsData.find(e => String(e.id) === String(taskId)) : null;
+  if (isEdit && !ev) return;
+  if (isEdit && !canManageAgendaEvent(ev)) {
+    showToast('Anda tidak berhak mengubah capaian agenda ini.', 'error');
+    return;
+  }
+
+  const props = (ev && ev.extendedProps) || {};
+  const canShared = isSharedAgendaCreator();
+  const defaultTeam = props.team || (currentAuthUser && currentAuthUser.team !== 'Semua Tim' ? currentAuthUser.team : 'Subbag Umum');
+
+  document.getElementById('modalCapaianTitle').innerText = isEdit ? 'Edit Capaian Kegiatan Perhari' : 'Add Capaian Kegiatan Perhari';
+  document.getElementById('kipappEditTaskId').value = isEdit ? String(ev.id) : '';
+
+  populateKipAppPegawaiDropdown(props.pic || (currentAuthUser ? (currentAuthUser.fullName || currentAuthUser.email || currentAuthUser.username) : ''));
+
+  const teamSel = document.getElementById('kipappTeamSelect');
+  const sifatSel = document.getElementById('kipappSifatSelect');
+  if (teamSel) {
+    if (teamSel.querySelector(`option[value="${CSS.escape(defaultTeam)}"]`)) teamSel.value = defaultTeam;
+    teamSel.disabled = !canShared || isEdit && isPrivateSifat(props.sifat);
+  }
+  if (sifatSel) {
+    if (isEdit) {
+      sifatSel.value = isPrivateSifat(props.sifat) ? 'Pribadi' : 'Publik';
+      sifatSel.disabled = true;
+    } else {
+      sifatSel.value = canShared ? 'Publik' : 'Pribadi';
+      sifatSel.disabled = !canShared;
+    }
+  }
+
+  populateKipAppRencanaOptions(defaultTeam, props.rencanaKinerja || KIPAPP_IKU_MAP[defaultTeam] || '');
+  const ikiInput = document.getElementById('kipappIkiInput');
+  if (ikiInput) {
+    ikiInput.value = props.ikiRencanaKinerja || KIPAPP_IKI_MAP[defaultTeam] || KIPAPP_IKI_MAP['Semua Tim'];
+    ikiInput.dataset.edited = props.ikiRencanaKinerja ? '1' : '';
+    ikiInput.oninput = () => { ikiInput.dataset.edited = '1'; };
+  }
+
+  const startStr = isEdit ? getEventStartDate(ev) : getTodayDateStr();
+  const endStr = isEdit ? (getEventEndDate(ev) || startStr) : startStr;
+  const usePeriod = isEdit ? (Boolean(props.useDatePeriod) || startStr !== endStr) : false;
+  const useTime = isEdit ? Boolean(props.useTime) : false;
+
+  document.getElementById('kipappUseDatePeriod').checked = usePeriod;
+  document.getElementById('kipappUseTime').checked = useTime;
+  document.getElementById('kipappSingleDate').value = startStr;
+  document.getElementById('kipappStartDate').value = startStr;
+  document.getElementById('kipappEndDate').value = endStr;
+  document.getElementById('kipappJamMulai').value = props.jamMulai || '08:00';
+  document.getElementById('kipappJamSelesai').value = props.jamSelesai || '16:00';
+  toggleKipAppDateMode();
+  toggleKipAppTimeMode();
+
+  document.getElementById('kipappKegiatan').value = isEdit ? (props.deskripsiKegiatan || props.rawTitle || ev.title || '') : '';
+  const progVal = isEdit ? getEventProgres(ev) : 100;
+  document.getElementById('kipappProgres').value = progVal;
+  updateKipAppProgresBar();
+
+  document.getElementById('kipappCapaian').value = props.capaian || '';
+  document.getElementById('kipappDataDukung').value = props.buktiUrl || '';
+  document.getElementById('kipappMasukSkp').checked = isEdit
+    ? (props.masukSkp !== undefined ? Boolean(props.masukSkp) : progVal >= 100)
+    : true;
+
+  modal.style.display = 'flex';
+}
+
+async function simpanCapaianKipApp(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSimpanCapaianKipApp');
+  if (btn && btn.disabled) return;
+
+  const taskId = document.getElementById('kipappEditTaskId').value.trim();
+  const isEdit = Boolean(taskId);
+  const pegVal = document.getElementById('kipappPegawaiSelect').value.trim();
+  const teamVal = document.getElementById('kipappTeamSelect').value;
+  const sifatVal = document.getElementById('kipappSifatSelect').value;
+  const selRk = document.getElementById('kipappRencanaSelect').value;
+  const custRk = document.getElementById('kipappRencanaCustom').value.trim();
+  const rkVal = selRk === '__CUSTOM__' ? custRk : selRk;
+  const ikiVal = document.getElementById('kipappIkiInput').value.trim();
+
+  const useDatePeriod = document.getElementById('kipappUseDatePeriod').checked;
+  const useTime = document.getElementById('kipappUseTime').checked;
+  const startDate = useDatePeriod
+    ? document.getElementById('kipappStartDate').value
+    : document.getElementById('kipappSingleDate').value;
+  let endDate = useDatePeriod ? (document.getElementById('kipappEndDate').value || startDate) : startDate;
+  if (endDate < startDate) endDate = startDate;
+  const jamMulai = useTime ? document.getElementById('kipappJamMulai').value : '';
+  const jamSelesai = useTime ? document.getElementById('kipappJamSelesai').value : '';
+
+  const kegiatanVal = document.getElementById('kipappKegiatan').value.trim();
+  let progresVal = parseInt(document.getElementById('kipappProgres').value, 10);
+  if (isNaN(progresVal)) progresVal = 0;
+  progresVal = Math.max(0, Math.min(100, progresVal));
+  const statusVal = getStatusFromProgres(progresVal);
+  const capaianVal = document.getElementById('kipappCapaian').value.trim();
+  const dataDukungVal = document.getElementById('kipappDataDukung').value.trim();
+  const masukSkpVal = document.getElementById('kipappMasukSkp').checked;
+
+  if (!rkVal) {
+    showToast('Rencana Kinerja wajib diisi.', 'warning');
+    return;
+  }
+  if (!startDate) {
+    showToast('Tanggal kegiatan wajib diisi.', 'warning');
+    return;
+  }
+  if (!kegiatanVal) {
+    showToast('Deskripsi Kegiatan wajib diisi.', 'warning');
+    return;
+  }
+  if (dataDukungVal && !isSafeHttpUrl(dataDukungVal)) {
+    showToast('Link Data Dukung harus diawali http:// atau https://', 'warning');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = 'Saving...';
+  }
+
+  const payload = {
+    taskId,
+    taskName: kegiatanVal,
+    deskripsiKegiatan: kegiatanVal,
+    emailRecipient: pegVal,
+    pic: pegVal,
+    team: teamVal,
+    sifat: isSharedAgendaCreator() ? sifatVal : 'Pribadi',
+    isPrivate: !isSharedAgendaCreator() || isPrivateSifat(sifatVal),
+    category: 'Kegiatan Statistik',
+    startDate,
+    endDate,
+    deadline: startDate,
+    useDatePeriod,
+    useTime,
+    jamMulai,
+    jamSelesai,
+    rencanaKinerja: rkVal,
+    ikiRencanaKinerja: ikiVal,
+    progres: progresVal,
+    status: statusVal,
+    capaian: capaianVal,
+    buktiUrl: dataDukungVal,
+    dataDukung: dataDukungVal,
+    masukSkp: masukSkpVal,
+    repeat: 'none'
+  };
+
+  let success = false;
+  let message = '';
+
+  try {
+    if (isOnlineGasSession()) {
+      if (isEdit) {
+        const res = await apiPost('updateAgendaCapaian', payload);
+        if (res && res.success) {
+          success = true;
+          message = res.message || 'Capaian kegiatan berhasil diperbarui!';
+          if (res.event) {
+            const idx = calendarEventsData.findIndex(item => String(item.id) === String(taskId));
+            if (idx >= 0) calendarEventsData[idx] = res.event;
+          }
+        } else {
+          message = (res && res.message) || 'Gagal memperbarui capaian di server.';
+        }
+      } else {
+        const res = await apiPost('addAgenda', payload);
+        if (res && res.success) {
+          success = true;
+          message = res.message || 'Capaian kegiatan berhasil ditambahkan!';
+          const createdId = res.id || (Array.isArray(res.createdEvents) && res.createdEvents[0] && res.createdEvents[0].id) || ('TASK-' + Date.now());
+          if (Array.isArray(res.createdEvents)) {
+            appendAgendaEventsDedup(res.createdEvents);
+          } else {
+            const creator = currentAuthUser ? currentAuthUser.username : 'guest';
+            appendAgendaEventsDedup([buildLocalAgendaEvent(payload, createdId, creator)]);
+          }
+          if (getValidGoogleAccessToken()) {
+            syncEventToUserGoogleCalendar(payload, createdId).catch(() => { });
+          } else if (!isPrivateSifat(payload.sifat)) {
+            apiPost('syncAgendaToGoogleCalendar', payload).catch(() => { });
+          }
+        } else {
+          message = (res && res.message) || 'Gagal menyimpan capaian ke server.';
+        }
+      }
+    } else {
+      if (isEdit) {
+        const evTarget = calendarEventsData.find(item => String(item.id) === String(taskId));
+        if (evTarget) {
+          evTarget.title = kegiatanVal;
+          evTarget.start = startDate;
+          evTarget.end = endDate;
+          evTarget.backgroundColor = statusVal === 'Completed' ? '#059669' : (statusVal === 'In Progress' ? '#D97706' : '#DC2626');
+          if (!evTarget.extendedProps) evTarget.extendedProps = {};
+          Object.assign(evTarget.extendedProps, {
+            rawTitle: kegiatanVal,
+            deskripsiKegiatan: kegiatanVal,
+            pic: pegVal,
+            team: teamVal,
+            startDate,
+            endDate,
+            useDatePeriod,
+            useTime,
+            jamMulai,
+            jamSelesai,
+            rencanaKinerja: rkVal,
+            ikiRencanaKinerja: ikiVal,
+            progres: progresVal,
+            status: statusVal,
+            capaian: capaianVal,
+            buktiUrl: dataDukungVal,
+            masukSkp: masukSkpVal
+          });
+        }
+        success = true;
+        message = 'Capaian kegiatan berhasil diperbarui!';
+      } else {
+        const newId = 'TASK-' + Date.now();
+        const creator = currentAuthUser ? currentAuthUser.username : 'guest';
+        appendAgendaEventsDedup([buildLocalAgendaEvent(payload, newId, creator)]);
+        success = true;
+        message = 'Capaian kegiatan berhasil ditambahkan!';
+      }
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = 'Save';
+    }
+  }
+
+  showToast(message, success ? 'success' : 'error');
+  if (success) {
+    refreshAgendaViews();
+    tutupSemuaModal();
+  }
+}
+
 async function simpanBuktiDukung(agendaId, inputId) {
   const input = document.getElementById(inputId);
   if (!input) return;
   const urlVal = input.value.trim();
 
-  const targetEv = calendarEventsData.find(e => e.id === agendaId);
+  if (urlVal && !isSafeHttpUrl(urlVal)) {
+    showToast('Tautan Data Dukung harus diawali http:// atau https://', 'warning');
+    return;
+  }
+
+  const targetEv = calendarEventsData.find(e => String(e.id) === String(agendaId));
   if (targetEv && !canManageAgendaEvent(targetEv)) {
     showToast('Anda tidak berhak mengubah bukti dukung agenda ini.', 'error');
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     showToast('Menyimpan link bukti dukung ke database...', 'info');
     const res = await apiPost('updateBuktiUrl', { taskId: agendaId, buktiUrl: urlVal });
     if (res && res.success) {
@@ -2038,6 +2996,19 @@ async function simpanBuktiDukung(agendaId, inputId) {
 }
 
 const KIPAPP_IKU_MAP = {
+  "Kepala": "Meningkatnya Kepemimpinan, Koordinasi Strategis, dan Kinerja Organisasi BPS Kabupaten Empat Lawang",
+  "Umum": "Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor",
+  "Sosial": "Meningkatnya Kualitas Data Statistik Kependudukan, Ketenagakerjaan, dan Kesejahteraan Rakyat",
+  "Produksi": "Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur",
+  "Distribusi": "Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah",
+  "Nerwilis": "Meningkatnya Kualitas Penyusunan Neraca Wilayah dan Analisis Statistik Daerah",
+  "SPPBE": "Terselenggaranya Pengolahan Data, Diseminasi Publikasi, dan Infrastruktur TI Satker",
+  "EPSS": "Meningkatnya Kualitas Evaluasi Penyelenggaraan Statistik Sektoral Daerah",
+  "Desa Cantik": "Terwujudnya Pembinaan Statistik Sektoral Desa/Kelurahan Cinta Statistik",
+  "Pojok Statistik": "Meningkatnya Layanan Edukasi dan Konsultasi Statistik melalui Pojok Statistik",
+  "SAKIP": "Terwujudnya Sistem Akuntabilitas Kinerja Instansi Pemerintah yang Berkualitas",
+  "ZI/RB": "Terwujudnya Pembangunan Zona Integritas menuju WBK/WBBM dan Reformasi Birokrasi",
+  "Humas": "Meningkatnya Kualitas Kehumasan, Diseminasi Informasi, dan Literasi Statistik Publik",
   "Tim Distribusi": "Meningkatnya Kualitas dan Akurasi Data Statistik Distribusi dan Pariwisata Daerah",
   "Tim Produksi": "Meningkatnya Kualitas Data Statistik Pertanian, Perkebunan, dan Industri Manufaktur",
   "Subbag Umum": "Terwujudnya Akuntabilitas Tata Kelola Keuangan dan Layanan Administrasi Kantor",
@@ -2054,7 +3025,10 @@ function renderTransferKipApp() {
 
   const completedEvents = calendarEventsData.filter(ev => {
     const props = ev.extendedProps || {};
-    return (props.status || '') === 'Completed' && (props.category || '') !== 'Hari Libur Nasional';
+    if ((props.category || '') === 'Hari Libur Nasional') return false;
+    const isCompleted = (props.status || '') === 'Completed' || getEventProgres(ev) >= 100;
+    const isMasukSkp = props.masukSkp !== undefined ? Boolean(props.masukSkp) : isCompleted;
+    return isMasukSkp || isCompleted;
   });
 
   if (countLabel) {
@@ -2065,8 +3039,8 @@ function renderTransferKipApp() {
     container.innerHTML = `
       <div class="empty-state" style="background: #ffffff; border-radius: 12px; padding: 32px;">
         <i class="fa-regular fa-paper-plane"></i>
-        <h4>Belum ada kegiatan berstatus Completed</h4>
-        <p>Tandai agenda sebagai <strong>Completed</strong> terlebih dahulu agar muncul di daftar Transfer KIPApp.</p>
+        <h4>Belum ada kegiatan berstatus Completed / Masuk SKP</h4>
+        <p>Tandai agenda sebagai <strong>Completed (100%)</strong> atau centang <strong>Masukan ke capaian SKP</strong> di tabel Capaian Target Bulanan.</p>
       </div>
     `;
     return;
@@ -2089,16 +3063,28 @@ function renderTransferKipApp() {
     items.forEach(ev => {
       const props = ev.extendedProps || {};
       const hasBukti = Boolean(props.buktiUrl && props.buktiUrl.trim());
+      const safeHref = isSafeHttpUrl(props.buktiUrl);
       const buktiBadge = hasBukti
-        ? `<a href="${formatUrl(props.buktiUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-success" style="text-decoration:none;"><i class="fa-solid fa-link"></i> Bukti Tersedia</a>`
+        ? (safeHref
+          ? `<a href="${escHtml(props.buktiUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-success" style="text-decoration:none;"><i class="fa-solid fa-link"></i> Bukti Tersedia</a>`
+          : `<span class="badge badge-danger">URL Tidak Valid</span>`)
         : `<span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Belum Ada Bukti</span>`;
+
+      const dInfo = formatKipAppDateDisplay(ev);
+      const skpInfo = getSkpPeriodFromDate(getEventStartDate(ev));
+      const progVal = getEventProgres(ev);
+      const rkVal = props.rencanaKinerja || ikuTitle;
+      const capVal = props.capaian || '';
 
       rowsHtml += `
         <tr class="${groupClass}">
-          <td><input type="checkbox" checked class="chk-kipapp-item" data-team="${team}" data-pic="${props.pic || '-'}" data-date="${formatAgendaDateRange(ev)}" data-bukti="${props.buktiUrl || ''}" value="${(ev.title || '').replace(/"/g, '&quot;')}"></td>
-          <td><strong>${ev.title}</strong></td>
-          <td>${props.pic || '-'}</td>
-          <td>${formatAgendaDateRange(ev)}</td>
+          <td><input type="checkbox" checked class="chk-kipapp-item" data-team="${escHtml(team)}" data-pic="${escHtml(resolvePegawaiLabel(props.pic || '-'))}" data-skp="${escHtml(skpInfo.year + ' - ' + skpInfo.fullLabel)}" data-rk="${escHtml(rkVal)}" data-iki="${escHtml(props.ikiRencanaKinerja || KIPAPP_IKI_MAP[team] || '')}" data-date="${escHtml(dInfo.dateText)}" data-progres="${progVal}%" data-capaian="${escHtml(capVal)}" data-bukti="${escHtml(props.buktiUrl || '')}" value="${escHtml(ev.title || '')}"></td>
+          <td>
+            <strong>${escHtml(ev.title)}</strong>
+            ${capVal ? `<div style="font-size:11px; color:#475569; margin-top:2px;">Capaian: ${escHtml(capVal)}</div>` : ''}
+          </td>
+          <td>${escHtml(resolvePegawaiLabel(props.pic || '-'))}</td>
+          <td>${escHtml(dInfo.dateText)} (${progVal}%)</td>
           <td>${buktiBadge}</td>
         </tr>
       `;
@@ -2109,8 +3095,8 @@ function renderTransferKipApp() {
         <div class="kipapp-group-header">
           <div>
             <span class="kipapp-iku-label"><i class="fa-solid fa-diagram-project"></i> Rencana Kinerja Atasan Langsung #${idx + 1}</span>
-            <h3 class="kipapp-iku-name">${ikuTitle}</h3>
-            <small style="color: #64748b;">Tim Kerja: ${team} • Sasaran Program BPS Kabupaten Empat Lawang</small>
+            <h3 class="kipapp-iku-name">${escHtml(ikuTitle)}</h3>
+            <small style="color: #64748b;">Tim Kerja: ${escHtml(team)} • Sasaran Program BPS Kabupaten Empat Lawang</small>
           </div>
           <span class="badge badge-success">${items.length} Kegiatan Tercapai</span>
         </div>
@@ -2119,9 +3105,9 @@ function renderTransferKipApp() {
           <thead>
             <tr>
               <th style="width: 30px;"><input type="checkbox" checked onclick="toggleGroupKipApp(this, '${groupClass}')"></th>
-              <th>Kegiatan yang Dicapai (Rencana Kerja)</th>
-              <th>PIC Pelaksana</th>
-              <th>Waktu Selesai</th>
+              <th>Kegiatan &amp; Capaian</th>
+              <th>Pegawai / PIC</th>
+              <th>Tanggal &amp; Progres</th>
               <th>Status Bukti Dukung</th>
             </tr>
           </thead>
@@ -2168,16 +3154,21 @@ function eksporKipAppExcel() {
 
   const csvCell = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
   const lines = [
-    ['No', 'Tim Kerja', 'Kegiatan yang Dicapai', 'PIC Pelaksana', 'Waktu Selesai', 'Link Bukti Dukung'].map(csvCell).join(',')
+    ['No', 'Pegawai / PIC', 'Tim Kerja', 'Tahun & SKP', 'Rencana Kinerja', 'IKI Rencana Kinerja', 'Tanggal', 'Kegiatan', 'Progres', 'Capaian', 'Data Dukung'].map(csvCell).join(',')
   ];
 
   checkedItems.forEach((chk, i) => {
     lines.push([
       i + 1,
-      chk.dataset.team || '',
-      chk.value || '',
       chk.dataset.pic || '',
+      chk.dataset.team || '',
+      chk.dataset.skp || '',
+      chk.dataset.rk || '',
+      chk.dataset.iki || '',
       chk.dataset.date || '',
+      chk.value || '',
+      chk.dataset.progres || '100%',
+      chk.dataset.capaian || '',
       chk.dataset.bukti || 'Belum Ada Bukti'
     ].map(csvCell).join(','));
   });
@@ -2206,6 +3197,8 @@ function navTo(target) {
     document.querySelectorAll('#subMenuLinkGroup .nav-item').forEach(b => b.classList.remove('active'));
     const allBtn = document.querySelector('#subMenuLinkGroup .nav-item');
     if (allBtn) allBtn.classList.add('active');
+  } else if (target === 'innovation') {
+    switchMainModule('innovation');
   } else if (target === 'beranda') {
     switchMainModule('beranda');
   }
@@ -2223,10 +3216,10 @@ function pilihKategoriSidebar(timName) {
     return;
   }
 
-  const pills = document.querySelectorAll('.main-pill-btn');
+  const pills = document.querySelectorAll('#mainTabPillsContainer .main-pill-btn');
   let matched = false;
   pills.forEach(p => {
-    if (p.innerText.includes(timName)) {
+    if (p.innerText.trim().toLowerCase() === timName.toLowerCase() || p.innerText.toLowerCase().includes(timName.toLowerCase())) {
       p.click();
       matched = true;
     }
@@ -2330,13 +3323,13 @@ function hitungCounterKategoriDanTim() {
 
   const teamCounts = {};
   teamsListData.forEach(t => {
-    teamCounts[t.name.toLowerCase()] = 0;
+    teamCounts[normalizeTeamFilterKey(t.name)] = 0;
   });
 
   calendarEventsData.forEach(e => {
     const props = e.extendedProps || {};
     const cat = (props.category || '').toLowerCase();
-    const team = (props.team || '').toLowerCase().trim();
+    const team = normalizeTeamFilterKey(props.team || '');
 
     if (cat.includes('statistik')) counts.statistik++;
     else if (cat.includes('rapat')) counts.rapat++;
@@ -2367,7 +3360,7 @@ function hitungCounterKategoriDanTim() {
   setTxt('cntLibur', counts.libur);
 
   document.querySelectorAll('#filterChecklistTim [data-team-count]').forEach(el => {
-    const key = (el.getAttribute('data-team-count') || '').toLowerCase();
+    const key = normalizeTeamFilterKey(el.getAttribute('data-team-count') || '');
     el.innerText = teamCounts[key] || 0;
   });
 
@@ -2564,7 +3557,7 @@ function applyDashboardPayload(dash, options = {}) {
   }
 
   if (Array.isArray(dash.teams) && dash.teams.length > 0) {
-    teamsListData = dash.teams;
+    teamsListData = sortTeamsByStandardOrder(dash.teams);
     teamsListData.forEach(t => {
       if (t.name && t.iku) KIPAPP_IKU_MAP[t.name] = t.iku;
     });
@@ -2575,14 +3568,22 @@ function applyDashboardPayload(dash, options = {}) {
   }
 
   if (dash.hierarchy && typeof dash.hierarchy === 'object') {
-    hierarchyData = dash.hierarchy;
+    hierarchyData = sortHierarchyObjByStandardOrder(dash.hierarchy);
     renderPortalCategoryPills();
     populatePanelDropdowns();
+    syncSidebarDirectoryLinks();
   }
 
   if (Array.isArray(dash.events)) {
     calendarEventsData = dash.events;
     refreshAgendaViews();
+  }
+
+  if (Array.isArray(dash.innovations)) {
+    innovationsListData = dash.innovations;
+    if (currentActiveModule === 'innovation') {
+      renderInnovationCards();
+    }
   }
 }
 
@@ -2608,16 +3609,17 @@ async function loadAllData() {
 
 async function loadTeams() {
   let loaded = false;
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiGet('getTeams');
     if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-      teamsListData = res.data;
+      teamsListData = sortTeamsByStandardOrder(res.data);
       loaded = true;
     }
   }
   if (!loaded && teamsListData.length === 0) {
     teamsListData = DEFAULT_TEAMS.map(t => ({ ...t }));
   }
+  teamsListData = sortTeamsByStandardOrder(teamsListData);
 
   teamsListData.forEach(t => {
     if (t.name && t.iku) {
@@ -2661,7 +3663,7 @@ function syncAllTeamSelectors() {
     }
   }
 
-  // 3. Filter Dropdown di Tabel Manajemen Agenda & Capaian Target
+  // 3. Filter Dropdown di Tabel Manajemen Agenda, Capaian Target, & Modal KIPApp
   ['filterDaftarTim', 'filterCapaianTim'].forEach(selId => {
     const sel = document.getElementById(selId);
     if (!sel) return;
@@ -2675,6 +3677,19 @@ function syncAllTeamSelectors() {
       sel.value = prev;
     }
   });
+
+  const kipappTeamSel = document.getElementById('kipappTeamSelect');
+  if (kipappTeamSel) {
+    const prev = kipappTeamSel.value;
+    let html = '<option value="Semua Tim">Semua Tim</option>';
+    teamsListData.forEach(t => {
+      html += `<option value="${escHtml(t.name)}">${escHtml(t.name)}</option>`;
+    });
+    kipappTeamSel.innerHTML = html;
+    if (prev && kipappTeamSel.querySelector(`option[value="${CSS.escape(prev)}"]`)) {
+      kipappTeamSel.value = prev;
+    }
+  }
 
   // 4. Checklist Tim Kerja pada Modal Filter Kalender
   const chkContainer = document.getElementById('filterChecklistTim');
@@ -2703,55 +3718,67 @@ function syncAllTeamSelectors() {
   const teamBadge = document.getElementById('filterTeamCountBadge');
   if (teamBadge) teamBadge.innerText = teamsListData.length;
 
-  // 5. Sidebar Direktori Link (#subMenuLinkGroup)
-  const sideLinkGroup = document.getElementById('subMenuLinkGroup');
-  if (sideLinkGroup) {
-    let html = `
-      <button class="nav-item active" onclick="navTo('direktori')">
-        <i class="fa-solid fa-layer-group"></i>
-        <span>Semua Direktori</span>
-      </button>
-    `;
-    teamsListData.forEach(t => {
-      html += `
-        <button class="nav-item" onclick="pilihKategoriSidebar('${escJs(t.name)}')">
-          <i class="fa-solid fa-users"></i>
-          <span>${escHtml(t.name)}</span>
-        </button>
-      `;
-    });
-    sideLinkGroup.innerHTML = html;
-  }
-
-  if (currentActiveModule === 'direktori') {
-    const subMenuBadge = document.getElementById('sidebarSubMenuBadge');
-    if (subMenuBadge) subMenuBadge.innerText = `${teamsListData.length} Tim`;
-  }
+  // 5. Sidebar Direktori Link (#subMenuLinkGroup) disinkronkan dari hierarchyData
+  syncSidebarDirectoryLinks();
 
   hitungCounterKategoriDanTim();
 }
 
+function syncSidebarDirectoryLinks() {
+  const sideLinkGroup = document.getElementById('subMenuLinkGroup');
+  if (!sideLinkGroup) return;
+
+  const escJs = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const keys = sortNamesByStandardOrder(Object.keys(hierarchyData || {}));
+  const items = keys.length > 0 ? keys : Object.keys(SAMPLE_HIERARCHY);
+
+  let html = `
+    <button class="nav-item ${!currentActiveMainTab ? 'active' : ''}" onclick="navTo('direktori')">
+      <i class="fa-solid fa-layer-group"></i>
+      <span>Semua Direktori</span>
+    </button>
+  `;
+  items.forEach(name => {
+    const activeCls = (currentActiveMainTab === name) ? 'active' : '';
+    html += `
+      <button class="nav-item ${activeCls}" onclick="pilihKategoriSidebar('${escJs(name)}')">
+        <i class="fa-solid fa-folder-open"></i>
+        <span>${escHtml(name)}</span>
+      </button>
+    `;
+  });
+  sideLinkGroup.innerHTML = html;
+
+  if (currentActiveModule === 'direktori') {
+    const subMenuBadge = document.getElementById('sidebarSubMenuBadge');
+    if (subMenuBadge) subMenuBadge.innerText = `${items.length} Kelompok`;
+  }
+}
+
 async function loadNavigationHierarchy() {
   let loaded = false;
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiGet('getTabHierarchy');
     if (res && res.success && res.data) {
-      hierarchyData = res.data;
+      hierarchyData = sortHierarchyObjByStandardOrder(res.data);
       loaded = true;
     }
   }
 
   if (!loaded) {
-    hierarchyData = Object.keys(hierarchyData).length > 0 ? hierarchyData : SAMPLE_HIERARCHY;
+    hierarchyData = Object.keys(hierarchyData).length > 0
+      ? sortHierarchyObjByStandardOrder(hierarchyData)
+      : JSON.parse(JSON.stringify(SAMPLE_HIERARCHY));
   }
 
   renderPortalCategoryPills();
   populatePanelDropdowns();
+  syncSidebarDirectoryLinks();
 }
 
 async function loadCalendarEvents() {
   let loaded = false;
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const params = {
       requestUser: currentAuthUser ? currentAuthUser.username : "",
       requestRole: currentAuthUser ? currentAuthUser.role : "Anggota Tim"
@@ -2840,6 +3867,8 @@ function updateStatsOverview() {
   if (elProgress) elProgress.innerText = inProgress;
   if (elCompleted) elCompleted.innerText = completed;
 
+  renderBerandaSummaryPanels();
+
   const bAgenda = document.getElementById('sidebarBadgeAgenda');
   const bLink = document.getElementById('sidebarBadgeLink');
   const notifB = document.getElementById('notifBadge');
@@ -2847,6 +3876,63 @@ function updateStatsOverview() {
   if (bAgenda) bAgenda.innerText = total;
   if (bLink) bLink.innerText = totalLink;
   if (notifB) notifB.innerText = pending + inProgress || total;
+}
+
+function renderBerandaSummaryPanels() {
+  const agendaBox = document.getElementById('berandaAgendaPreviewList');
+  if (agendaBox) {
+    const todayStr = getTodayDateStr();
+    const sorted = [...calendarEventsData]
+      .filter(ev => ((ev.extendedProps && ev.extendedProps.category) || '') !== 'Hari Libur Nasional')
+      .sort((a, b) => {
+        const aFuture = (a.start || '') >= todayStr ? 0 : 1;
+        const bFuture = (b.start || '') >= todayStr ? 0 : 1;
+        if (aFuture !== bFuture) return aFuture - bFuture;
+        return String(a.start || '').localeCompare(String(b.start || ''));
+      })
+      .slice(0, 4);
+
+    if (sorted.length === 0) {
+      agendaBox.innerHTML = '<div class="beranda-empty-note">Belum ada agenda terjadwal.</div>';
+    } else {
+      agendaBox.innerHTML = sorted.map(ev => {
+        const props = ev.extendedProps || {};
+        const st = props.status || 'Pending';
+        const dotCls = st === 'Completed' ? 'dot-emerald' : (st === 'In Progress' ? 'dot-orange' : 'dot-blue');
+        const safeId = String(ev.id || '').replace(/'/g, "\\'");
+        return `
+          <div class="beranda-agenda-row" onclick="bukaDetailAgenda('${safeId}')">
+            <span class="beranda-time">${escHtml(ev.start || '-')}</span>
+            <span class="beranda-dot ${dotCls}"></span>
+            <div class="beranda-agenda-info">
+              <b>${escHtml(ev.title || 'Agenda')}</b>
+              <small>${escHtml(props.team || 'Semua Tim')} · ${escHtml(st)}</small>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const hiBox = document.getElementById('berandaHighlightList');
+  if (hiBox) {
+    const dirCount = Object.keys(hierarchyData || {}).length || 13;
+    const inovCount = Array.isArray(innovationsListData) ? innovationsListData.length : 0;
+    hiBox.innerHTML = `
+      <div class="beranda-notice-row" onclick="switchMainModule('direktori')">
+        <span class="beranda-dot dot-blue"></span>
+        <div><b>${dirCount} Kelompok Direktori Link Satker</b><small>Tersusun standar mulai Kepala, Umum, Sosial, Produksi hingga Humas</small></div>
+      </div>
+      <div class="beranda-notice-row" onclick="switchAgendaSubView('capaian')">
+        <span class="beranda-dot dot-orange"></span>
+        <div><b>Monitoring Capaian Target Bulanan</b><small>Format terstandar KIPApp dengan verifikasi bukti dukung</small></div>
+      </div>
+      <div class="beranda-notice-row" onclick="switchMainModule('innovation')">
+        <span class="beranda-dot dot-emerald"></span>
+        <div><b>Galeri Innovation Pool (${inovCount} Inovasi)</b><small>Kumpulan aplikasi &amp; inovasi kerja pegawai BPS Empat Lawang</small></div>
+      </div>
+    `;
+  }
 }
 
 function filterAgendaByStatus(status) {
@@ -3023,8 +4109,8 @@ function renderCalendarGrid() {
 
   const allTimNodes = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]');
   const checkedTimNodes = document.querySelectorAll('#filterChecklistTim input[type="checkbox"]:checked');
-  const checkedTimsSet = new Set(Array.from(checkedTimNodes).map(ch => ch.value));
-  const isTimFilterActive = allTimNodes.length > 0 && checkedTimsSet.size < allTimNodes.length;
+  const checkedTimsNormSet = new Set(Array.from(checkedTimNodes).map(ch => normalizeTeamFilterKey(ch.value)));
+  const isTimFilterActive = allTimNodes.length > 0 && checkedTimsNormSet.size < allTimNodes.length;
 
   // Saring agenda berdasarkan kategori & tim SEKALI saja sebelum loop 1..31
   const filteredMonthEvents = calendarEventsData.filter(e => {
@@ -3036,8 +4122,8 @@ function renderCalendarGrid() {
       if (!matchCat) return false;
     }
     if (isTimFilterActive) {
-      const t = props.team || 'Semua Tim';
-      if (t !== 'Semua Tim' && !checkedTimsSet.has(t)) return false;
+      const tNorm = normalizeTeamFilterKey(props.team || 'Semua Tim');
+      if (tNorm && tNorm !== 'semua tim' && !checkedTimsNormSet.has(tNorm)) return false;
     }
     return true;
   });
@@ -3785,7 +4871,7 @@ function renderDaftarAgenda() {
 
     const matchesSearch = !search || title.includes(search) || pic.includes(search) || team.toLowerCase().includes(search);
     const matchesStatus = (filterStatus === 'ALL') || (status === filterStatus);
-    const matchesTim = (filterTim === 'ALL') || (team === filterTim || team === 'Semua Tim');
+    const matchesTim = isTeamMatchFilter(team, filterTim);
 
     return matchesSearch && matchesStatus && matchesTim;
   });
@@ -3861,14 +4947,45 @@ function renderDaftarAgenda() {
 }
 
 // ========================================================
-// PORTAL & DIREKTORI LINK APLIKASI
+// PORTAL & DIREKTORI LINK APLIKASI (THUMBNAIL/LIST, EDIT, REORDER)
 // ========================================================
+let draggedPortalLinkIndex = null;
+let draggedInnovationIndex = null;
+
+function setLinkViewMode(mode) {
+  linkViewMode = (mode === 'list') ? 'list' : 'thumb';
+  try { localStorage.setItem('SIKODOK_LINK_VIEW_MODE', linkViewMode); } catch (e) { }
+  updateViewModeToggleUI('link');
+  filterPortalCards();
+}
+
+function setInnovationViewMode(mode) {
+  innovationViewMode = (mode === 'list') ? 'list' : 'thumb';
+  try { localStorage.setItem('SIKODOK_INOV_VIEW_MODE', innovationViewMode); } catch (e) { }
+  updateViewModeToggleUI('innovation');
+  renderInnovationCards();
+}
+
+function updateViewModeToggleUI(target) {
+  if (target === 'link') {
+    const bThumb = document.getElementById('btnLinkViewThumb');
+    const bList = document.getElementById('btnLinkViewList');
+    if (bThumb) bThumb.classList.toggle('active', linkViewMode === 'thumb');
+    if (bList) bList.classList.toggle('active', linkViewMode === 'list');
+  } else if (target === 'innovation') {
+    const bThumb = document.getElementById('btnInovViewThumb');
+    const bList = document.getElementById('btnInovViewList');
+    if (bThumb) bThumb.classList.toggle('active', innovationViewMode === 'thumb');
+    if (bList) bList.classList.toggle('active', innovationViewMode === 'list');
+  }
+}
+
 function renderPortalCategoryPills() {
   const mainContainer = document.getElementById('mainTabPillsContainer');
   if (!mainContainer) return;
   mainContainer.innerHTML = '';
 
-  const mainTabs = Object.keys(hierarchyData);
+  const mainTabs = sortNamesByStandardOrder(Object.keys(hierarchyData));
   if (mainTabs.length === 0) {
     mainContainer.innerHTML = '<span style="font-size: 13px; color: var(--text-muted);">(Belum ada kategori yang ditambahkan)</span>';
     return;
@@ -3881,11 +4998,12 @@ function renderPortalCategoryPills() {
   mainTabs.forEach(mainTab => {
     const btn = document.createElement('button');
     btn.className = `main-pill-btn ${mainTab === currentActiveMainTab ? 'active' : ''}`;
-    btn.innerHTML = `<i class="fa-regular fa-folder"></i> <span>${mainTab}</span>`;
+    btn.innerHTML = `<i class="fa-regular fa-folder"></i> <span>${escHtml(mainTab)}</span>`;
     btn.onclick = () => pilihMainTab(mainTab);
     mainContainer.appendChild(btn);
   });
 
+  syncSidebarDirectoryLinks();
   renderSubTabPills();
 }
 
@@ -3913,7 +5031,7 @@ function renderSubTabPills() {
   subTabs.forEach(subTab => {
     const btn = document.createElement('button');
     btn.className = `sub-pill-btn ${subTab === currentActiveSubTab ? 'active' : ''}`;
-    btn.innerHTML = `<i class="fa-solid fa-layer-group"></i> <span>${subTab}</span>`;
+    btn.innerHTML = `<i class="fa-solid fa-layer-group"></i> <span>${escHtml(subTab)}</span>`;
     btn.onclick = () => pilihSubTab(subTab);
     subContainer.appendChild(btn);
   });
@@ -3937,6 +5055,23 @@ function pilihSubTab(subTab) {
   renderSubTabPills();
 }
 
+function getActivePortalLinksList() {
+  const key = `${currentActiveMainTab}_${currentActiveSubTab}`;
+  if (portalLinksCache[key]) return portalLinksCache[key];
+  if (SAMPLE_LINKS[key]) return SAMPLE_LINKS[key];
+  return [];
+}
+
+function setActivePortalLinksList(links) {
+  const key = `${currentActiveMainTab}_${currentActiveSubTab}`;
+  if (isOnlineGasSession()) {
+    portalLinksCache[key] = links;
+  } else {
+    SAMPLE_LINKS[key] = links;
+    portalLinksCache[key] = links;
+  }
+}
+
 async function loadLinksForActiveSubTab() {
   const key = `${currentActiveMainTab}_${currentActiveSubTab}`;
   const container = document.getElementById('portalGridContainer');
@@ -3947,7 +5082,7 @@ async function loadLinksForActiveSubTab() {
 
   if (portalLinksCache[key]) {
     links = portalLinksCache[key];
-  } else if (gasApiUrl) {
+  } else if (isOnlineGasSession()) {
     const res = await apiGet('getLinksBySubTab', { mainTab: currentActiveMainTab, subTab: currentActiveSubTab });
     if (res && res.success && Array.isArray(res.data)) {
       links = res.data;
@@ -3955,7 +5090,7 @@ async function loadLinksForActiveSubTab() {
     }
   }
 
-  if (links.length === 0 && SAMPLE_LINKS[key]) {
+  if (links.length === 0 && SAMPLE_LINKS[key] && !isOnlineGasSession()) {
     links = SAMPLE_LINKS[key];
   }
 
@@ -3966,24 +5101,35 @@ function renderPortalCards(links) {
   const container = document.getElementById('portalGridContainer');
   if (!container) return;
 
+  updateViewModeToggleUI('link');
+  const isListMode = (linkViewMode === 'list');
+  container.className = isListMode ? 'portal-list-container' : 'portal-grid-container';
+
   const searchInput = document.getElementById('inputSearchLink');
   const search = (searchInput ? searchInput.value : '').toLowerCase().trim();
 
-  let filtered = links;
+  let filtered = links || [];
   if (search) {
-    filtered = links.filter(l =>
+    filtered = filtered.filter(l =>
       (l.name || '').toLowerCase().includes(search) ||
-      (l.description || '').toLowerCase().includes(search)
+      (l.description || '').toLowerCase().includes(search) ||
+      (l.url || '').toLowerCase().includes(search)
     );
   }
 
   const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  const canReorder = Boolean(canModify && !search && filtered.length > 1);
+  const reorderHintEl = document.getElementById('portalReorderHint');
+  if (reorderHintEl) {
+    reorderHintEl.style.display = canReorder ? 'flex' : 'none';
+  }
 
   if (!filtered || filtered.length === 0) {
+    container.className = 'portal-grid-container';
     container.innerHTML = `
       <div class="empty-state" style="grid-column: 1 / -1;">
         <i class="fa-regular fa-folder-open"></i>
-        <h4>Belum ada link di ${currentActiveSubTab || 'kategori ini'}</h4>
+        <h4>Belum ada link di ${escHtml(currentActiveSubTab || 'kategori ini')}</h4>
         <p>${canModify ? 'Klik tombol di bawah untuk mendaftarkan tautan aplikasi kerja.' : 'Belum ada aplikasi yang didaftarkan oleh Admin / Ketua Tim.'}</p>
         ${canModify ? '<button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()">+ Tambah Link Sekarang</button>' : ''}
       </div>
@@ -3992,97 +5138,222 @@ function renderPortalCards(links) {
   }
 
   let html = '';
-  const escHtml = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const escJs = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
   filtered.forEach((link, idx) => {
     const hasCreds = Boolean(link.username || link.password || link.hasCredentials || link.hasUsername || link.hasPassword);
     const validUrl = formatUrl(link.url);
+    const safeOpenHref = isSafeHttpUrl(validUrl) ? escHtml(validUrl) : '#';
     const escapedMain = escJs(currentActiveMainTab);
     const escapedSub = escJs(currentActiveSubTab);
     const escapedName = escJs(link.name);
     const hasInlineCreds = Boolean(link.username || link.password);
 
-    html += `
-      <div class="link-card">
-        <div>
-          <div class="card-top">
-            <div class="app-icon-circle">
+    const reorderBtns = canReorder ? `
+      <div class="card-order-controls" title="Atur posisi urutan">
+        <button type="button" class="btn-move-card" ${idx === 0 ? 'disabled' : ''} onclick="geserPosisiLink(${idx}, -1)" title="Geser ke atas / kiri">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+        <button type="button" class="btn-move-card" ${idx === filtered.length - 1 ? 'disabled' : ''} onclick="geserPosisiLink(${idx}, 1)" title="Geser ke bawah / kanan">
+          <i class="fa-solid fa-arrow-down"></i>
+        </button>
+      </div>
+    ` : '';
+
+    const editDelBtns = canModify ? `
+      ${reorderBtns}
+      <button type="button" class="btn-edit-card" onclick="bukaModalEditLink('${escapedMain}', '${escapedSub}', '${escapedName}')" title="Edit Link Ini">
+        <i class="fa-solid fa-pen-to-square"></i>
+      </button>
+      <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${escapedMain}', '${escapedSub}', '${escapedName}')" title="Hapus Link Ini">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    ` : '';
+
+    const dragAttrs = canReorder
+      ? `draggable="true" ondragstart="onPortalDragStart(event, ${idx})" ondragover="onPortalDragOver(event, this)" ondragleave="onPortalDragLeave(this)" ondrop="onPortalDrop(event, ${idx}, this)"`
+      : '';
+
+    const credsHtml = (canModify && hasCreds) ? `
+      <div class="credentials-container" id="credBox_${idx}">
+        ${hasInlineCreds ? `
+          ${link.username ? `
+            <div class="cred-row">
+              <span>User: <strong>${escHtml(link.username)}</strong></span>
+              <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.username)}')"><i class="fa-regular fa-copy"></i> Salin</button>
+            </div>
+          ` : ''}
+          ${link.password ? `
+            <div class="cred-row">
+              <span>Pass: <strong>${escHtml(link.password)}</strong></span>
+              <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.password)}')"><i class="fa-regular fa-copy"></i> Salin</button>
+            </div>
+          ` : ''}
+        ` : `
+          ${link.hasUsername !== false ? `
+            <div class="cred-row">
+              <span><i class="fa-solid fa-user-shield text-emerald"></i> Username Tersimpan</span>
+              <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'username')"><i class="fa-regular fa-copy"></i> Salin User</button>
+            </div>
+          ` : ''}
+          ${link.hasPassword !== false ? `
+            <div class="cred-row">
+              <span><i class="fa-solid fa-key text-amber"></i> Password Terproteksi</span>
+              <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'password')"><i class="fa-regular fa-copy"></i> Salin Pass</button>
+            </div>
+          ` : ''}
+        `}
+      </div>
+    ` : '';
+
+    if (isListMode) {
+      html += `
+        <div class="link-list-row ${canReorder ? 'is-draggable' : ''}" ${dragAttrs}>
+          <div class="link-list-main">
+            <span class="link-order-badge" title="Urutan ke-${idx + 1}">${idx + 1}</span>
+            <div class="app-icon-circle" style="width: 36px; height: 36px; font-size: 16px; flex-shrink: 0;">
               <i class="fa-solid fa-globe"></i>
             </div>
-            <span class="access-tag"><i class="fa-solid fa-shield-halved"></i> ${escHtml(link.access || 'Umum')}</span>
+            <div class="link-list-info">
+              <div class="link-list-title-line">
+                <strong style="font-size: 14px; color: #0f172a;">${escHtml(link.name)}</strong>
+                <span class="access-tag"><i class="fa-solid fa-shield-halved"></i> ${escHtml(link.access || 'Umum')}</span>
+              </div>
+              <div style="font-size: 12px; color: #64748b; margin-top: 2px;">${escHtml(link.description || 'Tidak ada deskripsi tersedia.')}</div>
+              <span class="link-list-url">${escHtml(validUrl)}</span>
+              ${credsHtml ? `<div style="margin-top: 6px; max-width: 340px;">${credsHtml}</div>` : ''}
+            </div>
           </div>
 
-          <h3 class="link-card-title">${escHtml(link.name)}</h3>
-          <p class="link-card-desc">${escHtml(link.description || 'Tidak ada deskripsi tersedia.')}</p>
-
-          ${canModify && hasCreds ? `
-            <div class="credentials-container" id="credBox_${idx}">
-              ${hasInlineCreds ? `
-                ${link.username ? `
-                  <div class="cred-row">
-                    <span>User: <strong>${escHtml(link.username)}</strong></span>
-                    <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.username)}')"><i class="fa-regular fa-copy"></i> Salin</button>
-                  </div>
-                ` : ''}
-                ${link.password ? `
-                  <div class="cred-row">
-                    <span>Pass: <strong>${escHtml(link.password)}</strong></span>
-                    <button type="button" class="btn-copy-cred" onclick="salinTeks('${escJs(link.password)}')"><i class="fa-regular fa-copy"></i> Salin</button>
-                  </div>
-                ` : ''}
-              ` : `
-                ${link.hasUsername !== false ? `
-                  <div class="cred-row">
-                    <span><i class="fa-solid fa-user-shield text-emerald"></i> Username Tersimpan</span>
-                    <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'username')"><i class="fa-regular fa-copy"></i> Salin User</button>
-                  </div>
-                ` : ''}
-                ${link.hasPassword !== false ? `
-                  <div class="cred-row">
-                    <span><i class="fa-solid fa-key text-amber"></i> Password Terproteksi</span>
-                    <button type="button" class="btn-copy-cred" onclick="salinKredensialLink('${escapedMain}', '${escapedSub}', '${escapedName}', 'password')"><i class="fa-regular fa-copy"></i> Salin Pass</button>
-                  </div>
-                ` : ''}
-              `}
+          <div class="link-list-actions">
+            <a href="${safeOpenHref}" target="_blank" rel="noopener noreferrer" class="btn-open">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka
+            </a>
+            ${editDelBtns}
+          </div>
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="link-card ${canReorder ? 'is-draggable' : ''}" ${dragAttrs}>
+          <div>
+            <div class="card-top">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="link-order-badge" title="Urutan ke-${idx + 1}">${idx + 1}</span>
+                <div class="app-icon-circle">
+                  <i class="fa-solid fa-globe"></i>
+                </div>
+              </div>
+              <span class="access-tag"><i class="fa-solid fa-shield-halved"></i> ${escHtml(link.access || 'Umum')}</span>
             </div>
-          ` : ''}
-        </div>
 
-        <div class="card-actions">
-          <a href="${validUrl}" target="_blank" rel="noopener noreferrer" class="btn-open">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Aplikasi
-          </a>
-          ${canModify ? `
-            <button type="button" class="btn-del-card" onclick="bukaModalKonfirmasiHapusLinkCard('${escapedMain}', '${escapedSub}', '${escapedName}')" title="Hapus Link Ini">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          ` : ''}
+            <h3 class="link-card-title">${escHtml(link.name)}</h3>
+            <p class="link-card-desc">${escHtml(link.description || 'Tidak ada deskripsi tersedia.')}</p>
+
+            ${credsHtml}
+          </div>
+
+          <div class="card-actions">
+            <a href="${safeOpenHref}" target="_blank" rel="noopener noreferrer" class="btn-open">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Aplikasi
+            </a>
+            ${editDelBtns}
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
   });
 
   // Kartu Tambah Link Cepat (Hanya Admin & Ketua Tim)
   if (!search && canModify) {
-    html += `
-      <div class="link-card link-card-dashed-add" onclick="bukaModalTambahLinkCepat()" title="Tambah aplikasi baru ke ${currentActiveSubTab}">
-        <div class="add-card-content">
-          <div class="add-icon-circle"><i class="fa-solid fa-plus"></i></div>
-          <h4 style="font-weight: 800; color: #01281a;">+ Tambah Link Baru</h4>
-          <p style="font-size: 12px; color: #64748b;">Daftarkan tautan aplikasi baru ke <strong>${currentActiveSubTab}</strong></p>
+    if (isListMode) {
+      html += `
+        <button type="button" class="btn btn-outline" style="justify-content: center; border-style: dashed; padding: 12px;" onclick="bukaModalTambahLinkCepat()">
+          <i class="fa-solid fa-plus text-emerald"></i> + Tambah Link Baru ke ${escHtml(currentActiveSubTab)}
+        </button>
+      `;
+    } else {
+      html += `
+        <div class="link-card link-card-dashed-add" onclick="bukaModalTambahLinkCepat()" title="Tambah aplikasi baru ke ${escHtml(currentActiveSubTab)}">
+          <div class="add-card-content">
+            <div class="add-icon-circle"><i class="fa-solid fa-plus"></i></div>
+            <h4 style="font-weight: 800; color: #01281a;">+ Tambah Link Baru</h4>
+            <p style="font-size: 12px; color: #64748b;">Daftarkan tautan aplikasi baru ke <strong>${escHtml(currentActiveSubTab)}</strong></p>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
   }
 
   container.innerHTML = html;
 }
 
-function filterPortalCards() {
-  const key = `${currentActiveMainTab}_${currentActiveSubTab}`;
-  const links = portalLinksCache[key] || SAMPLE_LINKS[key] || [];
+function onPortalDragStart(e, idx) {
+  draggedPortalLinkIndex = idx;
+  if (e && e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(idx));
+  }
+}
+
+function onPortalDragOver(e, el) {
+  if (e) e.preventDefault();
+  if (el) el.classList.add('drag-over-target');
+}
+
+function onPortalDragLeave(el) {
+  if (el) el.classList.remove('drag-over-target');
+}
+
+function onPortalDrop(e, targetIdx, el) {
+  if (e) e.preventDefault();
+  if (el) el.classList.remove('drag-over-target');
+  if (draggedPortalLinkIndex === null || draggedPortalLinkIndex === targetIdx) {
+    draggedPortalLinkIndex = null;
+    return;
+  }
+  const fromIdx = draggedPortalLinkIndex;
+  draggedPortalLinkIndex = null;
+  pindahkanLinkKePosisi(fromIdx, targetIdx);
+}
+
+async function geserPosisiLink(idx, delta) {
+  const targetIdx = idx + delta;
+  await pindahkanLinkKePosisi(idx, targetIdx);
+}
+
+async function pindahkanLinkKePosisi(fromIdx, toIdx) {
+  const links = getActivePortalLinksList().slice();
+  if (fromIdx < 0 || fromIdx >= links.length || toIdx < 0 || toIdx >= links.length || fromIdx === toIdx) return;
+
+  const [moved] = links.splice(fromIdx, 1);
+  links.splice(toIdx, 0, moved);
+  setActivePortalLinksList(links);
   renderPortalCards(links);
+
+  if (isOnlineGasSession()) {
+    const orderedNames = links.map(l => l.name);
+    const res = await apiPost('reorderLinks', {
+      mainTab: currentActiveMainTab,
+      subTab: currentActiveSubTab,
+      orderedNames
+    });
+    if (res && res.success) {
+      if (Array.isArray(res.data)) {
+        setActivePortalLinksList(res.data);
+        renderPortalCards(res.data);
+      }
+      showToast('Urutan posisi link disimpan.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menyimpan urutan link ke server.', 'error');
+    }
+  } else {
+    showToast('Urutan posisi link diperbarui.', 'success');
+  }
+}
+
+function filterPortalCards() {
+  renderPortalCards(getActivePortalLinksList());
 }
 
 async function salinKredensialLink(mainTab, subTab, linkName, field) {
@@ -4225,16 +5496,14 @@ function bukaModalTambahAgenda(prefilledDate) {
     if (radioPribadi) radioPribadi.checked = true;
     if (roleHint) roleHint.style.display = 'block';
     if (teamSelect && currentAuthUser && currentAuthUser.team) {
-      if (teamSelect.querySelector(`option[value="${currentAuthUser.team}"]`)) {
-        teamSelect.value = currentAuthUser.team;
-      }
+      selectOptionMatchingTeam(teamSelect, currentAuthUser.team);
       teamSelect.disabled = true;
     }
   }
 
   if (currentAuthUser) {
     if (teamSelect && canCreateShared && currentAuthUser.team && currentAuthUser.team !== 'Semua Tim') {
-      teamSelect.value = currentAuthUser.team;
+      selectOptionMatchingTeam(teamSelect, currentAuthUser.team);
     }
     const emailInput = document.getElementById('agendaEmail');
     if (emailInput) emailInput.value = currentAuthUser.email || currentAuthUser.fullName;
@@ -4244,25 +5513,39 @@ function bukaModalTambahAgenda(prefilledDate) {
 }
 
 function buildLocalAgendaEvent(formObj, taskId, creator) {
+  const progresVal = formObj.progres !== undefined && formObj.progres !== null
+    ? Math.max(0, Math.min(100, parseInt(formObj.progres, 10) || 0))
+    : getDefaultProgresByStatus(formObj.status);
+  const statusVal = formObj.status || getStatusFromProgres(progresVal);
   return {
     id: taskId,
     title: formObj.taskName,
     start: formObj.startDate,
     end: formObj.endDate,
-    backgroundColor: formObj.status === "Completed" ? "#059669" : (formObj.status === "In Progress" ? "#D97706" : "#DC2626"),
+    backgroundColor: statusVal === "Completed" ? "#059669" : (statusVal === "In Progress" ? "#D97706" : "#DC2626"),
     extendedProps: {
       rawTitle: formObj.taskName,
-      pic: formObj.emailRecipient,
+      pic: formObj.emailRecipient || formObj.pic || '',
       category: formObj.category,
-      status: formObj.status,
+      status: statusVal,
       repeat: formObj.repeat || "none",
       repeatLabel: formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja"),
       team: formObj.team,
       sifat: formObj.sifat,
       createdBy: creator,
-      buktiUrl: formObj.buktiUrl,
+      buktiUrl: formObj.buktiUrl || '',
       startDate: formObj.startDate,
-      endDate: formObj.endDate
+      endDate: formObj.endDate,
+      rencanaKinerja: formObj.rencanaKinerja || '',
+      ikiRencanaKinerja: formObj.ikiRencanaKinerja || '',
+      useDatePeriod: Boolean(formObj.useDatePeriod),
+      useTime: Boolean(formObj.useTime),
+      jamMulai: formObj.jamMulai || '',
+      jamSelesai: formObj.jamSelesai || '',
+      progres: progresVal,
+      capaian: formObj.capaian || '',
+      masukSkp: formObj.masukSkp !== undefined ? Boolean(formObj.masukSkp) : (statusVal === 'Completed'),
+      deskripsiKegiatan: formObj.deskripsiKegiatan || ''
     }
   };
 }
@@ -4328,7 +5611,7 @@ async function simpanAgenda(e) {
   let message = "";
 
   try {
-    if (gasApiUrl) {
+    if (isOnlineGasSession()) {
       const res = await apiPost('addAgenda', formObj);
       if (res && res.success) {
         success = true;
@@ -4466,18 +5749,25 @@ async function simpanPerubahanStatus(taskId) {
   }
 
   const newStatus = document.getElementById('editStatusSelect').value;
+  const syncedProg = getDefaultProgresByStatus(newStatus);
   const applyLocalStatus = () => {
     const bgColor = newStatus === "Completed" ? "#059669" : (newStatus === "In Progress" ? "#D97706" : "#DC2626");
     calendarEventsData.forEach(ev => {
       if (String(ev.id) === String(taskId)) {
         if (!ev.extendedProps) ev.extendedProps = {};
         ev.extendedProps.status = newStatus;
+        if (newStatus === 'In Progress') {
+          const curP = parseInt(ev.extendedProps.progres, 10);
+          ev.extendedProps.progres = (!isNaN(curP) && curP > 0 && curP < 100) ? curP : 50;
+        } else {
+          ev.extendedProps.progres = syncedProg;
+        }
         ev.backgroundColor = bgColor;
       }
     });
   };
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('updateAgendaStatus', { taskId, newStatus });
     if (res && res.success) {
       showToast(res.message || 'Status berhasil diperbarui!', 'success');
@@ -4596,7 +5886,7 @@ async function prosesEksekusiHapusLinkCard() {
 
   const { mainTab, subTab, linkName } = selectedLinkForDeleteObj;
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteLink', { mainTab, subTab, linkName, pin });
     if (res && res.success) {
       showToast(res.message || 'Link berhasil dihapus!', 'success');
@@ -4708,7 +5998,7 @@ async function simpanTimBaru(e) {
   let success = false;
   let message = '';
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('addTeam', { teamName, iku });
     if (res && res.success) {
       success = true;
@@ -4760,7 +6050,7 @@ async function hapusTimAksi(teamId, teamName) {
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteTeam', { teamId, teamName, pin: '1611' });
     if (res && res.success) {
       showToast(res.message || `Tim '${teamName}' berhasil dihapus!`, 'success');
@@ -4800,7 +6090,7 @@ async function muatDaftarUser() {
   tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
 
   let list = [];
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiGet('getUsers', { requestUser: currentAuthUser.username, requestRole: currentAuthUser.role });
     if (res && res.success && Array.isArray(res.data)) {
       list = res.data;
@@ -4868,7 +6158,7 @@ async function simpanUserBaru(e) {
   let success = false;
   let message = "";
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('addUser', formObj);
     if (res && res.success) {
       success = true;
@@ -4913,7 +6203,7 @@ async function hapusUserAksi(userId, username) {
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteUser', { userId, targetUsername: displayUser, pin: '1611' });
     if (res && res.success) {
       showToast(res.message || 'User berhasil dihapus!', 'success');
@@ -4958,7 +6248,7 @@ function populatePanelDropdowns() {
   delSubMainSelect.innerHTML = '';
   if (delMainOnlySelect) delMainOnlySelect.innerHTML = '';
 
-  const keys = Object.keys(hierarchyData);
+  const keys = sortNamesByStandardOrder(Object.keys(hierarchyData));
   keys.forEach(k => {
     mainSelect.innerHTML += `<option value="${k}">${k}</option>`;
     delLinkMainSelect.innerHTML += `<option value="${k}">${k}</option>`;
@@ -5010,7 +6300,7 @@ async function updateDelLinkNameOptions() {
 
   if (portalLinksCache[key]) {
     links = portalLinksCache[key];
-  } else if (gasApiUrl && selectedMain && selectedSub) {
+  } else if (isOnlineGasSession() && selectedMain && selectedSub) {
     const res = await apiGet('getLinksBySubTab', { mainTab: selectedMain, subTab: selectedSub });
     if (res && res.success && Array.isArray(res.data)) {
       links = res.data;
@@ -5056,7 +6346,7 @@ async function simpanLinkAplikasi(e) {
     password: document.getElementById('linkPassword').value
   };
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('addLink', formObj);
     if (res && res.success) {
       showToast(res.message || 'Link berhasil disimpan!', 'success');
@@ -5102,7 +6392,7 @@ async function hapusLinkAksi(e) {
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteLink', { mainTab: main, subTab: sub, linkName, pin });
     if (res && res.success) {
       showToast(res.message || 'Link berhasil dihapus!', 'success');
@@ -5131,7 +6421,7 @@ async function simpanSubTabBaru(e) {
 
   if (!main || !sub) return;
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('addSubTab', { mainTab: main, subTab: sub });
     if (res && res.success) {
       showToast(res.message || 'Sub-Tab baru berhasil dibuat!', 'success');
@@ -5162,7 +6452,7 @@ async function hapusSubTabAksi(e) {
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteSubTab', { mainTab: main, subTab: sub, pin });
     if (res && res.success) {
       showToast(res.message || 'Sub-Tab berhasil dihapus!', 'success');
@@ -5194,7 +6484,7 @@ async function hapusMainTabAksi(e) {
     return;
   }
 
-  if (gasApiUrl) {
+  if (isOnlineGasSession()) {
     const res = await apiPost('deleteMainTab', { mainTab: main, pin });
     if (res && res.success) {
       showToast(res.message || 'Kategori Utama berhasil dihapus!', 'success');
@@ -5210,6 +6500,811 @@ async function hapusMainTabAksi(e) {
     renderPortalCategoryPills();
     populatePanelDropdowns();
     showToast(`Kategori '${main}' berhasil dihapus!`, 'success');
+  }
+}
+
+// ========================================================
+// EDIT LINK, STANDARISASI TAB, & INNOVATION POOL
+// ========================================================
+function updateEditLinkSubTabOptions() {
+  const mainSel = document.getElementById('editLinkMainTab');
+  const subSel = document.getElementById('editLinkSubTab');
+  if (!mainSel || !subSel) return;
+  const selectedMain = mainSel.value;
+  subSel.innerHTML = '';
+  (hierarchyData[selectedMain] || [selectedMain]).forEach(s => {
+    subSel.innerHTML += `<option value="${escHtml(s)}">${escHtml(s)}</option>`;
+  });
+}
+
+async function bukaModalEditLink(mainTab, subTab, linkName) {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin atau Ketua Tim yang dapat mengedit tautan.', 'error');
+    return;
+  }
+
+  const key = `${mainTab}_${subTab}`;
+  const links = portalLinksCache[key] || SAMPLE_LINKS[key] || [];
+  const idx = links.findIndex(l => String(l.name).trim() === String(linkName).trim());
+  const linkObj = idx >= 0 ? links[idx] : null;
+  if (!linkObj) {
+    showToast('Data link tidak ditemukan.', 'error');
+    return;
+  }
+
+  tutupSemuaModal();
+
+  const mainSel = document.getElementById('editLinkMainTab');
+  if (mainSel) {
+    mainSel.innerHTML = '';
+    Object.keys(hierarchyData).forEach(k => {
+      mainSel.innerHTML += `<option value="${escHtml(k)}">${escHtml(k)}</option>`;
+    });
+    mainSel.value = mainTab;
+  }
+  updateEditLinkSubTabOptions();
+  const subSel = document.getElementById('editLinkSubTab');
+  if (subSel) subSel.value = subTab;
+
+  document.getElementById('editLinkOrigMainTab').value = mainTab;
+  document.getElementById('editLinkOrigSubTab').value = subTab;
+  document.getElementById('editLinkOrigName').value = linkObj.name;
+
+  document.getElementById('editLinkName').value = linkObj.name || '';
+  document.getElementById('editLinkUrl').value = linkObj.url || '';
+  document.getElementById('editLinkDescription').value = linkObj.description || '';
+  document.getElementById('editLinkAllowedEmails').value = linkObj.access || 'Umum';
+  document.getElementById('editLinkPosition').value = idx + 1;
+  document.getElementById('editLinkUsername').value = linkObj.username || '';
+  document.getElementById('editLinkPassword').value = linkObj.password || '';
+
+  document.getElementById('modalEditLink').style.display = 'flex';
+
+  // Jika kredensial tersimpan di server namun belum ada di cache, ambil otomatis agar saat edit tidak hilang
+  if (isOnlineGasSession() && linkObj.hasCredentials && !linkObj.username && !linkObj.password) {
+    const credRes = await apiGet('getLinkCredentials', { mainTab, subTab, linkName: linkObj.name });
+    if (credRes && credRes.success && credRes.data) {
+      document.getElementById('editLinkUsername').value = credRes.data.username || '';
+      document.getElementById('editLinkPassword').value = credRes.data.password || '';
+    }
+  }
+}
+
+async function simpanEditLinkAplikasi(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSimpanEditLink');
+  if (btn && btn.disabled) return;
+
+  const origMainTab = document.getElementById('editLinkOrigMainTab').value;
+  const origSubTab = document.getElementById('editLinkOrigSubTab').value;
+  const origName = document.getElementById('editLinkOrigName').value;
+
+  const targetMainTab = document.getElementById('editLinkMainTab').value;
+  const targetSubTab = document.getElementById('editLinkSubTab').value;
+  const linkName = document.getElementById('editLinkName').value.trim();
+  const url = formatUrl(document.getElementById('editLinkUrl').value);
+  const description = document.getElementById('editLinkDescription').value.trim();
+  const allowedEmails = document.getElementById('editLinkAllowedEmails').value.trim() || 'Umum';
+  const username = document.getElementById('editLinkUsername').value;
+  const password = document.getElementById('editLinkPassword').value;
+  const desiredPos = parseInt(document.getElementById('editLinkPosition').value, 10);
+
+  if (!isSafeHttpUrl(url)) {
+    showToast('URL link harus valid (http:// atau https://).', 'warning');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  try {
+    const payload = {
+      originalMainTab: origMainTab,
+      originalSubTab: origSubTab,
+      originalLinkName: origName,
+      targetMainTab,
+      targetSubTab,
+      linkName,
+      url,
+      description,
+      allowedEmails,
+      username,
+      password
+    };
+
+    if (isOnlineGasSession()) {
+      const res = await apiPost('updateLink', payload);
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Gagal memperbarui link.', 'error');
+        return;
+      }
+
+      delete portalLinksCache[`${origMainTab}_${origSubTab}`];
+      delete portalLinksCache[`${targetMainTab}_${targetSubTab}`];
+
+      // Jika posisi urutan diatur di tab tujuan
+      if (!isNaN(desiredPos) && desiredPos >= 1) {
+        const fetchRes = await apiGet('getLinksBySubTab', { mainTab: targetMainTab, subTab: targetSubTab });
+        if (fetchRes && fetchRes.success && Array.isArray(fetchRes.data)) {
+          const list = fetchRes.data.slice();
+          const curIdx = list.findIndex(l => l.name === linkName);
+          const targetIdx = Math.max(0, Math.min(list.length - 1, desiredPos - 1));
+          if (curIdx >= 0 && curIdx !== targetIdx) {
+            const [item] = list.splice(curIdx, 1);
+            list.splice(targetIdx, 0, item);
+            await apiPost('reorderLinks', {
+              mainTab: targetMainTab,
+              subTab: targetSubTab,
+              orderedNames: list.map(l => l.name)
+            });
+            delete portalLinksCache[`${targetMainTab}_${targetSubTab}`];
+          }
+        }
+      }
+
+      tutupSemuaModal();
+      currentActiveMainTab = targetMainTab;
+      currentActiveSubTab = targetSubTab;
+      renderPortalCategoryPills();
+      showToast(res.message || 'Link berhasil diperbarui!', 'success');
+    } else {
+      const srcKey = `${origMainTab}_${origSubTab}`;
+      const dstKey = `${targetMainTab}_${targetSubTab}`;
+      const srcList = (SAMPLE_LINKS[srcKey] || []).slice();
+      const idx = srcList.findIndex(l => l.name === origName);
+      if (idx >= 0) srcList.splice(idx, 1);
+      SAMPLE_LINKS[srcKey] = srcList;
+
+      if (!SAMPLE_LINKS[dstKey]) SAMPLE_LINKS[dstKey] = [];
+      const newObj = {
+        name: linkName,
+        url,
+        description,
+        access: allowedEmails,
+        username,
+        password,
+        hasUsername: Boolean(username),
+        hasPassword: Boolean(password),
+        hasCredentials: Boolean(username || password)
+      };
+
+      if (srcKey === dstKey) {
+        const targetIdx = !isNaN(desiredPos) ? Math.max(0, Math.min(SAMPLE_LINKS[dstKey].length, desiredPos - 1)) : Math.max(0, idx);
+        SAMPLE_LINKS[dstKey].splice(targetIdx, 0, newObj);
+      } else {
+        const targetIdx = !isNaN(desiredPos) ? Math.max(0, Math.min(SAMPLE_LINKS[dstKey].length, desiredPos - 1)) : SAMPLE_LINKS[dstKey].length;
+        SAMPLE_LINKS[dstKey].splice(targetIdx, 0, newObj);
+      }
+      portalLinksCache[dstKey] = SAMPLE_LINKS[dstKey];
+      delete portalLinksCache[srcKey];
+
+      tutupSemuaModal();
+      currentActiveMainTab = targetMainTab;
+      currentActiveSubTab = targetSubTab;
+      renderPortalCategoryPills();
+      showToast('Link berhasil diperbarui!', 'success');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
+    }
+  }
+}
+
+function resolveStandardMigrationTarget(oldMain, oldSub) {
+  const exactMap = {
+    'Subbag Umum::Keuangan': ['Umum', 'Keuangan'],
+    'Subbag Umum::Kepegawaian': ['Umum', 'Kepegawaian'],
+    'Subbag Umum::Umum': ['Umum', 'Umum'],
+    'Subbag Umum::SAKIP': ['SAKIP', 'SAKIP'],
+    'Tim Distribusi::Sensus Ekonomi': ['Distribusi', 'Statistik Distribusi / Sensus Ekonomi'],
+    'Tim Distribusi::pengadaan': ['Umum', 'Pengadaan'],
+    'Tim Humas::pengadaan': ['Umum', 'Pengadaan']
+  };
+  const key = `${oldMain}::${oldSub}`;
+  if (exactMap[key]) return exactMap[key];
+
+  const subLower = String(oldSub || '').trim().toLowerCase();
+  for (const stdMain of Object.keys(SAMPLE_HIERARCHY)) {
+    for (const stdSub of SAMPLE_HIERARCHY[stdMain]) {
+      if (stdSub.toLowerCase() === subLower) return [stdMain, stdSub];
+    }
+  }
+  const cleanMain = String(oldMain || '').replace(/^tim\s+/i, '').trim().toLowerCase();
+  const matchedMain = Object.keys(SAMPLE_HIERARCHY).find(m => m.toLowerCase() === cleanMain);
+  if (matchedMain) return [matchedMain, SAMPLE_HIERARCHY[matchedMain][0]];
+  return ['Umum', 'Umum'];
+}
+
+async function migrateLegacyDirectoryLinks(oldHierarchy) {
+  const stdKeys = Object.keys(SAMPLE_HIERARCHY);
+  let migrated = 0;
+  let failed = false;
+
+  for (const oldMain of Object.keys(oldHierarchy || {})) {
+    if (stdKeys.includes(oldMain)) continue;
+    const oldSubs = Array.isArray(oldHierarchy[oldMain]) ? oldHierarchy[oldMain] : [];
+    for (const oldSub of oldSubs) {
+      const srcRes = await apiGet('getLinksBySubTab', { mainTab: oldMain, subTab: oldSub });
+      if (!srcRes || !srcRes.success || !Array.isArray(srcRes.data) || srcRes.data.length === 0) continue;
+
+      const [destMain, destSub] = resolveStandardMigrationTarget(oldMain, oldSub);
+      const destRes = await apiGet('getLinksBySubTab', { mainTab: destMain, subTab: destSub });
+      const existingNames = new Set(
+        (destRes && destRes.success && Array.isArray(destRes.data) ? destRes.data : [])
+          .map(l => String(l.name || '').trim().toLowerCase())
+      );
+
+      for (const link of srcRes.data) {
+        const nameTrim = String(link.name || '').trim();
+        if (!nameTrim || existingNames.has(nameTrim.toLowerCase())) continue;
+        const addRes = await apiPost('addLink', {
+          targetMainTab: destMain,
+          targetSubTab: destSub,
+          linkName: nameTrim,
+          url: link.url || '',
+          description: link.description || '',
+          allowedEmails: link.allowed || 'Umum',
+          username: link.username || '',
+          password: link.password || ''
+        });
+        if (!addRes || !addRes.success) {
+          failed = true;
+        } else {
+          migrated++;
+          existingNames.add(nameTrim.toLowerCase());
+        }
+      }
+    }
+  }
+  return { migrated, failed };
+}
+
+async function terapkan13TimStandar(replaceExisting = true) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Admin yang dapat menstandarkan daftar 13 tim kerja.', 'error');
+    return;
+  }
+
+  let pin = '';
+  if (replaceExisting) {
+    pin = prompt('Masukkan PIN Keamanan (1611) untuk mengganti daftar Tim Kerja Agenda Kegiatan ke 13 Tim standar:');
+    if (!pin) return;
+    if (pin.trim() !== '1611') {
+      showToast('PIN konfirmasi salah! Ketik 1611.', 'error');
+      return;
+    }
+  }
+
+  if (isOnlineGasSession()) {
+    showToast('Menstandarkan 13 Tim Kerja Agenda Kegiatan...', 'info');
+    const res = await apiPost('syncStandardTeams', { replaceExisting, pin });
+    if (res && !res.success && !res.networkError && /tidak dikenal|unknown/i.test(String(res.message || ''))) {
+      const stdNames = DEFAULT_TEAMS.map(t => t.name.toLowerCase());
+      if (replaceExisting) {
+        for (const oldTeam of teamsListData) {
+          if (!stdNames.includes(String(oldTeam.name || '').trim().toLowerCase())) {
+            await apiPost('deleteTeam', { teamId: oldTeam.id || oldTeam.name, teamName: oldTeam.name, pin });
+          }
+        }
+      }
+      for (const std of DEFAULT_TEAMS) {
+        const exists = teamsListData.some(t => String(t.name || '').trim().toLowerCase() === std.name.toLowerCase());
+        if (!exists) {
+          await apiPost('addTeam', { teamName: std.name, iku: std.iku });
+        }
+      }
+      await loadTeams();
+      if (document.getElementById('modalKelolaTim') && document.getElementById('modalKelolaTim').style.display === 'flex') {
+        await muatDaftarTim();
+      }
+      showToast('Daftar 13 Tim Kerja standar berhasil diterapkan!', 'success');
+      return;
+    }
+
+    if (res && res.success) {
+      if (Array.isArray(res.data)) {
+        teamsListData = sortTeamsByStandardOrder(res.data);
+        teamsListData.forEach(t => { if (t.name && t.iku) KIPAPP_IKU_MAP[t.name] = t.iku; });
+        syncAllTeamSelectors();
+      } else {
+        await loadTeams();
+      }
+      if (document.getElementById('modalKelolaTim') && document.getElementById('modalKelolaTim').style.display === 'flex') {
+        await muatDaftarTim();
+      }
+      showToast(res.message || 'Daftar 13 Tim Kerja standar diterapkan!', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menerapkan 13 Tim Kerja standar.', 'error');
+    }
+  } else {
+    teamsListData = DEFAULT_TEAMS.map(t => ({ ...t }));
+    syncAllTeamSelectors();
+    await muatDaftarTim();
+    showToast('Daftar 13 Tim Kerja standar diterapkan!', 'success');
+  }
+}
+
+async function terapkanHierarkiStandar(replaceExisting) {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin atau Ketua Tim yang dapat menstandarkan direktori.', 'error');
+    return;
+  }
+
+  let pin = '';
+  if (replaceExisting) {
+    pin = prompt('Masukkan PIN Keamanan (1611) untuk mereset susunan Tab & Sub-Tab ke standar BPS Empat Lawang:');
+    if (!pin) return;
+    if (pin.trim() !== '1611') {
+      showToast('PIN konfirmasi salah! Ketik 1611.', 'error');
+      return;
+    }
+  }
+
+  if (isOnlineGasSession()) {
+    const oldHierarchy = JSON.parse(JSON.stringify(hierarchyData || {}));
+    const stdKeys = Object.keys(SAMPLE_HIERARCHY);
+
+    showToast('Memproses standarisasi tab & migrasi link...', 'info');
+    let migResult = { migrated: 0, failed: false };
+    if (replaceExisting) {
+      migResult = await migrateLegacyDirectoryLinks(oldHierarchy);
+      if (migResult.failed) {
+        showToast('Sebagian link gagal dipindahkan. Penghapusan tab lama dibatalkan demi keamanan data.', 'error');
+        return;
+      }
+    }
+
+    const res = await apiPost('syncStandardHierarchy', { replaceExisting, pin });
+    if (res && !res.success && !res.networkError && /tidak dikenal|unknown/i.test(String(res.message || ''))) {
+      let addFailed = false;
+      for (const main of stdKeys) {
+        for (const sub of SAMPLE_HIERARCHY[main]) {
+          const exists = Array.isArray(oldHierarchy[main]) && oldHierarchy[main].includes(sub);
+          if (!exists) {
+            const subRes = await apiPost('addSubTab', { mainTab: main, subTab: sub });
+            if (!subRes || !subRes.success) addFailed = true;
+          }
+        }
+      }
+      if (replaceExisting && !addFailed && !migResult.failed) {
+        for (const oldKey of Object.keys(oldHierarchy)) {
+          if (!stdKeys.includes(oldKey)) {
+            await apiPost('deleteMainTab', { mainTab: oldKey, pin });
+          }
+        }
+      }
+      portalLinksCache = {};
+      if (stdKeys.includes('Kepala')) {
+        currentActiveMainTab = 'Kepala';
+        currentActiveSubTab = SAMPLE_HIERARCHY['Kepala'][0];
+      } else if (stdKeys.includes('Umum')) {
+        currentActiveMainTab = 'Umum';
+        currentActiveSubTab = SAMPLE_HIERARCHY['Umum'][0];
+      }
+      await loadNavigationHierarchy();
+      tutupSemuaModal();
+      showToast(`Susunan ${stdKeys.length} Tab & 25 Sub-Tab standar diterapkan! (${migResult.migrated} link dipindahkan)`, 'success');
+      return;
+    }
+
+    if (res && res.success) {
+      portalLinksCache = {};
+      if (res.data) hierarchyData = sortHierarchyObjByStandardOrder(res.data);
+      else await loadNavigationHierarchy();
+      if (hierarchyData['Kepala']) {
+        currentActiveMainTab = 'Kepala';
+        currentActiveSubTab = hierarchyData['Kepala'][0] || 'Kepala';
+      } else if (hierarchyData['Umum']) {
+        currentActiveMainTab = 'Umum';
+        currentActiveSubTab = hierarchyData['Umum'][0] || 'Umum';
+      }
+      tutupSemuaModal();
+      renderPortalCategoryPills();
+      populatePanelDropdowns();
+      syncSidebarDirectoryLinks();
+      showToast(res.message || `Tab & Sub-Tab standar diterapkan! (${migResult.migrated} link dipindahkan)`, 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menerapkan tab standar.', 'error');
+    }
+  } else {
+    if (replaceExisting) {
+      hierarchyData = JSON.parse(JSON.stringify(SAMPLE_HIERARCHY));
+    } else {
+      Object.keys(SAMPLE_HIERARCHY).forEach(m => {
+        if (!hierarchyData[m]) hierarchyData[m] = [];
+        SAMPLE_HIERARCHY[m].forEach(s => {
+          if (!hierarchyData[m].includes(s)) hierarchyData[m].push(s);
+        });
+      });
+    }
+    tutupSemuaModal();
+    renderPortalCategoryPills();
+    populatePanelDropdowns();
+    syncSidebarDirectoryLinks();
+    showToast('Tab & Sub-Tab standar berhasil diterapkan!', 'success');
+  }
+}
+
+// ========================================================
+// INNOVATION POOL (GALERI INOVASI PEGAWAI)
+// ========================================================
+const debouncedFilterInnovationCards = debounce(() => renderInnovationCards(), 200);
+
+async function loadInnovations() {
+  const container = document.getElementById('innovationGridContainer');
+  if (container && innovationsListData.length === 0) {
+    container.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><p>Memuat daftar inovasi pegawai...</p></div>';
+  }
+
+  let loaded = false;
+  if (isOnlineGasSession()) {
+    const res = await apiGet('getInnovations');
+    if (res && res.success && Array.isArray(res.data)) {
+      innovationsListData = res.data;
+      loaded = true;
+    }
+  }
+
+  if (!loaded && innovationsListData.length === 0) {
+    innovationsListData = SAMPLE_INNOVATIONS.map(item => ({ ...item }));
+  }
+
+  renderInnovationCards();
+}
+
+function pilihKategoriInovasi(cat, btnEl) {
+  currentInnovationCategory = cat || 'ALL';
+  document.querySelectorAll('#innovationCategoryPills .main-pill-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) {
+    btnEl.classList.add('active');
+  } else {
+    document.querySelectorAll('#innovationCategoryPills .main-pill-btn').forEach(b => {
+      if ((cat === 'ALL' && b.innerText.includes('Semua')) || b.innerText.trim() === cat) {
+        b.classList.add('active');
+      }
+    });
+  }
+  renderInnovationCards();
+}
+
+function pilihKategoriInovasiSidebar(cat, btnEl) {
+  switchMainModule('innovation');
+  document.querySelectorAll('#subMenuInnovationGroup .nav-item').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  pilihKategoriInovasi(cat, null);
+}
+
+function renderInnovationCards() {
+  const container = document.getElementById('innovationGridContainer');
+  if (!container) return;
+
+  updateViewModeToggleUI('innovation');
+  const isListMode = (innovationViewMode === 'list');
+  container.className = isListMode ? 'portal-list-container' : 'portal-grid-container';
+
+  const searchInput = document.getElementById('inputSearchInnovation');
+  const search = (searchInput ? searchInput.value : '').toLowerCase().trim();
+
+  const source = innovationsListData || [];
+  let filtered = source;
+  if (currentInnovationCategory !== 'ALL') {
+    filtered = filtered.filter(i => (i.category || '') === currentInnovationCategory);
+  }
+  if (search) {
+    filtered = filtered.filter(i =>
+      (i.name || '').toLowerCase().includes(search) ||
+      (i.description || '').toLowerCase().includes(search) ||
+      (i.creator || '').toLowerCase().includes(search) ||
+      (i.category || '').toLowerCase().includes(search)
+    );
+  }
+
+  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  const canReorder = Boolean(canModify && !search && currentInnovationCategory === 'ALL' && filtered.length > 1);
+  const hintEl = document.getElementById('innovationReorderHint');
+  if (hintEl) hintEl.style.display = canReorder ? 'flex' : 'none';
+
+  if (filtered.length === 0) {
+    container.className = 'portal-grid-container';
+    container.innerHTML = `
+      <div class="empty-state" style="grid-column: 1 / -1;">
+        <i class="fa-regular fa-lightbulb"></i>
+        <h4>Belum ada inovasi pada kategori ini</h4>
+        <p>${canModify ? 'Klik tombol di bawah untuk menambahkan tautan inovasi buatan pegawai BPS Empat Lawang.' : 'Belum ada data inovasi yang sesuai filter.'}</p>
+        ${canModify ? '<button class="btn btn-emerald" onclick="bukaModalInovasi()">+ Tambah Inovasi Baru</button>' : ''}
+      </div>
+    `;
+    return;
+  }
+
+  const escJs = (v) => String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  let html = '';
+
+  filtered.forEach((inov, idx) => {
+    const validUrl = formatUrl(inov.url);
+    const safeHref = isSafeHttpUrl(validUrl) ? escHtml(validUrl) : '#';
+    const jsId = escJs(inov.id);
+    const jsName = escJs(inov.name);
+
+    const reorderBtns = canReorder ? `
+      <div class="card-order-controls" title="Atur posisi urutan">
+        <button type="button" class="btn-move-card" ${idx === 0 ? 'disabled' : ''} onclick="geserPosisiInovasi(${idx}, -1)" title="Geser ke atas">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+        <button type="button" class="btn-move-card" ${idx === filtered.length - 1 ? 'disabled' : ''} onclick="geserPosisiInovasi(${idx}, 1)" title="Geser ke bawah">
+          <i class="fa-solid fa-arrow-down"></i>
+        </button>
+      </div>
+    ` : '';
+
+    const editDelBtns = canModify ? `
+      ${reorderBtns}
+      <button type="button" class="btn-edit-card" onclick="bukaModalInovasi('${jsId}')" title="Edit Inovasi">
+        <i class="fa-solid fa-pen-to-square"></i>
+      </button>
+      <button type="button" class="btn-del-card" onclick="bukaModalHapusInovasi('${jsId}', '${jsName}')" title="Hapus Inovasi">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    ` : '';
+
+    const dragAttrs = canReorder
+      ? `draggable="true" ondragstart="onInovDragStart(event, ${idx})" ondragover="onPortalDragOver(event, this)" ondragleave="onPortalDragLeave(this)" ondrop="onInovDrop(event, ${idx}, this)"`
+      : '';
+
+    if (isListMode) {
+      html += `
+        <div class="link-list-row ${canReorder ? 'is-draggable' : ''}" ${dragAttrs}>
+          <div class="link-list-main">
+            <span class="link-order-badge">${idx + 1}</span>
+            <div class="app-icon-circle" style="width: 36px; height: 36px; font-size: 16px; background: #fef3c7; color: #b45309; flex-shrink: 0;">
+              <i class="fa-solid fa-lightbulb"></i>
+            </div>
+            <div class="link-list-info">
+              <div class="link-list-title-line">
+                <strong style="font-size: 14px; color: #0f172a;">${escHtml(inov.name)}</strong>
+                <span class="access-tag">${escHtml(inov.category || 'Aplikasi & Sistem')}</span>
+                <span class="inov-creator-chip"><i class="fa-solid fa-user-pen"></i> ${escHtml(inov.creator || '-')}</span>
+                <span class="inov-year-chip">${escHtml(inov.year || '2026')}</span>
+              </div>
+              <div style="font-size: 12px; color: #64748b; margin-top: 3px;">${escHtml(inov.description || 'Inovasi internal BPS Kabupaten Empat Lawang.')}</div>
+              <span class="link-list-url">${escHtml(validUrl)}</span>
+            </div>
+          </div>
+
+          <div class="link-list-actions">
+            <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="btn-open">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka
+            </a>
+            ${editDelBtns}
+          </div>
+        </div>
+      `;
+    } else {
+      html += `
+        <div class="link-card ${canReorder ? 'is-draggable' : ''}" ${dragAttrs}>
+          <div>
+            <div class="card-top">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="link-order-badge">${idx + 1}</span>
+                <div class="app-icon-circle" style="background: #fef3c7; color: #b45309;">
+                  <i class="fa-solid fa-lightbulb"></i>
+                </div>
+              </div>
+              <span class="access-tag">${escHtml(inov.category || 'Aplikasi & Sistem')}</span>
+            </div>
+
+            <h3 class="link-card-title">${escHtml(inov.name)}</h3>
+            <p class="link-card-desc">${escHtml(inov.description || 'Inovasi internal BPS Kabupaten Empat Lawang.')}</p>
+
+            <div class="inov-meta-badges">
+              <span class="inov-creator-chip"><i class="fa-solid fa-user-pen"></i> ${escHtml(inov.creator || '-')}</span>
+              <span class="inov-year-chip">${escHtml(inov.year || '2026')}</span>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="btn-open">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Inovasi
+            </a>
+            ${editDelBtns}
+          </div>
+        </div>
+      `;
+    }
+  });
+
+  if (!search && canModify) {
+    if (isListMode) {
+      html += `
+        <button type="button" class="btn btn-outline" style="justify-content: center; border-style: dashed; padding: 12px;" onclick="bukaModalInovasi()">
+          <i class="fa-solid fa-plus text-emerald"></i> + Tambah Inovasi Pegawai Baru
+        </button>
+      `;
+    } else {
+      html += `
+        <div class="link-card link-card-dashed-add" onclick="bukaModalInovasi()" title="Tambah tautan inovasi pegawai baru">
+          <div class="add-card-content">
+            <div class="add-icon-circle"><i class="fa-solid fa-plus"></i></div>
+            <h4 style="font-weight: 800; color: #01281a;">+ Tambah Inovasi Baru</h4>
+            <p style="font-size: 12px; color: #64748b;">Daftarkan karya inovasi pegawai BPS Empat Lawang</p>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  container.innerHTML = html;
+}
+
+function onInovDragStart(e, idx) {
+  draggedInnovationIndex = idx;
+  if (e && e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(idx));
+  }
+}
+
+function onInovDrop(e, targetIdx, el) {
+  if (e) e.preventDefault();
+  if (el) el.classList.remove('drag-over-target');
+  if (draggedInnovationIndex === null || draggedInnovationIndex === targetIdx) {
+    draggedInnovationIndex = null;
+    return;
+  }
+  const fromIdx = draggedInnovationIndex;
+  draggedInnovationIndex = null;
+  pindahkanInovasiKePosisi(fromIdx, targetIdx);
+}
+
+async function geserPosisiInovasi(idx, delta) {
+  await pindahkanInovasiKePosisi(idx, idx + delta);
+}
+
+async function pindahkanInovasiKePosisi(fromIdx, toIdx) {
+  const list = (innovationsListData || []).slice();
+  if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length || fromIdx === toIdx) return;
+
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved);
+  innovationsListData = list;
+  renderInnovationCards();
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('reorderInnovations', { orderedIds: list.map(i => i.id) });
+    if (res && res.success) {
+      if (Array.isArray(res.data)) {
+        innovationsListData = res.data;
+        renderInnovationCards();
+      }
+      showToast('Urutan inovasi disimpan.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menyimpan urutan inovasi.', 'error');
+    }
+  } else {
+    showToast('Urutan inovasi diperbarui.', 'success');
+  }
+}
+
+function bukaModalInovasi(inovId) {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin atau Ketua Tim yang dapat mengelola Innovation Pool.', 'error');
+    return;
+  }
+  tutupSemuaModal();
+
+  const isEdit = Boolean(inovId);
+  const item = isEdit ? innovationsListData.find(i => String(i.id) === String(inovId)) : null;
+
+  document.getElementById('modalInnovationTitle').innerText = isEdit ? 'Edit Inovasi Pegawai' : 'Tambah Inovasi Pegawai';
+  document.getElementById('inovEditId').value = item ? item.id : '';
+  document.getElementById('inovName').value = item ? item.name : '';
+  document.getElementById('inovUrl').value = item ? item.url : '';
+  document.getElementById('inovCategory').value = (item && item.category) ? item.category : 'Aplikasi & Sistem';
+  document.getElementById('inovYear').value = (item && item.year) ? item.year : String(new Date().getFullYear());
+  document.getElementById('inovCreator').value = item ? item.creator : (currentAuthUser ? currentAuthUser.fullName : '');
+  document.getElementById('inovDescription').value = item ? (item.description || '') : '';
+
+  document.getElementById('modalInnovationForm').style.display = 'flex';
+}
+
+async function simpanInovasi(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnSimpanInovasi');
+  if (btn && btn.disabled) return;
+
+  const id = document.getElementById('inovEditId').value.trim();
+  const isEdit = Boolean(id);
+  const name = document.getElementById('inovName').value.trim();
+  const url = formatUrl(document.getElementById('inovUrl').value);
+  const category = document.getElementById('inovCategory').value;
+  const year = document.getElementById('inovYear').value.trim() || String(new Date().getFullYear());
+  const creator = document.getElementById('inovCreator').value.trim();
+  const description = document.getElementById('inovDescription').value.trim();
+
+  if (!isSafeHttpUrl(url)) {
+    showToast('URL inovasi harus valid (http:// atau https://).', 'warning');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  try {
+    const payload = { id, innovationId: id, name, url, category, year, creator, description };
+    if (isOnlineGasSession()) {
+      const action = isEdit ? 'updateInnovation' : 'addInnovation';
+      const res = await apiPost(action, payload);
+      if (res && res.success) {
+        if (Array.isArray(res.data)) innovationsListData = res.data;
+        else await loadInnovations();
+        tutupSemuaModal();
+        renderInnovationCards();
+        showToast(res.message || 'Inovasi berhasil disimpan!', 'success');
+      } else {
+        showToast((res && res.message) || 'Gagal menyimpan inovasi.', 'error');
+      }
+    } else {
+      if (isEdit) {
+        const target = innovationsListData.find(i => String(i.id) === String(id));
+        if (target) Object.assign(target, { name, url, category, year, creator, description });
+      } else {
+        innovationsListData.push({ id: `INOV-${Date.now()}`, name, url, category, year, creator, description });
+      }
+      tutupSemuaModal();
+      renderInnovationCards();
+      showToast(isEdit ? 'Inovasi berhasil diperbarui!' : 'Inovasi berhasil ditambahkan!', 'success');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Inovasi';
+    }
+  }
+}
+
+function bukaModalHapusInovasi(inovId, inovName) {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin atau Ketua Tim yang dapat menghapus inovasi.', 'error');
+    return;
+  }
+  selectedInnovationForDelete = { id: inovId, name: inovName };
+  document.getElementById('delInovTargetNameText').innerText = `'${inovName}'`;
+  document.getElementById('inputPinDeleteInnovation').value = '';
+  tutupSemuaModal();
+  document.getElementById('modalConfirmDeleteInnovation').style.display = 'flex';
+}
+
+async function prosesEksekusiHapusInovasi() {
+  if (!selectedInnovationForDelete) return;
+  const pin = document.getElementById('inputPinDeleteInnovation').value.trim();
+  if (pin !== '1611') {
+    showToast('PIN konfirmasi salah! Ketik 1611.', 'error');
+    return;
+  }
+
+  const { id, name } = selectedInnovationForDelete;
+  if (isOnlineGasSession()) {
+    const res = await apiPost('deleteInnovation', { innovationId: id, pin });
+    if (res && res.success) {
+      if (Array.isArray(res.data)) innovationsListData = res.data;
+      else innovationsListData = innovationsListData.filter(i => String(i.id) !== String(id));
+      tutupSemuaModal();
+      renderInnovationCards();
+      showToast(res.message || `Inovasi '${name}' dihapus!`, 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menghapus inovasi.', 'error');
+    }
+  } else {
+    innovationsListData = innovationsListData.filter(i => String(i.id) !== String(id));
+    tutupSemuaModal();
+    renderInnovationCards();
+    showToast(`Inovasi '${name}' berhasil dihapus!`, 'success');
   }
 }
 

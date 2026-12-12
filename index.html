@@ -43,10 +43,10 @@
         <div class="login-brand-header">
           <div class="login-mascot-box">
             <div class="cyan-ring-glow"></div>
-            <img src="assets/mascot_cyber.png" alt="Mascot Katak SIKODOK" class="login-mascot-img"
-              onerror="this.src='https://img.icons8.com/emoji/96/frog-emoji.png'" />
+            <img src="assets/hero_mascot_blue.jpg" alt="Mascot Katak SIKODOK ALAI" class="login-mascot-img"
+              onerror="this.src='assets/mascot_cyber.png'" />
           </div>
-          <h2 class="login-app-title">SIKODOK ALAI</h2>
+          <h2 class="login-app-title">SIKODOK <span style="color: #ff9418;">ALAI</span></h2>
           <p class="login-app-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI
           </p>
           <div class="bps-pill-tag">
@@ -133,11 +133,35 @@
          LEFT SIDEBAR (SUB MENU DISAMPING)
          ======================================================== -->
     <aside class="sidebar-container" id="sidebarContainer">
+      <div class="sidebar-edge-handle" title="Arahkan kursor ke kiri untuk memunculkan menu sidebar">
+        <i class="fa-solid fa-angles-right"></i>
+        <span>MENU</span>
+      </div>
       <div class="sidebar-header">
-        <div class="sidebar-logo-box">
-          <img src="assets/sidebar_bps_logo.png" alt="Logo BPS" class="sidebar-bps-logo"
-            onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/2/28/Lambang_Badan_Pusat_Statistik_%28BPS%29_Indonesia.svg'" />
+        <div class="sidebar-pin-bar">
+          <span class="sidebar-pin-label">NAVIGASI KIRI</span>
+          <button type="button" class="sidebar-pin-btn" id="btnToggleSidebarPin" onclick="toggleSidebarAutoHide()"
+            title="Mode Auto-Hide (muncul saat diarahkan) / Sematkan Tetap">
+            <i class="fa-solid fa-thumbtack"></i>
+            <span id="sidebarPinText">Auto-Hide</span>
+          </button>
         </div>
+        <div class="sidebar-logo-box">
+          <div class="sidebar-bps-logo-frame">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/2/28/Lambang_Badan_Pusat_Statistik_%28BPS%29_Indonesia.svg?utm_source=id.wikipedia.org&amp;utm_campaign=index&amp;utm_content=original"
+              alt="Logo BPS" class="sidebar-bps-logo"
+              onerror="this.src='assets/sidebar_bps_logo.png'" />
+          </div>
+          <div class="sidebar-bps-caption">
+            <strong>BADAN PUSAT STATISTIK</strong>
+            <span>KABUPATEN EMPAT LAWANG</span>
+          </div>
+        </div>
+        <button type="button" class="nav-item sidebar-beranda-btn" id="sideBtnBeranda" onclick="switchMainModule('beranda')"
+          title="Beranda Eksekutif & Ringkasan">
+          <i class="fa-solid fa-house text-gold"></i>
+          <span>Beranda</span>
+        </button>
       </div>
 
       <!-- MODUL AKTIF INDICATOR -->
@@ -152,7 +176,7 @@
       <!-- SUB MENU HEADER -->
       <div class="sidebar-sub-heading">
         <span class="sidebar-sub-label">MENU SUB-MODUL</span>
-        <span class="sidebar-sub-badge" id="sidebarSubMenuBadge">4 Sub-Menu</span>
+        <span class="sidebar-sub-badge" id="sidebarSubMenuBadge">3 Sub-Menu</span>
       </div>
 
       <!-- SUB MENU NAVIGATION (DINAMIS SESUAI MODUL) -->
@@ -162,10 +186,6 @@
           <button class="nav-item active" id="subBtnDashboardJadwal" onclick="switchAgendaSubView('dashboard')">
             <i class="fa-solid fa-calendar-week text-emerald"></i>
             <span>Dashboard Agenda</span>
-          </button>
-          <button class="nav-item" id="subBtnEntriAgenda" onclick="bukaModalTambahAgenda()">
-            <i class="fa-solid fa-calendar-plus text-gold"></i>
-            <span>Entri Agenda</span>
           </button>
           <button class="nav-item" id="subBtnCapaianTarget" onclick="switchAgendaSubView('capaian')">
             <i class="fa-solid fa-bullseye text-cyan"></i>
@@ -183,29 +203,29 @@
             <i class="fa-solid fa-layer-group"></i>
             <span>Semua Direktori</span>
           </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Subbag Umum')">
-            <i class="fa-solid fa-building"></i>
-            <span>Subbag Umum</span>
+        </div>
+
+        <!-- Sub Menu Innovation Pool (Muncul saat Modul Innovation Pool aktif) -->
+        <div id="subMenuInnovationGroup" style="display: none; flex-direction: column; gap: 6px;">
+          <button class="nav-item active" onclick="pilihKategoriInovasiSidebar('ALL', this)">
+            <i class="fa-solid fa-lightbulb text-gold"></i>
+            <span>Semua Inovasi</span>
           </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Distribusi')">
-            <i class="fa-solid fa-truck-ramp-box"></i>
-            <span>Tim Distribusi</span>
+          <button class="nav-item" onclick="pilihKategoriInovasiSidebar('Aplikasi & Sistem', this)">
+            <i class="fa-solid fa-laptop-code text-emerald"></i>
+            <span>Aplikasi &amp; Sistem</span>
           </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Produksi')">
-            <i class="fa-solid fa-seedling"></i>
-            <span>Tim Produksi</span>
+          <button class="nav-item" onclick="pilihKategoriInovasiSidebar('Otomasi & AI', this)">
+            <i class="fa-solid fa-robot text-cyan"></i>
+            <span>Otomasi &amp; AI</span>
           </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Sosial')">
-            <i class="fa-solid fa-users"></i>
-            <span>Tim Sosial</span>
+          <button class="nav-item" onclick="pilihKategoriInovasiSidebar('Dashboard & Visualisasi', this)">
+            <i class="fa-solid fa-chart-line text-blue"></i>
+            <span>Dashboard &amp; Visual</span>
           </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Tim Nerwilis')">
-            <i class="fa-solid fa-chart-pie"></i>
-            <span>Tim Nerwilis</span>
-          </button>
-          <button class="nav-item" onclick="pilihKategoriSidebar('Tim IPDS')">
-            <i class="fa-solid fa-laptop-code"></i>
-            <span>Tim IPDS</span>
+          <button class="nav-item" onclick="pilihKategoriInovasiSidebar('Tata Kelola & Layanan', this)">
+            <i class="fa-solid fa-gears text-amber"></i>
+            <span>Tata Kelola &amp; Layanan</span>
           </button>
         </div>
 
@@ -233,16 +253,48 @@
          ======================================================== -->
     <main class="main-viewport">
 
-      <!-- TOP GLOBAL NAVBAR (3 MENU UTAMA DI ATAS & USER PROFILE) -->
+      <!-- TOP BRAND HEADER BAR (GAYA EKSEKUTIF BPS EMPAT LAWANG) -->
+      <div class="bps-top-brand-strip">
+        <div class="bps-strip-left">
+          <div class="bps-strip-logo-wrap" onclick="switchMainModule('beranda')" title="Kembali ke Beranda" style="cursor:pointer;">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/2/28/Lambang_Badan_Pusat_Statistik_%28BPS%29_Indonesia.svg?utm_source=id.wikipedia.org&amp;utm_campaign=index&amp;utm_content=original"
+              alt="Logo BPS" class="bps-strip-logo"
+              onerror="this.src='assets/sidebar_bps_logo.png'" />
+          </div>
+          <div class="bps-strip-agency">
+            <strong>BADAN PUSAT STATISTIK</strong>
+            <small>KABUPATEN EMPAT LAWANG</small>
+          </div>
+        </div>
+        <div class="bps-strip-center">
+          <div class="bps-strip-appname">SIKODOK <span>ALAI</span></div>
+          <p class="bps-strip-desc">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis Artificial Intelligent</p>
+        </div>
+        <div class="bps-strip-right">
+          <div class="bps-berakhlak-pill">
+            <span class="berakhlak-tag">Ber<b>AKHLAK</b></span>
+            <small>Orientasi Pelayanan · Akuntabel · Kompeten</small>
+          </div>
+          <div class="bps-strip-slogan">
+            Kinerja Terbaik<br><span>untuk Empat Lawang</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP GLOBAL NAVBAR (4 MENU UTAMA DI ATAS & USER PROFILE) -->
       <header class="top-global-navbar">
         <div class="top-nav-brand">
+          <button type="button" class="sidebar-header-toggle-btn" id="btnHeaderSidebarToggle" onclick="toggleSidebarAutoHide()"
+            title="Buka/Tutup & Atur Mode Auto-Hide Menu Kiri">
+            <i class="fa-solid fa-bars"></i>
+          </button>
           <div class="top-breadcrumb-tag" id="topNavBreadcrumb">
             <i class="fa-solid fa-calendar-days text-gold"></i>
             <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>
           </div>
         </div>
 
-        <!-- 3 MENU UTAMA DI ATAS -->
+        <!-- 4 MENU UTAMA DI ATAS -->
         <nav class="top-main-nav-group">
           <button class="top-main-menu-btn active" id="topBtnAgenda" onclick="switchMainModule('agenda')"
             title="Modul Agenda Kegiatan Satker">
@@ -264,10 +316,10 @@
             <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 10px;"></i>
           </a>
 
-          <button class="top-main-menu-btn" id="topBtnBeranda" onclick="switchMainModule('beranda')"
-            title="Beranda Eksekutif & Ringkasan">
-            <i class="fa-solid fa-house"></i>
-            <span>Beranda</span>
+          <button class="top-main-menu-btn" id="topBtnInnovationPool" onclick="switchMainModule('innovation')"
+            title="Galeri Link Inovasi Pegawai BPS Empat Lawang">
+            <i class="fa-solid fa-lightbulb text-amber"></i>
+            <span>Innovation Pool</span>
           </button>
         </nav>
 
@@ -536,43 +588,46 @@
           </div>
         </div>
 
-        <!-- VIEW 2: BERANDA EKSEKUTIF (HERO 3D FROG & COUNTER CARDS) -->
+        <!-- VIEW 2: BERANDA EKSEKUTIF (HERO 3D FROG & COUNTER CARDS - TEMA ROYAL BPS) -->
         <div class="view-panel" id="viewBeranda">
-          <header class="top-hero-header" style="margin-bottom: 24px;">
+          <header class="top-hero-header" style="margin-bottom: 20px;">
+            <div class="hero-backdrop-art">
+              <img src="assets/hero_building_blue.jpg" alt="Kantor BPS Kabupaten Empat Lawang" class="hero-bg-building-img"
+                onerror="this.src='assets/bps_building.png'" />
+            </div>
             <div class="hero-left-brand">
-              <div class="mascot-portal-box">
-                <div class="cyan-ring-glow"></div>
-                <img src="assets/mascot_cyber.png" alt="Mascot Katak SIKODOK" class="hero-mascot-img"
-                  onerror="this.src='https://img.icons8.com/emoji/96/frog-emoji.png'" />
-              </div>
               <div class="hero-brand-text">
-                <h1 class="main-hero-title">SIKODOK ALAI</h1>
+                <div class="hero-eyebrow"><i class="fa-solid fa-sparkles"></i> BPS KABUPATEN EMPAT LAWANG</div>
+                <h1 class="main-hero-title">Selamat Datang di<br><span class="hero-brand-main">SIKODOK</span> <span class="hero-brand-accent">ALAI</span></h1>
                 <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi
-                  Berbasis AI</p>
+                  Berbasis Artificial Intelligent.</p>
+                <div class="hero-tagline-pill">
+                  Ramah Kinerja Mewah Mendukung <b>BPS Empat Lawang Kinerja Terbaik</b>
+                </div>
               </div>
             </div>
             <div class="hero-right-meta">
-              <div class="building-backdrop">
-                <img src="assets/bps_building.png" alt="Gedung Kantor BPS" class="building-img"
-                  onerror="this.style.display='none'" />
+              <div class="mascot-portal-box mascot-hero-showcase">
+                <div class="cyan-ring-glow"></div>
+                <img src="assets/hero_mascot_blue.jpg" alt="Mascot Katak SIKODOK ALAI" class="hero-mascot-img"
+                  onerror="this.src='assets/mascot_cyber.png'" />
               </div>
             </div>
           </header>
 
-          <!-- 3 HERO QUICK-ACTION FEATURE CARDS -->
-          <section class="hero-action-cards" style="margin-bottom: 24px;">
+          <!-- 4 HERO QUICK-ACTION FEATURE CARDS -->
+          <section class="hero-action-cards" style="margin-bottom: 18px;">
             <div class="action-card card-agenda" onclick="switchMainModule('agenda')" title="Buka Jadwal Kegiatan">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
-                <div class="action-icon-wrapper">
-                  <img src="assets/ico_calendar_3d.png" alt="Agenda 3D Icon" class="action-3d-icon"
-                    onerror="this.style.display='none'" />
+                <div class="action-icon-wrapper action-icon-blue">
+                  <i class="fa-solid fa-calendar-check"></i>
                 </div>
                 <div class="action-card-info">
-                  <h3 class="action-card-title text-gold">AGENDA</h3>
-                  <p class="action-card-desc">Kelola Agenda<br>Lebih Mudah &amp; Terstruktur</p>
+                  <h3 class="action-card-title">Agenda</h3>
+                  <p class="action-card-desc">Informasi &amp; jadwal kegiatan BPS Empat Lawang</p>
                 </div>
-                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
               </div>
             </div>
 
@@ -580,15 +635,14 @@
               title="Buka Direktori Link Aplikasi">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
-                <div class="action-icon-wrapper">
-                  <img src="assets/ico_link_3d.png" alt="Link 3D Icon" class="action-3d-icon"
-                    onerror="this.style.display='none'" />
+                <div class="action-icon-wrapper action-icon-emerald">
+                  <i class="fa-solid fa-link"></i>
                 </div>
                 <div class="action-card-info">
-                  <h3 class="action-card-title text-gold-cyan">LINK</h3>
-                  <p class="action-card-desc">Akses Aplikasi<br>Lebih Cepat &amp; Terintegrasi</p>
+                  <h3 class="action-card-title">Direktori LINK</h3>
+                  <p class="action-card-desc">Kumpulan tautan penting untuk mendukung kerja</p>
                 </div>
-                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
               </div>
             </div>
 
@@ -597,17 +651,31 @@
               title="Buka SANDI-AI di Tab Baru">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
-                <div class="action-icon-wrapper">
-                  <img src="assets/ico_shield_3d.png" alt="SANDI-AI 3D Icon" class="action-3d-icon"
-                    onerror="this.style.display='none'" />
+                <div class="action-icon-wrapper action-icon-orange">
+                  <i class="fa-solid fa-robot"></i>
                 </div>
                 <div class="action-card-info">
-                  <h3 class="action-card-title text-gold">SANDI-AI</h3>
-                  <p class="action-card-desc">Keamanan Akun<br>Lebih Cerdas &amp; Praktis</p>
+                  <h3 class="action-card-title">SANDI AI</h3>
+                  <p class="action-card-desc">Asisten cerdas naskah dinas &amp; kinerja Anda</p>
                 </div>
-                <div class="action-btn-circle"><i class="fa-solid fa-arrow-right"></i></div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
               </div>
             </a>
+
+            <div class="action-card card-innovation" onclick="switchMainModule('innovation')"
+              title="Buka Galeri Innovation Pool">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper action-icon-violet">
+                  <i class="fa-solid fa-lightbulb"></i>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title">Innovation Pool</h3>
+                  <p class="action-card-desc">Inovasi pegawai untuk pelayanan lebih baik</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
+              </div>
+            </div>
           </section>
 
           <!-- 4 STATS COUNTER CARDS -->
@@ -645,6 +713,64 @@
               </div>
             </div>
           </section>
+
+          <!-- 3-PANEL EXECUTIVE OVERVIEW ROW (AGENDA TERDEKAT, INOVASI & DIREKTORI, INFO CEPAT) -->
+          <section class="beranda-bottom-grid">
+            <div class="beranda-panel">
+              <div class="beranda-panel-head">
+                <span><i class="fa-regular fa-calendar-check"></i> Agenda Terbaru &amp; Terjadwal</span>
+                <button type="button" class="beranda-panel-link" onclick="switchMainModule('agenda')">Lihat Semua &rarr;</button>
+              </div>
+              <div class="beranda-panel-body" id="berandaAgendaPreviewList">
+                <div class="beranda-empty-note">Memuat jadwal kegiatan satker...</div>
+              </div>
+            </div>
+
+            <div class="beranda-panel">
+              <div class="beranda-panel-head">
+                <span><i class="fa-solid fa-bullhorn"></i> Sorotan Direktori &amp; Inovasi</span>
+                <button type="button" class="beranda-panel-link" onclick="switchMainModule('direktori')">Lihat Semua &rarr;</button>
+              </div>
+              <div class="beranda-panel-body" id="berandaHighlightList">
+                <div class="beranda-notice-row" onclick="switchMainModule('direktori')">
+                  <span class="beranda-dot dot-blue"></span>
+                  <div><b>13 Kelompok Direktori Link Satker</b><small>Kepala, Umum, Sosial, Produksi, Distribusi, hingga Humas</small></div>
+                </div>
+                <div class="beranda-notice-row" onclick="switchAgendaSubView('capaian')">
+                  <span class="beranda-dot dot-orange"></span>
+                  <div><b>Monitoring Capaian Target Bulanan</b><small>Format terstandar KIPApp dengan verifikasi bukti dukung</small></div>
+                </div>
+                <div class="beranda-notice-row" onclick="switchMainModule('innovation')">
+                  <span class="beranda-dot dot-emerald"></span>
+                  <div><b>Galeri Innovation Pool Pegawai</b><small>Kumpulan inovasi &amp; aplikasi karya pegawai BPS Empat Lawang</small></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="beranda-panel">
+              <div class="beranda-panel-head">
+                <span><i class="fa-solid fa-bolt"></i> Info Cepat</span>
+              </div>
+              <div class="beranda-panel-body beranda-quick-grid">
+                <button type="button" onclick="switchAgendaSubView('dashboard')">
+                  <i class="fa-solid fa-chart-column text-blue"></i>
+                  <span>Kalender Kinerja</span>
+                </button>
+                <button type="button" onclick="switchAgendaSubView('capaian')">
+                  <i class="fa-solid fa-bullseye text-emerald"></i>
+                  <span>Capaian Target</span>
+                </button>
+                <button type="button" onclick="switchMainModule('innovation')">
+                  <i class="fa-solid fa-lightbulb text-amber"></i>
+                  <span>Innovation Pool</span>
+                </button>
+                <button type="button" onclick="bukaModalBantuan()">
+                  <i class="fa-solid fa-book-open text-blue"></i>
+                  <span>Panduan Pengguna</span>
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
 
         <!-- VIEW: CAPAIAN TARGET BULANAN & MONITORING BUKTI DUKUNG -->
@@ -663,9 +789,12 @@
                 </div>
               </div>
 
-              <div style="display: flex; gap: 8px;">
-                <button type="button" class="btn btn-emerald" onclick="bukaModalTambahAgenda()">
-                  <i class="fa-solid fa-plus-circle"></i> + Entri Agenda Baru
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-emerald" onclick="bukaModalCapaianKipApp()">
+                  <i class="fa-solid fa-plus-circle"></i> + Add Capaian Kegiatan
+                </button>
+                <button type="button" class="btn btn-outline" onclick="bukaModalTambahAgenda()">
+                  <i class="fa-solid fa-calendar-plus"></i> Entri Agenda
                 </button>
                 <button type="button" class="btn btn-outline" onclick="renderCapaianTargetBulanan()">
                   <i class="fa-solid fa-rotate"></i> Refresh
@@ -726,50 +855,83 @@
               <div class="panel-header-action" style="margin-bottom: 16px;">
                 <div>
                   <h3 style="font-size: 16px; font-weight: 800; color: #0f172a;"><i
-                      class="fa-solid fa-folder-open text-emerald"></i> Tabel Monitoring Bukti Dukung</h3>
-                  <p style="font-size: 12px; color: #64748b; margin-top: 2px;">Pegawai dapat menginputkan tautan Google
-                    Drive / Cloud bukti dukung untuk setiap pekerjaan yang telah diselesaikan.</p>
+                      class="fa-solid fa-folder-open text-emerald"></i> Tabel Capaian Kegiatan Bulanan (Format KIPApp)</h3>
+                  <p style="font-size: 12px; color: #64748b; margin-top: 2px;">Isian dan format tanggal disesuaikan dengan
+                    form <strong>Add Capaian Kegiatan Perhari (KIPApp BPS)</strong> lengkap dengan progres, capaian, data dukung, dan status SKP.</p>
                 </div>
 
-                <div class="search-filter-bar">
+                <div class="search-filter-bar" style="flex-wrap: wrap;">
                   <div class="input-search-group">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input type="text" id="inputSearchCapaian" placeholder="Cari nama agenda / tim..."
+                    <input type="text" id="inputSearchCapaian" placeholder="Cari kegiatan, rencana kinerja, pegawai..."
                       oninput="debouncedRenderCapaian()">
                   </div>
 
+                  <select id="filterCapaianBulan" onchange="renderCapaianTargetBulanan()" title="Filter Bulan">
+                    <option value="ALL">Semua Bulan</option>
+                    <option value="1">Januari</option>
+                    <option value="2">Februari</option>
+                    <option value="3">Maret</option>
+                    <option value="4">April</option>
+                    <option value="5">Mei</option>
+                    <option value="6">Juni</option>
+                    <option value="7">Juli</option>
+                    <option value="8">Agustus</option>
+                    <option value="9">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                  </select>
+
+                  <select id="filterCapaianTahun" onchange="renderCapaianTargetBulanan()" title="Filter Tahun">
+                    <option value="ALL">Semua Tahun</option>
+                    <option value="2025">2025</option>
+                    <option value="2026">2026</option>
+                    <option value="2027">2027</option>
+                  </select>
+
                   <select id="filterCapaianTim" onchange="renderCapaianTargetBulanan()">
                     <option value="ALL">Semua Tim</option>
-                    <option value="Subbag Umum">Subbag Umum</option>
-                    <option value="Tim Distribusi">Tim Distribusi</option>
-                    <option value="Tim Produksi">Tim Produksi</option>
-                    <option value="Tim Sosial">Tim Sosial</option>
-                    <option value="Tim Nerwilis">Tim Nerwilis</option>
-                    <option value="Tim IPDS">Tim IPDS</option>
+                    <option value="Kepala">Kepala</option>
+                    <option value="Umum">Umum</option>
+                    <option value="Sosial">Sosial</option>
+                    <option value="Produksi">Produksi</option>
+                    <option value="Distribusi">Distribusi</option>
+                    <option value="Nerwilis">Nerwilis</option>
+                    <option value="SPPBE">SPPBE</option>
+                    <option value="EPSS">EPSS</option>
+                    <option value="Desa Cantik">Desa Cantik</option>
+                    <option value="Pojok Statistik">Pojok Statistik</option>
+                    <option value="SAKIP">SAKIP</option>
+                    <option value="ZI/RB">ZI/RB</option>
+                    <option value="Humas">Humas</option>
                   </select>
 
                   <select id="filterCapaianStatus" onchange="renderCapaianTargetBulanan()">
-                    <option value="ALL">Semua Status</option>
-                    <option value="Completed">🟢 Tercapai</option>
-                    <option value="Pending">🔴 Belum Tercapai (Pending)</option>
-                    <option value="In Progress">🟡 Belum Tercapai (Progress)</option>
+                    <option value="ALL">Semua Progres</option>
+                    <option value="Completed">🟢 100% (Tercapai)</option>
+                    <option value="In Progress">🟡 1–99% (Berjalan)</option>
+                    <option value="Pending">🔴 0% (Pending)</option>
                   </select>
                 </div>
               </div>
 
               <!-- Data Table -->
               <div class="table-responsive-box">
-                <table class="data-table">
+                <table class="data-table kipapp-capaian-table" id="tableCapaianMonitoring">
                   <thead>
                     <tr>
-                      <th style="width: 40px;">No</th>
-                      <th>Nama Pekerjaan / Agenda</th>
-                      <th>Tim &amp; PIC</th>
-                      <th>Rentang Tanggal</th>
-                      <th>Status Capaian</th>
-                      <th style="min-width: 250px;">Input Link Upload Bukti Dukung</th>
-                      <th>Bukti Tersimpan</th>
-                      <th style="width: 80px; text-align: center;">Aksi</th>
+                      <th style="width: 38px; text-align: center;">No</th>
+                      <th style="min-width: 155px;">Pegawai / Tim</th>
+                      <th style="min-width: 135px;">Tahun &amp; SKP</th>
+                      <th style="min-width: 200px;">Rencana Kinerja &amp; IKI</th>
+                      <th style="min-width: 145px;">Tanggal</th>
+                      <th style="min-width: 190px;">Kegiatan</th>
+                      <th style="min-width: 120px;">Progres</th>
+                      <th style="min-width: 175px;">Capaian</th>
+                      <th style="min-width: 225px;">Data Dukung</th>
+                      <th style="width: 92px; text-align: center;">Masukan ke SKP</th>
+                      <th style="width: 115px; text-align: center;">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="tbodyCapaianMonitoring">
@@ -982,12 +1144,19 @@
 
                 <select id="filterDaftarTim" onchange="renderDaftarAgenda()">
                   <option value="ALL">Semua Tim</option>
-                  <option value="Subbag Umum">Subbag Umum</option>
-                  <option value="Tim Distribusi">Tim Distribusi</option>
-                  <option value="Tim Produksi">Tim Produksi</option>
-                  <option value="Tim Sosial">Tim Sosial</option>
-                  <option value="Tim Nerwilis">Tim Nerwilis</option>
-                  <option value="Tim IPDS">Tim IPDS</option>
+                  <option value="Kepala">Kepala</option>
+                  <option value="Umum">Umum</option>
+                  <option value="Sosial">Sosial</option>
+                  <option value="Produksi">Produksi</option>
+                  <option value="Distribusi">Distribusi</option>
+                  <option value="Nerwilis">Nerwilis</option>
+                  <option value="SPPBE">SPPBE</option>
+                  <option value="EPSS">EPSS</option>
+                  <option value="Desa Cantik">Desa Cantik</option>
+                  <option value="Pojok Statistik">Pojok Statistik</option>
+                  <option value="SAKIP">SAKIP</option>
+                  <option value="ZI/RB">ZI/RB</option>
+                  <option value="Humas">Humas</option>
                 </select>
 
                 <select id="filterDaftarStatus" onchange="renderDaftarAgenda()">
@@ -1051,6 +1220,20 @@
                     oninput="debouncedFilterPortalCards()">
                 </div>
 
+                <!-- View Mode Toggle: Thumbnail / List -->
+                <div class="view-mode-toggle-group" role="group" aria-label="Mode tampilan link">
+                  <button type="button" class="btn-view-mode active" id="btnLinkViewThumb"
+                    onclick="setLinkViewMode('thumb')" title="Mode Thumbnail (Kartu)">
+                    <i class="fa-solid fa-grip"></i>
+                    <span>Thumbnail</span>
+                  </button>
+                  <button type="button" class="btn-view-mode" id="btnLinkViewList"
+                    onclick="setLinkViewMode('list')" title="Mode List (Daftar)">
+                    <i class="fa-solid fa-list"></i>
+                    <span>List</span>
+                  </button>
+                </div>
+
                 <!-- Tombol ini hanya tampil untuk Admin & Ketua Tim -->
                 <button class="btn btn-emerald admin-ketua-only" id="btnTopTambahLink"
                   onclick="bukaModalTambahLinkCepat()" title="Tambah tautan aplikasi baru ke sub-kategori aktif">
@@ -1075,8 +1258,74 @@
               <!-- Rendered dynamically -->
             </div>
 
-            <!-- Link Cards Grid Container -->
+            <!-- Hint Urutan (Khusus Admin & Ketua Tim) -->
+            <div class="portal-reorder-hint admin-ketua-only" id="portalReorderHint" style="display: none;">
+              <i class="fa-solid fa-up-down-left-right text-emerald"></i>
+              <span>Tip: Seret kartu/baris (<em>drag &amp; drop</em>) atau klik tombol <strong>&uarr; / &darr;</strong> untuk mengatur urutan posisi link, serta klik ikon pensil untuk mengedit.</span>
+            </div>
+
+            <!-- Link Cards Grid / List Container -->
             <div class="portal-grid-container" id="portalGridContainer">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 4: INNOVATION POOL (GALERI INOVASI PEGAWAI BPS EMPAT LAWANG) -->
+        <div class="view-panel" id="viewInnovationPool">
+          <div class="calendar-card-white" style="padding: 24px;">
+            <div class="category-header">
+              <div>
+                <h2 class="section-title"><i class="fa-solid fa-lightbulb text-gold"></i>
+                  Innovation Pool — Galeri Inovasi Pegawai</h2>
+                <p class="section-desc">Kumpulan tautan inovasi digital, aplikasi, otomasi, dan terobosan karya pegawai BPS Kabupaten Empat Lawang.</p>
+              </div>
+
+              <div class="category-header-actions">
+                <div class="portal-search-box">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" id="inputSearchInnovation" placeholder="Cari nama inovasi atau penggagas..."
+                    oninput="debouncedFilterInnovationCards()">
+                </div>
+
+                <!-- View Mode Toggle: Thumbnail / List -->
+                <div class="view-mode-toggle-group" role="group" aria-label="Mode tampilan inovasi">
+                  <button type="button" class="btn-view-mode active" id="btnInovViewThumb"
+                    onclick="setInnovationViewMode('thumb')" title="Mode Thumbnail (Kartu)">
+                    <i class="fa-solid fa-grip"></i>
+                    <span>Thumbnail</span>
+                  </button>
+                  <button type="button" class="btn-view-mode" id="btnInovViewList"
+                    onclick="setInnovationViewMode('list')" title="Mode List (Daftar)">
+                    <i class="fa-solid fa-list"></i>
+                    <span>List</span>
+                  </button>
+                </div>
+
+                <button class="btn btn-emerald admin-ketua-only" id="btnTopTambahInovasi"
+                  onclick="bukaModalInovasi()" title="Tambah tautan inovasi pegawai baru">
+                  <i class="fa-solid fa-plus-circle"></i>
+                  <span>+ Tambah Inovasi</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Innovation Category Pills -->
+            <div class="main-tab-pills" id="innovationCategoryPills">
+              <button type="button" class="main-pill-btn active" onclick="pilihKategoriInovasi('ALL', this)">Semua Inovasi</button>
+              <button type="button" class="main-pill-btn" onclick="pilihKategoriInovasi('Aplikasi & Sistem', this)">Aplikasi &amp; Sistem</button>
+              <button type="button" class="main-pill-btn" onclick="pilihKategoriInovasi('Otomasi & AI', this)">Otomasi &amp; AI</button>
+              <button type="button" class="main-pill-btn" onclick="pilihKategoriInovasi('Dashboard & Visualisasi', this)">Dashboard &amp; Visualisasi</button>
+              <button type="button" class="main-pill-btn" onclick="pilihKategoriInovasi('Tata Kelola & Layanan', this)">Tata Kelola &amp; Layanan</button>
+            </div>
+
+            <div class="portal-reorder-hint admin-ketua-only" id="innovationReorderHint" style="display: none;">
+              <i class="fa-solid fa-up-down-left-right text-emerald"></i>
+              <span>Tip: Gunakan tombol <strong>&uarr; / &darr;</strong> atau <em>drag &amp; drop</em> untuk mengatur urutan inovasi, dan klik ikon pensil untuk mengedit.</span>
+            </div>
+
+            <!-- Innovation Grid / List Container -->
+            <div class="portal-grid-container" id="innovationGridContainer">
               <!-- Rendered dynamically -->
             </div>
           </div>
@@ -1163,12 +1412,19 @@
             <label>Tim Pelaksana *</label>
             <select id="agendaTeam">
               <option value="Semua Tim">Semua Tim (Lintas Sektoral)</option>
-              <option value="Subbag Umum">Subbag Umum</option>
-              <option value="Tim Distribusi">Tim Distribusi</option>
-              <option value="Tim Produksi">Tim Produksi</option>
-              <option value="Tim Sosial">Tim Sosial</option>
-              <option value="Tim Nerwilis">Tim Nerwilis</option>
-              <option value="Tim IPDS">Tim IPDS</option>
+              <option value="Kepala">Kepala</option>
+              <option value="Umum">Umum</option>
+              <option value="Sosial">Sosial</option>
+              <option value="Produksi">Produksi</option>
+              <option value="Distribusi">Distribusi</option>
+              <option value="Nerwilis">Nerwilis</option>
+              <option value="SPPBE">SPPBE</option>
+              <option value="EPSS">EPSS</option>
+              <option value="Desa Cantik">Desa Cantik</option>
+              <option value="Pojok Statistik">Pojok Statistik</option>
+              <option value="SAKIP">SAKIP</option>
+              <option value="ZI/RB">ZI/RB</option>
+              <option value="Humas">Humas</option>
             </select>
           </div>
 
@@ -1264,6 +1520,201 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT CAPAIAN KEGIATAN PERHARI (FORMAT KIPAPP) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalCapaianKipApp">
+    <div class="modal-card kipapp-form-modal">
+      <div class="modal-header kipapp-modal-header">
+        <h3 id="modalCapaianTitle" style="font-size: 17px; font-weight: 700; color: #0f172a; margin: 0;">Add Capaian Kegiatan Perhari</h3>
+        <button type="button" class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <form id="formCapaianKipApp" onsubmit="simpanCapaianKipApp(event)">
+        <input type="hidden" id="kipappEditTaskId" value="">
+        <div class="kipapp-form-body">
+
+          <!-- Pegawai -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label">Pegawai :</label>
+            <div class="kipapp-row-control">
+              <div class="kipapp-pegawai-chip">
+                <span class="kipapp-avatar-dot"><i class="fa-solid fa-user"></i></span>
+                <select id="kipappPegawaiSelect" class="kipapp-inline-select" title="Pilih Pegawai Pelaksana"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tahun -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label">Tahun :</label>
+            <div class="kipapp-row-control">
+              <span id="kipappTahunDisplay" class="kipapp-static-val">2026</span>
+            </div>
+          </div>
+
+          <!-- SKP -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label">SKP :</label>
+            <div class="kipapp-row-control">
+              <span id="kipappSkpDisplay" class="kipapp-static-val">1 Oktober - 31 Desember (Triwulan IV)</span>
+            </div>
+          </div>
+
+          <!-- Tim Kerja (untuk pengelompokan & sifat agenda) -->
+          <div class="kipapp-form-row" id="kipappTeamRow">
+            <label class="kipapp-row-label">Tim &amp; Sifat :</label>
+            <div class="kipapp-row-control" style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <select id="kipappTeamSelect" class="kipapp-input" style="flex: 1; min-width: 180px;" onchange="onKipAppTeamChange()">
+                <option value="Semua Tim">Semua Tim</option>
+                <option value="Kepala">Kepala</option>
+                <option value="Umum">Umum</option>
+                <option value="Sosial">Sosial</option>
+                <option value="Produksi">Produksi</option>
+                <option value="Distribusi">Distribusi</option>
+                <option value="Nerwilis">Nerwilis</option>
+                <option value="SPPBE">SPPBE</option>
+                <option value="EPSS">EPSS</option>
+                <option value="Desa Cantik">Desa Cantik</option>
+                <option value="Pojok Statistik">Pojok Statistik</option>
+                <option value="SAKIP">SAKIP</option>
+                <option value="ZI/RB">ZI/RB</option>
+                <option value="Humas">Humas</option>
+              </select>
+              <select id="kipappSifatSelect" class="kipapp-input" style="width: 170px;">
+                <option value="Publik">Publik / Tim Kerja</option>
+                <option value="Pribadi">Harian Pribadi</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Rencana Kinerja -->
+          <div class="kipapp-form-row" style="align-items: flex-start;">
+            <label class="kipapp-row-label" style="padding-top: 8px;"><span class="req-star">*</span> Rencana Kinerja :</label>
+            <div class="kipapp-row-control">
+              <select id="kipappRencanaSelect" class="kipapp-input" onchange="onKipAppRencanaSelectChange()">
+                <!-- Populated dynamically -->
+              </select>
+              <input type="text" id="kipappRencanaCustom" class="kipapp-input" style="margin-top: 8px; display: none;"
+                placeholder="Ketik Rencana Kinerja secara manual...">
+
+              <div class="kipapp-iki-box" style="margin-top: 10px;">
+                <div class="kipapp-iki-title">IKI Rencana Kinerja:</div>
+                <div class="kipapp-iki-bullet-wrap">
+                  <span class="kipapp-iki-bullet">&bull;</span>
+                  <input type="text" id="kipappIkiInput" class="kipapp-iki-edit"
+                    placeholder="Contoh: Persentase Petugas Yang terawasi 100%">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Checkboxes: Gunakan periode tanggal & Gunakan jam -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label"></label>
+            <div class="kipapp-row-control kipapp-checkbox-inline">
+              <label class="kipapp-chk-label">
+                <input type="checkbox" id="kipappUseDatePeriod" onchange="toggleKipAppDateMode()">
+                <span>Gunakan periode tanggal</span>
+              </label>
+              <label class="kipapp-chk-label">
+                <input type="checkbox" id="kipappUseTime" onchange="toggleKipAppTimeMode()">
+                <span>Gunakan jam</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tanggal (dan Jam opsional) -->
+          <div class="kipapp-form-row" style="align-items: flex-start;">
+            <label class="kipapp-row-label" style="padding-top: 8px;"><span class="req-star">*</span> Tanggal :</label>
+            <div class="kipapp-row-control">
+              <div id="kipappSingleDateWrap">
+                <input type="date" id="kipappSingleDate" class="kipapp-input kipapp-date-short" onchange="onKipAppDateChange()">
+              </div>
+              <div id="kipappPeriodDateWrap" style="display: none; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="date" id="kipappStartDate" class="kipapp-input kipapp-date-short" onchange="onKipAppDateChange()">
+                <span style="font-size: 12px; color: #64748b; font-weight: 600;">s.d.</span>
+                <input type="date" id="kipappEndDate" class="kipapp-input kipapp-date-short">
+              </div>
+              <div id="kipappTimeWrap" style="display: none; margin-top: 8px; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <span style="font-size: 12px; color: #475569; font-weight: 600;">Jam:</span>
+                <input type="time" id="kipappJamMulai" class="kipapp-input" style="width: 125px;" value="08:00">
+                <span style="font-size: 12px; color: #64748b;">s.d.</span>
+                <input type="time" id="kipappJamSelesai" class="kipapp-input" style="width: 125px;" value="16:00">
+              </div>
+            </div>
+          </div>
+
+          <!-- Kegiatan -->
+          <div class="kipapp-form-row" style="align-items: flex-start;">
+            <label class="kipapp-row-label" style="padding-top: 8px;"><span class="req-star">*</span> Kegiatan :</label>
+            <div class="kipapp-row-control">
+              <div class="kipapp-textarea-wrap">
+                <textarea id="kipappKegiatan" class="kipapp-textarea" rows="3" placeholder="Deskripsi Kegiatan" required></textarea>
+                <button type="button" class="btn-kipapp-copy-float" onclick="salinKegiatanKipApp()" title="Salin Deskripsi Kegiatan ke Clipboard">
+                  <i class="fa-regular fa-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progres -->
+          <div class="kipapp-form-row" style="align-items: flex-start;">
+            <label class="kipapp-row-label" style="padding-top: 8px;"><span class="req-star">*</span> Progres :</label>
+            <div class="kipapp-row-control">
+              <input type="number" id="kipappProgres" class="kipapp-input" min="0" max="100" value="100"
+                oninput="updateKipAppProgresBar()" required>
+              <div class="kipapp-progres-bar-row">
+                <div class="kipapp-progres-track">
+                  <div class="kipapp-progres-fill" id="kipappProgresBarFill" style="width: 100%;"></div>
+                </div>
+                <i class="fa-solid fa-circle-check kipapp-progres-check" id="kipappProgresCheck"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Capaian -->
+          <div class="kipapp-form-row" style="align-items: flex-start;">
+            <label class="kipapp-row-label" style="padding-top: 8px;"><span class="req-star">*</span> Capaian :</label>
+            <div class="kipapp-row-control">
+              <textarea id="kipappCapaian" class="kipapp-textarea" rows="3" placeholder="Deskripsi Capaian"></textarea>
+            </div>
+          </div>
+
+          <!-- Data Dukung -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label">Data Dukung :</label>
+            <div class="kipapp-row-control">
+              <input type="url" id="kipappDataDukung" class="kipapp-input" placeholder="Link Data Dukung (https://...)">
+            </div>
+          </div>
+
+          <!-- Masukan ke capaian SKP -->
+          <div class="kipapp-form-row">
+            <label class="kipapp-row-label">Masukan ke capaian SKP :</label>
+            <div class="kipapp-row-control">
+              <label class="kipapp-chk-label">
+                <input type="checkbox" id="kipappMasukSkp">
+                <span style="font-size: 12.5px; color: #475569;">Tandai untuk dimasukkan ke rekap capaian SKP / Transfer KIPApp</span>
+              </label>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer kipapp-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="salinFormatKipAppModal()" title="Salin seluruh isian untuk ditempel ke KIPApp">
+            <i class="fa-regular fa-clipboard"></i> Salin Isian KIPApp
+          </button>
+          <div style="display: flex; gap: 10px;">
+            <button type="button" class="btn-kipapp-cancel" onclick="tutupSemuaModal()">Cancel</button>
+            <button type="submit" class="btn-kipapp-save" id="btnSimpanCapaianKipApp">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: MANAJEMEN USER (ADMIN ONLY) -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="modalUserMgmt">
@@ -1349,12 +1800,19 @@
             <div class="form-group">
               <label>Tim Penempatan *</label>
               <select id="newTeam" required>
-                <option value="Subbag Umum">Subbag Umum</option>
-                <option value="Tim Distribusi">Tim Distribusi</option>
-                <option value="Tim Produksi">Tim Produksi</option>
-                <option value="Tim Sosial">Tim Sosial</option>
-                <option value="Tim Nerwilis">Tim Nerwilis</option>
-                <option value="Tim IPDS">Tim IPDS</option>
+                <option value="Kepala">Kepala</option>
+                <option value="Umum">Umum</option>
+                <option value="Sosial">Sosial</option>
+                <option value="Produksi">Produksi</option>
+                <option value="Distribusi">Distribusi</option>
+                <option value="Nerwilis">Nerwilis</option>
+                <option value="SPPBE">SPPBE</option>
+                <option value="EPSS">EPSS</option>
+                <option value="Desa Cantik">Desa Cantik</option>
+                <option value="Pojok Statistik">Pojok Statistik</option>
+                <option value="SAKIP">SAKIP</option>
+                <option value="ZI/RB">ZI/RB</option>
+                <option value="Humas">Humas</option>
                 <option value="Semua Tim">Semua Tim (Pimpinan / TU)</option>
               </select>
             </div>
@@ -1381,7 +1839,11 @@
               <input type="text" id="newTeamIku" placeholder="Deskripsi Rencana Kinerja Atasan...">
             </div>
           </div>
-          <div style="display: flex; justify-content: flex-end;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="btn btn-outline" onclick="terapkan13TimStandar(true)"
+              title="Reset & samakan daftar tim kerja agenda kegiatan ke 13 Tim standar (butuh PIN 1611)">
+              <i class="fa-solid fa-rotate text-amber"></i> Standarkan 13 Tim Kerja
+            </button>
             <button type="submit" class="btn btn-emerald" id="btnSubmitNewTeam">
               <i class="fa-solid fa-plus-circle"></i> + Tambah Tim Kerja
             </button>
@@ -1547,7 +2009,17 @@
             <input type="text" id="newSubTabName" placeholder="Contoh: Keuangan / Pengadaan / Tata Usaha" required>
           </div>
 
-          <div class="modal-footer">
+          <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline" onclick="terapkanHierarkiStandar(false)"
+                title="Tambahkan tab & sub-tab standar BPS Empat Lawang yang belum ada">
+                <i class="fa-solid fa-wand-magic-sparkles text-emerald"></i> Lengkapi Tab Standar
+              </button>
+              <button type="button" class="btn btn-outline" onclick="terapkanHierarkiStandar(true)"
+                title="Reset susunan tab & sub-tab agar persis sesuai standar terbaru (butuh PIN 1611)">
+                <i class="fa-solid fa-rotate text-amber"></i> Reset ke Susunan Standar
+              </button>
+            </div>
             <button type="submit" class="btn btn-amber"><i class="fa-solid fa-folder-plus"></i> Buat Sub-Tab
               Baru</button>
           </div>
@@ -1614,6 +2086,187 @@
               Beserta Isinya</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT LINK APLIKASI (DENGAN PINDAH TAB & POSISI URUTAN) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalEditLink">
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-pen-to-square text-blue"></i></div>
+          <div>
+            <h3>Edit Link Aplikasi</h3>
+            <p>Ubah detail tautan, kategori/sub-tab tujuan, kredensial, atau posisi urutan.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <form id="formEditLink" onsubmit="simpanEditLinkAplikasi(event)">
+        <input type="hidden" id="editLinkOrigMainTab">
+        <input type="hidden" id="editLinkOrigSubTab">
+        <input type="hidden" id="editLinkOrigName">
+
+        <div class="form-body">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Kategori / Tab Utama *</label>
+              <select id="editLinkMainTab" onchange="updateEditLinkSubTabOptions()" required></select>
+            </div>
+            <div class="form-group">
+              <label>Sub-Tab Tujuan *</label>
+              <select id="editLinkSubTab" required></select>
+            </div>
+            <div class="form-group">
+              <label>Posisi Urutan</label>
+              <input type="number" id="editLinkPosition" min="1" placeholder="1">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Nama Aplikasi / Layanan *</label>
+              <input type="text" id="editLinkName" required>
+            </div>
+            <div class="form-group">
+              <label>URL / Tautan Website *</label>
+              <input type="text" id="editLinkUrl" placeholder="https://..." required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Deskripsi Singkat</label>
+            <input type="text" id="editLinkDescription" placeholder="Deskripsi ringkas fungsi aplikasi...">
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Hak Akses</label>
+              <input type="text" id="editLinkAllowedEmails" placeholder="Umum">
+            </div>
+            <div class="form-group">
+              <label>Username (Opsional)</label>
+              <input type="text" id="editLinkUsername" placeholder="User login">
+            </div>
+            <div class="form-group">
+              <label>Password (Opsional)</label>
+              <input type="text" id="editLinkPassword" placeholder="Kata sandi">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+          <button type="submit" class="btn btn-emerald" id="btnSimpanEditLink">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: TAMBAH / EDIT INNOVATION POOL -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalInnovationForm">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-amber-subtle"><i class="fa-solid fa-lightbulb text-amber"></i></div>
+          <div>
+            <h3 id="modalInnovationTitle">Tambah Inovasi Pegawai</h3>
+            <p>Daftarkan tautan aplikasi, otomasi, atau inovasi karya pegawai BPS Empat Lawang.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <form id="formInnovation" onsubmit="simpanInovasi(event)">
+        <input type="hidden" id="inovEditId" value="">
+        <div class="form-body">
+          <div class="form-group">
+            <label>Nama Inovasi *</label>
+            <input type="text" id="inovName" placeholder="Contoh: SIKODOK ALAI" required>
+          </div>
+
+          <div class="form-group">
+            <label>URL / Tautan Inovasi *</label>
+            <input type="text" id="inovUrl" placeholder="https://..." required>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Kategori Inovasi *</label>
+              <select id="inovCategory" required>
+                <option value="Aplikasi & Sistem">Aplikasi &amp; Sistem</option>
+                <option value="Otomasi & AI">Otomasi &amp; AI</option>
+                <option value="Dashboard & Visualisasi">Dashboard &amp; Visualisasi</option>
+                <option value="Tata Kelola & Layanan">Tata Kelola &amp; Layanan</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tahun *</label>
+              <input type="text" id="inovYear" placeholder="2026" value="2026" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Penggagas / Pembuat (Pegawai) *</label>
+            <input type="text" id="inovCreator" placeholder="Nama pegawai / tim penggagas..." required>
+          </div>
+
+          <div class="form-group">
+            <label>Deskripsi Singkat Inovasi</label>
+            <textarea id="inovDescription" rows="3" placeholder="Jelaskan manfaat dan fungsi singkat inovasi..."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+          <button type="submit" class="btn btn-emerald" id="btnSimpanInovasi">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Inovasi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: KONFIRMASI HAPUS INOVASI (PIN 1611) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalConfirmDeleteInnovation">
+    <div class="modal-card modal-small">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-rose-subtle"><i class="fa-solid fa-trash-can text-rose"></i></div>
+          <div>
+            <h3 class="text-rose">Hapus Inovasi</h3>
+            <p>Konfirmasi penghapusan dari Innovation Pool.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="text-align: center;">
+        <p style="margin-bottom: 16px; color: var(--text-secondary); font-size: 14px;">
+          Yakin ingin menghapus inovasi <strong id="delInovTargetNameText" style="color: var(--text-primary);"></strong>?
+        </p>
+
+        <div class="form-group" style="max-width: 200px; margin: 0 auto 16px auto;">
+          <label style="font-size: 12px; color: var(--text-secondary);">Masukkan PIN Keamanan (1611)</label>
+          <input type="password" id="inputPinDeleteInnovation" placeholder="1611" class="pin-input">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+        <button type="button" class="btn btn-rose" onclick="prosesEksekusiHapusInovasi()">
+          <i class="fa-solid fa-trash"></i> Ya, Hapus Inovasi
+        </button>
       </div>
     </div>
   </div>
@@ -1771,7 +2424,7 @@
             <i class="fa-solid fa-tag"></i> Kategori Kegiatan
           </button>
           <button type="button" class="filter-tab-btn" id="tabBtnTim" onclick="switchFilterTab('tim')">
-            <i class="fa-solid fa-users"></i> Tim Kerja (<span id="filterTeamCountBadge">6</span>)
+            <i class="fa-solid fa-users"></i> Tim Kerja (<span id="filterTeamCountBadge">13</span>)
           </button>
         </div>
 
@@ -1832,45 +2485,94 @@
         <div class="filter-checklist-group" id="filterChecklistTim" style="display: none;">
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Subbag Umum">
-              <span>Subbag Umum</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Kepala">
+              <span>Kepala</span>
             </div>
-            <span class="filter-count-chip" id="cntTimUmum">0</span>
+            <span class="filter-count-chip" data-team-count="Kepala">0</span>
           </label>
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Distribusi">
-              <span>Tim Distribusi</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Umum">
+              <span>Umum</span>
             </div>
-            <span class="filter-count-chip" id="cntTimDistribusi">0</span>
+            <span class="filter-count-chip" data-team-count="Umum">0</span>
           </label>
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Produksi">
-              <span>Tim Produksi</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Sosial">
+              <span>Sosial</span>
             </div>
-            <span class="filter-count-chip" id="cntTimProduksi">0</span>
+            <span class="filter-count-chip" data-team-count="Sosial">0</span>
           </label>
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Sosial">
-              <span>Tim Sosial</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Produksi">
+              <span>Produksi</span>
             </div>
-            <span class="filter-count-chip" id="cntTimSosial">0</span>
+            <span class="filter-count-chip" data-team-count="Produksi">0</span>
           </label>
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim Nerwilis">
-              <span>Tim Nerwilis</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Distribusi">
+              <span>Distribusi</span>
             </div>
-            <span class="filter-count-chip" id="cntTimNerwilis">0</span>
+            <span class="filter-count-chip" data-team-count="Distribusi">0</span>
           </label>
           <label class="filter-chk-row">
             <div class="filter-chk-left">
-              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Tim IPDS">
-              <span>Tim IPDS</span>
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Nerwilis">
+              <span>Nerwilis</span>
             </div>
-            <span class="filter-count-chip" id="cntTimIpds">0</span>
+            <span class="filter-count-chip" data-team-count="Nerwilis">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="SPPBE">
+              <span>SPPBE</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="SPPBE">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="EPSS">
+              <span>EPSS</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="EPSS">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Desa Cantik">
+              <span>Desa Cantik</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="Desa Cantik">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Pojok Statistik">
+              <span>Pojok Statistik</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="Pojok Statistik">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="SAKIP">
+              <span>SAKIP</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="SAKIP">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="ZI/RB">
+              <span>ZI/RB</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="ZI/RB">0</span>
+          </label>
+          <label class="filter-chk-row">
+            <div class="filter-chk-left">
+              <input type="checkbox" checked onchange="filterCalendarByCheckboxes()" value="Humas">
+              <span>Humas</span>
+            </div>
+            <span class="filter-count-chip" data-team-count="Humas">0</span>
           </label>
         </div>
 
