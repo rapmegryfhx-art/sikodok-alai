@@ -1130,7 +1130,7 @@ function applyGuestBerandaMode() {
   if (teamEl) teamEl.innerText = 'Hanya Beranda';
   if (avatarEl) avatarEl.innerHTML = '<i class="fa-solid fa-right-to-bracket text-gold"></i>';
 
-  const notifBtn = document.getElementById('notifBtn');
+  const notifBtn = document.getElementById('notifBtn') || document.querySelector('.notif-bell-btn');
   if (notifBtn) notifBtn.style.display = 'none';
 
   const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
@@ -1945,7 +1945,7 @@ function applyUserPermissions() {
 
   if (agendaEmail) agendaEmail.value = currentAuthUser.email || fullName;
 
-  const notifBtn = document.getElementById('notifBtn');
+  const notifBtn = document.getElementById('notifBtn') || document.querySelector('.notif-bell-btn');
   if (notifBtn) notifBtn.style.display = 'flex';
   const sideBtnLogin = document.getElementById('sideBtnLogin');
   const sideBtnLogout = document.getElementById('sideBtnLogout');

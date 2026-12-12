@@ -5485,18 +5485,27 @@ body {
 /* ========================================================
    ENLARGED 5-STYLE HALF-BODY MASCOT SLIDESHOW (HERO RIGHT)
    ======================================================== */
+html, body, .dashboard-wrapper {
+  overflow-x: hidden;
+}
+
 #viewBeranda .top-hero-header {
-  min-height: 294px;
-  grid-template-columns: 1.08fr 0.92fr;
-  padding: 26px 0 26px 38px;
-  gap: 10px;
+  min-height: 320px;
+  grid-template-columns: 1.02fr 0.98fr;
+  padding: 0 0 0 38px !important;
+  gap: 12px;
+  align-items: stretch;
+}
+
+#viewBeranda .hero-left-brand {
+  padding: 28px 0;
 }
 
 .hero-mascot-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 294px;
+  min-height: 320px;
   display: block !important;
   overflow: hidden;
   align-self: stretch;
@@ -5522,29 +5531,30 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 14%;
-  opacity: 0.86;
-  transform: scale(1.06);
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: 0.9;
+  transform: scale(1);
+  transform-origin: 80% 85%;
   transition: transform 5.5s ease-out;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.72) 18%, rgba(0, 0, 0, 1) 44%, rgba(0, 0, 0, 1) 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.72) 18%, rgba(0, 0, 0, 1) 44%, rgba(0, 0, 0, 1) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 94% at 72% 54%, rgba(0, 0, 0, 1) 52%, rgba(0, 0, 0, 0.58) 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 76% 94% at 72% 54%, rgba(0, 0, 0, 1) 52%, rgba(0, 0, 0, 0.58) 78%, transparent 100%);
 }
 
 .hero-mascot-slide.active .hero-mascot-img-layer {
-  transform: scale(1.14);
+  transform: scale(1.03);
 }
 
 .hero-mascot-quote {
   position: absolute;
-  left: 14px;
-  bottom: 18px;
+  left: 6px;
+  bottom: 20px;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
-  max-width: 72%;
+  gap: 6px;
+  max-width: 58%;
   transform: translateY(10px);
   opacity: 0;
   transition: transform 0.75s ease 0.15s, opacity 0.75s ease 0.15s;
