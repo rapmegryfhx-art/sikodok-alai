@@ -729,7 +729,7 @@ function isPrivateSifat(sifat) {
 }
 
 function isSharedAgendaCreator() {
-  return Boolean(currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim'));
+  return Boolean(currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim' || currentAuthUser.role === 'Kepala'));
 }
 
 function canManageAgendaEvent(ev) {
@@ -744,7 +744,7 @@ function canManageAgendaEvent(ev) {
   if (isPrivateSifat(props.sifat)) {
     return creator !== '' && creator === reqUser;
   }
-  if (role === 'Admin') return true;
+  if (role === 'Admin' || role === 'Kepala') return true;
   if (role === 'Ketua Tim') {
     return eventTeam === userTeam || eventTeam === 'Semua Tim' || eventTeam === 'Umum' || creator === reqUser;
   }
@@ -824,8 +824,31 @@ function initSidebarAutoHide() {
   });
 }
 
+let heroMascotSlideIndex = 0;
+let heroMascotSlideTimer = null;
+
+function setHeroMascotSlide(index) {
+  const slides = document.querySelectorAll('#heroMascotSlideshow .hero-mascot-slide');
+  const dots = document.querySelectorAll('#heroMascotSlideshow .hero-mascot-dot');
+  if (!slides.length) return;
+  heroMascotSlideIndex = ((index % slides.length) + slides.length) % slides.length;
+  slides.forEach((img, idx) => img.classList.toggle('active', idx === heroMascotSlideIndex));
+  dots.forEach((btn, idx) => btn.classList.toggle('active', idx === heroMascotSlideIndex));
+}
+
+function initHeroMascotSlideshow() {
+  const stage = document.getElementById('heroMascotSlideshow');
+  if (!stage) return;
+  setHeroMascotSlide(0);
+  if (heroMascotSlideTimer) clearInterval(heroMascotSlideTimer);
+  heroMascotSlideTimer = setInterval(() => {
+    setHeroMascotSlide(heroMascotSlideIndex + 1);
+  }, 4200);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSidebarAutoHide();
+  initHeroMascotSlideshow();
   checkAuthSession();
 
   // Setup Keyboard Shortcut ESC untuk tutup modal (hanya jika sudah login)
@@ -1008,14 +1031,11 @@ async function checkAuthSession() {
     }
   }
 
-  // Jika belum ada sesi atau token kosong, wajib login terlebih dahulu
+  // Jika belum ada sesi atau token kosong, arahkan ke mode Beranda Tamu (tanpa memblokir layar)
   if (!validUser || !storedToken) {
     clearAuthStorage();
-    if (loginOverlay) loginOverlay.style.display = 'flex';
-    resetLoginForm();
+    applyGuestBerandaMode();
     prewarmGasBackend();
-    const uInput = document.getElementById('loginUsername');
-    if (uInput) uInput.focus();
     return;
   }
 
@@ -1068,9 +1088,66 @@ function tampilkanLoginOverlay() {
 }
 
 function sembunyikanLoginOverlay() {
-  if (!currentAuthUser) return;
   const loginOverlay = document.getElementById('loginScreenOverlay');
   if (loginOverlay) loginOverlay.style.display = 'none';
+}
+
+function requireAuthenticatedUser(featureLabel) {
+  if (currentAuthUser && currentAuthToken) return true;
+  showToast(`Silakan masuk terlebih dahulu untuk mengakses ${featureLabel || 'menu ini'}.`, 'info');
+  tampilkanLoginOverlay();
+  return false;
+}
+
+function guardExternalSandiAiClick(event) {
+  if (currentAuthUser && currentAuthToken) return true;
+  if (event && event.preventDefault) event.preventDefault();
+  requireAuthenticatedUser('SANDI-AI');
+  return false;
+}
+
+function applyGuestBerandaMode() {
+  currentAuthUser = null;
+  currentAuthToken = '';
+  calendarEventsData = [];
+  portalLinksCache = {};
+  innovationsListData = [];
+  sessionStorage.removeItem('SIKODOK_ACTIVE_MODULE');
+  sessionStorage.removeItem('SIKODOK_ACTIVE_SUBVIEW');
+
+  const loginOverlay = document.getElementById('loginScreenOverlay');
+  if (loginOverlay) loginOverlay.style.display = 'none';
+
+  const nameEl = document.getElementById('userEmailText');
+  const roleEl = document.getElementById('userRoleBadge');
+  const teamEl = document.getElementById('userTeamBadge');
+  const avatarEl = document.getElementById('userAvatarCircle');
+  if (nameEl) nameEl.innerText = 'Masuk / Login';
+  if (roleEl) {
+    roleEl.innerText = 'Tamu';
+    roleEl.className = 'role-badge-pill anggota';
+  }
+  if (teamEl) teamEl.innerText = 'Hanya Beranda';
+  if (avatarEl) avatarEl.innerHTML = '<i class="fa-solid fa-right-to-bracket text-gold"></i>';
+
+  const notifBtn = document.getElementById('notifBtn');
+  if (notifBtn) notifBtn.style.display = 'none';
+
+  const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
+  const btnTeamMgmt = document.getElementById('menuBtnAdminTeamMgmt');
+  if (btnUserMgmt) btnUserMgmt.style.display = 'none';
+  if (btnTeamMgmt) btnTeamMgmt.style.display = 'none';
+
+  const sideBtnLogin = document.getElementById('sideBtnLogin');
+  const sideBtnLogout = document.getElementById('sideBtnLogout');
+  if (sideBtnLogin) sideBtnLogin.style.display = 'flex';
+  if (sideBtnLogout) sideBtnLogout.style.display = 'none';
+
+  document.querySelectorAll('.admin-ketua-only').forEach(el => {
+    el.style.display = 'none';
+  });
+
+  switchMainModule('beranda');
 }
 
 function togglePasswordVisibility(inputId, btn) {
@@ -1822,8 +1899,8 @@ async function konfirmasiKeluar() {
   if (confirm('Apakah Anda yakin ingin keluar dari akun ' + (currentAuthUser ? currentAuthUser.fullName : '') + '?')) {
     const tokenToRevoke = currentAuthToken;
     clearAuthStorage();
-    tampilkanLoginOverlay();
-    showToast('Anda telah berhasil keluar.', 'info');
+    applyGuestBerandaMode();
+    showToast('Anda telah keluar dan kembali ke Beranda.', 'info');
 
     if (gasApiUrl && tokenToRevoke && tokenToRevoke !== OFFLINE_TOKEN) {
       apiPost('logout', { token: tokenToRevoke }).catch(() => { });
@@ -1853,6 +1930,7 @@ function applyUserPermissions() {
     roleEl.innerText = role;
     roleEl.className = 'role-badge-pill';
     if (role === 'Admin') roleEl.classList.add('admin');
+    else if (role === 'Kepala') roleEl.classList.add('kepala');
     else if (role === 'Ketua Tim') roleEl.classList.add('ketua');
     else roleEl.classList.add('anggota');
   }
@@ -1860,11 +1938,19 @@ function applyUserPermissions() {
 
   if (avatarEl) {
     if (role === 'Admin') avatarEl.innerHTML = '<i class="fa-solid fa-crown text-gold"></i>';
+    else if (role === 'Kepala') avatarEl.innerHTML = '<i class="fa-solid fa-star text-gold"></i>';
     else if (role === 'Ketua Tim') avatarEl.innerHTML = '<i class="fa-solid fa-user-tie text-cyan"></i>';
     else avatarEl.innerHTML = '<i class="fa-solid fa-user text-emerald"></i>';
   }
 
   if (agendaEmail) agendaEmail.value = currentAuthUser.email || fullName;
+
+  const notifBtn = document.getElementById('notifBtn');
+  if (notifBtn) notifBtn.style.display = 'flex';
+  const sideBtnLogin = document.getElementById('sideBtnLogin');
+  const sideBtnLogout = document.getElementById('sideBtnLogout');
+  if (sideBtnLogin) sideBtnLogin.style.display = 'none';
+  if (sideBtnLogout) sideBtnLogout.style.display = 'flex';
 
   // 2. Menu Khusus Admin (Manajemen User & Tim Kerja)
   const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
@@ -1877,8 +1963,8 @@ function applyUserPermissions() {
   }
   updateUserMenuVisibility();
 
-  // 3. Hak Modifikasi Link & Tab (Hanya Admin & Ketua Tim)
-  const canModifyLinks = (role === 'Admin' || role === 'Ketua Tim');
+  // 3. Hak Modifikasi Link & Tab (Admin, Kepala & Ketua Tim)
+  const canModifyLinks = isSharedAgendaCreator();
   document.querySelectorAll('.admin-ketua-only').forEach(el => {
     el.style.display = canModifyLinks ? 'inline-flex' : 'none';
   });
@@ -1888,7 +1974,7 @@ function applyUserPermissions() {
   const capTeamFilter = document.getElementById('filterCapaianTim');
   const addAgendaTeam = document.getElementById('agendaTeam');
 
-  if (role !== 'Admin' && team !== 'Semua Tim') {
+  if (role !== 'Admin' && role !== 'Kepala' && team !== 'Semua Tim') {
     selectOptionMatchingTeam(dafTeamFilter, team);
     selectOptionMatchingTeam(capTeamFilter, team);
     selectOptionMatchingTeam(addAgendaTeam, team);
@@ -1910,6 +1996,12 @@ let currentActiveModule = 'agenda';
 let currentSelectedCalendarDate = getTodayDateStr(); // Default selalu hari ini
 
 function switchMainModule(moduleName) {
+  if (moduleName !== 'beranda' && !requireAuthenticatedUser(
+    moduleName === 'direktori' ? 'Direktori Link' : (moduleName === 'innovation' ? 'Innovation Pool' : 'Agenda Kegiatan')
+  )) {
+    return;
+  }
+
   currentActiveModule = moduleName;
   sessionStorage.setItem('SIKODOK_ACTIVE_MODULE', moduleName);
   if (moduleName === 'agenda') {
@@ -1980,8 +2072,8 @@ function switchMainModule(moduleName) {
     if (sideBeranda) sideBeranda.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-house text-gold"></i> <span>Beranda Eksekutif &gt; <b>SIKODOK ALAI BPS</b></span>';
     if (moduleTitle) moduleTitle.innerText = 'Beranda Eksekutif';
-    if (subMenuBadge) subMenuBadge.innerText = 'Ringkasan';
-    if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
+    if (subMenuBadge) subMenuBadge.innerText = currentAuthUser ? 'Ringkasan' : 'Mode Tamu';
+    if (subAgendaGroup) subAgendaGroup.style.display = currentAuthUser ? 'flex' : 'none';
 
     const view = document.getElementById('viewBeranda');
     if (view) view.classList.add('active');
@@ -1990,6 +2082,7 @@ function switchMainModule(moduleName) {
 }
 
 function switchAgendaSubView(subName) {
+  if (!requireAuthenticatedUser('Menu Agenda Kegiatan')) return;
   sessionStorage.setItem('SIKODOK_ACTIVE_MODULE', 'agenda');
   sessionStorage.setItem('SIKODOK_ACTIVE_SUBVIEW', subName);
   document.querySelectorAll('#subMenuAgendaGroup .nav-item').forEach(b => b.classList.remove('active'));
@@ -2030,6 +2123,10 @@ function switchAgendaSubView(subName) {
 // User Account Dropdown (Pojok Kanan Atas)
 function toggleUserAccountDropdown(event) {
   if (event) event.stopPropagation();
+  if (!currentAuthUser) {
+    tampilkanLoginOverlay();
+    return;
+  }
   const menu = document.getElementById('userAccountDropdownPopover');
   if (!menu) return;
 
@@ -2062,6 +2159,7 @@ function updateUserMenuVisibility() {
     elRole.innerText = role;
     elRole.className = 'role-badge-pill';
     if (role === 'Admin') elRole.classList.add('admin');
+    else if (role === 'Kepala') elRole.classList.add('kepala');
     else if (role === 'Ketua Tim') elRole.classList.add('ketua');
     else elRole.classList.add('anggota');
   }
@@ -3401,6 +3499,7 @@ async function sinkronkanKalender() {
 // Notification Popover Toggle & Render
 function toggleNotifDropdown(event) {
   if (event) event.stopPropagation();
+  if (!requireAuthenticatedUser('Pemberitahuan Agenda')) return;
   const pop = document.getElementById('notifDropdownPopover');
   if (!pop) return;
 
@@ -3862,6 +3961,15 @@ function updateStatsOverview() {
   const elProgress = document.getElementById('statProgressAgenda');
   const elCompleted = document.getElementById('statCompletedAgenda');
 
+  if (!currentAuthUser) {
+    if (elTotal) elTotal.innerText = '—';
+    if (elPending) elPending.innerText = '—';
+    if (elProgress) elProgress.innerText = '—';
+    if (elCompleted) elCompleted.innerText = '—';
+    renderBerandaSummaryPanels();
+    return;
+  }
+
   if (elTotal) elTotal.innerText = total;
   if (elPending) elPending.innerText = pending;
   if (elProgress) elProgress.innerText = inProgress;
@@ -3881,43 +3989,58 @@ function updateStatsOverview() {
 function renderBerandaSummaryPanels() {
   const agendaBox = document.getElementById('berandaAgendaPreviewList');
   if (agendaBox) {
-    const todayStr = getTodayDateStr();
-    const sorted = [...calendarEventsData]
-      .filter(ev => ((ev.extendedProps && ev.extendedProps.category) || '') !== 'Hari Libur Nasional')
-      .sort((a, b) => {
-        const aFuture = (a.start || '') >= todayStr ? 0 : 1;
-        const bFuture = (b.start || '') >= todayStr ? 0 : 1;
-        if (aFuture !== bFuture) return aFuture - bFuture;
-        return String(a.start || '').localeCompare(String(b.start || ''));
-      })
-      .slice(0, 4);
-
-    if (sorted.length === 0) {
-      agendaBox.innerHTML = '<div class="beranda-empty-note">Belum ada agenda terjadwal.</div>';
+    if (!currentAuthUser) {
+      agendaBox.innerHTML = `
+        <div class="beranda-empty-note" style="padding: 18px 10px;">
+          <i class="fa-solid fa-lock text-blue" style="font-size: 20px; margin-bottom: 8px; display: block;"></i>
+          <strong>Akses Terbatas pada Beranda</strong>
+          <p style="margin: 6px 0 12px 0; font-size: 12px; color: #607394;">Silakan masuk terlebih dahulu untuk melihat agenda satker, direktori link, dan data kinerja.</p>
+          <button type="button" class="btn btn-emerald" style="padding: 7px 14px; font-size: 12px;" onclick="tampilkanLoginOverlay()">
+            <i class="fa-solid fa-right-to-bracket"></i> Masuk / Login Sekarang
+          </button>
+        </div>
+      `;
     } else {
-      agendaBox.innerHTML = sorted.map(ev => {
-        const props = ev.extendedProps || {};
-        const st = props.status || 'Pending';
-        const dotCls = st === 'Completed' ? 'dot-emerald' : (st === 'In Progress' ? 'dot-orange' : 'dot-blue');
-        const safeId = String(ev.id || '').replace(/'/g, "\\'");
-        return `
-          <div class="beranda-agenda-row" onclick="bukaDetailAgenda('${safeId}')">
-            <span class="beranda-time">${escHtml(ev.start || '-')}</span>
-            <span class="beranda-dot ${dotCls}"></span>
-            <div class="beranda-agenda-info">
-              <b>${escHtml(ev.title || 'Agenda')}</b>
-              <small>${escHtml(props.team || 'Semua Tim')} · ${escHtml(st)}</small>
+      const todayStr = getTodayDateStr();
+      const sorted = [...calendarEventsData]
+        .filter(ev => ((ev.extendedProps && ev.extendedProps.category) || '') !== 'Hari Libur Nasional')
+        .sort((a, b) => {
+          const aFuture = (a.start || '') >= todayStr ? 0 : 1;
+          const bFuture = (b.start || '') >= todayStr ? 0 : 1;
+          if (aFuture !== bFuture) return aFuture - bFuture;
+          return String(a.start || '').localeCompare(String(b.start || ''));
+        })
+        .slice(0, 4);
+
+      if (sorted.length === 0) {
+        agendaBox.innerHTML = '<div class="beranda-empty-note">Belum ada agenda terjadwal.</div>';
+      } else {
+        agendaBox.innerHTML = sorted.map(ev => {
+          const props = ev.extendedProps || {};
+          const st = props.status || 'Pending';
+          const dotCls = st === 'Completed' ? 'dot-emerald' : (st === 'In Progress' ? 'dot-orange' : 'dot-blue');
+          const safeId = String(ev.id || '').replace(/'/g, "\\'");
+          return `
+            <div class="beranda-agenda-row" onclick="bukaDetailAgenda('${safeId}')">
+              <span class="beranda-time">${escHtml(ev.start || '-')}</span>
+              <span class="beranda-dot ${dotCls}"></span>
+              <div class="beranda-agenda-info">
+                <b>${escHtml(ev.title || 'Agenda')}</b>
+                <small>${escHtml(props.team || 'Semua Tim')} · ${escHtml(st)}</small>
+              </div>
             </div>
-          </div>
-        `;
-      }).join('');
+          `;
+        }).join('');
+      }
     }
   }
 
   const hiBox = document.getElementById('berandaHighlightList');
   if (hiBox) {
-    const dirCount = Object.keys(hierarchyData || {}).length || 13;
-    const inovCount = Array.isArray(innovationsListData) ? innovationsListData.length : 0;
+    const dirCount = currentAuthUser ? (Object.keys(hierarchyData || {}).length || 13) : 13;
+    const inovText = currentAuthUser
+      ? `Galeri Innovation Pool (${Array.isArray(innovationsListData) ? innovationsListData.length : 0} Inovasi)`
+      : 'Galeri Innovation Pool Pegawai';
     hiBox.innerHTML = `
       <div class="beranda-notice-row" onclick="switchMainModule('direktori')">
         <span class="beranda-dot dot-blue"></span>
@@ -3929,13 +4052,14 @@ function renderBerandaSummaryPanels() {
       </div>
       <div class="beranda-notice-row" onclick="switchMainModule('innovation')">
         <span class="beranda-dot dot-emerald"></span>
-        <div><b>Galeri Innovation Pool (${inovCount} Inovasi)</b><small>Kumpulan aplikasi &amp; inovasi kerja pegawai BPS Empat Lawang</small></div>
+        <div><b>${inovText}</b><small>Kumpulan aplikasi &amp; inovasi kerja pegawai BPS Empat Lawang</small></div>
       </div>
     `;
   }
 }
 
 function filterAgendaByStatus(status) {
+  if (!requireAuthenticatedUser('Daftar Agenda')) return;
   switchMainModule('agenda');
   switchAgendaSubView('manajemen');
   const sel = document.getElementById('filterDaftarStatus');
@@ -5036,8 +5160,8 @@ function renderSubTabPills() {
     subContainer.appendChild(btn);
   });
 
-  // Tombol Tambah Sub-Tab Cepat (Hanya Admin & Ketua Tim)
-  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  // Tombol Tambah Sub-Tab Cepat (Admin, Kepala & Ketua Tim)
+  const canModify = isSharedAgendaCreator();
   if (canModify) {
     const addSubBtn = document.createElement('button');
     addSubBtn.className = 'sub-pill-btn sub-pill-add';
@@ -5117,7 +5241,7 @@ function renderPortalCards(links) {
     );
   }
 
-  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  const canModify = isSharedAgendaCreator();
   const canReorder = Boolean(canModify && !search && filtered.length > 1);
   const reorderHintEl = document.getElementById('portalReorderHint');
   if (reorderHintEl) {
@@ -5670,6 +5794,7 @@ async function simpanAgenda(e) {
 // DETAIL & UBAH STATUS AGENDA
 // ========================================================
 function bukaDetailAgenda(id) {
+  if (!requireAuthenticatedUser('Detail Agenda')) return;
   const ev = calendarEventsData.find(e => String(e.id) === String(id));
   if (!ev) return;
 
@@ -6087,7 +6212,7 @@ function switchUserTab(tabId, evt) {
 async function muatDaftarUser() {
   const tbody = document.getElementById('tbodyUsersList');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
 
   let list = [];
   if (isOnlineGasSession()) {
@@ -6108,22 +6233,25 @@ async function muatDaftarUser() {
   let html = '';
   list.forEach(u => {
     const displayName = u.fullName || u.name || u.username;
+    const displayEmail = u.email || '-';
     const displayTeam = u.team || 'Semua Tim';
     const targetKey = (u.id || u.username || '').replace(/'/g, "\\'");
     const escapedUsername = (u.username || '').replace(/'/g, "\\'");
     let roleClass = 'admin';
-    if (u.role === 'Ketua Tim') roleClass = 'ketua';
+    if (u.role === 'Kepala') roleClass = 'kepala';
+    else if (u.role === 'Ketua Tim') roleClass = 'ketua';
     else if (u.role === 'Anggota Tim' || u.role === 'Pegawai') roleClass = 'anggota';
 
     const isSelf = currentAuthUser && currentAuthUser.username === u.username;
 
     html += `
       <tr>
-        <td><strong>${u.username}</strong></td>
-        <td>${displayName}</td>
-        <td><span class="role-badge-pill ${roleClass}">${u.role}</span></td>
-        <td>${displayTeam}</td>
-        <td><span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${u.status || 'Aktif'}</span></td>
+        <td><strong>${escHtml(u.username)}</strong></td>
+        <td>${escHtml(displayName)}</td>
+        <td style="font-size: 12px; color: #0369a1;">${escHtml(displayEmail)}</td>
+        <td><span class="role-badge-pill ${roleClass}">${escHtml(u.role)}</span></td>
+        <td>${escHtml(displayTeam)}</td>
+        <td><span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${escHtml(u.status || 'Aktif')}</span></td>
         <td style="text-align:center;">
           ${!isSelf && u.username !== 'admin' ? `
             <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${targetKey}', '${escapedUsername}')" title="Hapus User">
@@ -6136,6 +6264,345 @@ async function muatDaftarUser() {
   });
 
   tbody.innerHTML = html;
+}
+
+function onNewRoleChange() {
+  const roleSel = document.getElementById('newRole');
+  const teamSel = document.getElementById('newTeam');
+  if (!roleSel || !teamSel) return;
+  if (roleSel.value === 'Kepala') {
+    selectOptionMatchingTeam(teamSel, 'Kepala');
+  }
+}
+
+let parsedExcelUsersBuffer = [];
+
+function normalizeExcelRole(rawRole) {
+  const r = String(rawRole || '').trim().toLowerCase();
+  if (r === 'admin' || r === 'administrator') return 'Admin';
+  if (r === 'kepala' || r === 'kepala bps' || r === 'kepala kantor') return 'Kepala';
+  if (r === 'ketua tim' || r === 'ketua' || r === 'ketim') return 'Ketua Tim';
+  if (r === 'anggota tim' || r === 'anggota' || r === 'pegawai') return 'Anggota Tim';
+  return '';
+}
+
+function normalizeExcelTeam(rawTeam, normalizedRole) {
+  const raw = String(rawTeam || '').trim();
+  if (!raw) return normalizedRole === 'Kepala' ? 'Kepala' : 'Umum';
+  if (raw.toLowerCase() === 'semua tim') return 'Semua Tim';
+  const norm = normalizeTeamFilterKey(raw);
+  const matched = STANDARD_TEAM_ORDER.find(t => normalizeTeamFilterKey(t) === norm);
+  if (matched) return matched;
+  const fromLoaded = teamsListData.find(t => String(t.name || '').trim().toLowerCase() === raw.toLowerCase());
+  return fromLoaded ? fromLoaded.name : raw;
+}
+
+function downloadTemplateExcelUser() {
+  const headers = ['Username', 'Nama_Lengkap', 'Email_Google', 'Role', 'Tim', 'Password_Awal'];
+  const sampleRows = [
+    ['kepala.bps', 'Ir. Lasdiarso, M.M.', 'kepala.empatlawang@gmail.com', 'Kepala', 'Kepala', 'bps1611'],
+    ['ketua.produksi', 'Ketua Tim Produksi, S.ST', 'ketua.produksi@gmail.com', 'Ketua Tim', 'Produksi', 'bps1611'],
+    ['anggota.umum', 'Staf Subbag Umum, A.Md.', 'staf.umum@gmail.com', 'Anggota Tim', 'Umum', 'bps1611']
+  ];
+
+  const guideRows = [
+    ['Kolom', 'Keterangan / Nilai Valid'],
+    ['Username', 'Huruf kecil tanpa spasi (jika dikosongkan otomatis diambil dari sebelum @ Email_Google)'],
+    ['Nama_Lengkap', 'Nama lengkap pegawai beserta gelar'],
+    ['Email_Google', 'Alamat email Google aktif pegawai untuk login SSO Google (wajib diisi)'],
+    ['Role', 'Pilih salah satu: Kepala | Ketua Tim | Anggota Tim | Admin'],
+    ['Tim', 'Pilih salah satu: ' + STANDARD_TEAM_ORDER.join(' | ') + ' | Semua Tim'],
+    ['Password_Awal', 'Minimal 6 karakter (jika kosong otomatis menjadi bps1611)']
+  ];
+
+  if (typeof XLSX !== 'undefined' && XLSX && XLSX.utils) {
+    const wsData = [headers, ...sampleRows];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    ws['!cols'] = [{ wch: 18 }, { wch: 28 }, { wch: 30 }, { wch: 15 }, { wch: 18 }, { wch: 16 }];
+
+    const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
+    wsGuide['!cols'] = [{ wch: 18 }, { wch: 78 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Data_User');
+    XLSX.utils.book_append_sheet(wb, wsGuide, 'Panduan_Pengisian');
+    XLSX.writeFile(wb, 'Template_Upload_User_SIKODOK_ALAI.xlsx');
+    showToast('Template Excel (.xlsx) berhasil diunduh!', 'success');
+    return;
+  }
+
+  // Fallback native 2-sheet Microsoft Excel (.xls SpreadsheetML XML) jika SheetJS CDN offline
+  const xmlEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const buildSheetXml = (name, rows, widths) => {
+    const colsXml = widths.map(w => `<Column ss:AutoFitWidth="0" ss:Width="${w}"/>`).join('');
+    const rowsXml = rows.map((r, rIdx) => {
+      const cellsXml = r.map(v => `<Cell${rIdx === 0 ? ' ss:StyleID="hdr"' : ''}><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`).join('');
+      return `<Row>${cellsXml}</Row>`;
+    }).join('');
+    return `<Worksheet ss:Name="${xmlEsc(name)}"><Table>${colsXml}${rowsXml}</Table></Worksheet>`;
+  };
+  const xmlDoc =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    '<Styles><Style ss:ID="hdr"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#073B8F" ss:Pattern="Solid"/></Style></Styles>' +
+    buildSheetXml('Data_User', [headers, ...sampleRows], [120, 190, 220, 100, 120, 110]) +
+    buildSheetXml('Panduan_Pengisian', guideRows, [120, 480]) +
+    '</Workbook>';
+  const blob = new Blob(['\uFEFF' + xmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'Template_Upload_User_SIKODOK_ALAI.xls';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast('Template Excel (.xls) berhasil diunduh!', 'success');
+}
+
+function parseSpreadsheetMlFallback(xmlText) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(String(xmlText || ''), 'application/xml');
+  const sheets = Array.from(doc.getElementsByTagName('Worksheet'));
+  const targetSheet = sheets.find(s => s.getAttribute('ss:Name') === 'Data_User') || sheets[0];
+  if (!targetSheet) return [];
+  const rows = Array.from(targetSheet.getElementsByTagName('Row')).map(rowEl => {
+    const out = [];
+    Array.from(rowEl.getElementsByTagName('Cell')).forEach(cellEl => {
+      const idxAttr = cellEl.getAttribute('ss:Index');
+      if (idxAttr) {
+        const targetIdx = Math.max(0, parseInt(idxAttr, 10) - 1);
+        while (out.length < targetIdx) out.push('');
+      }
+      const dataEl = cellEl.getElementsByTagName('Data')[0];
+      out.push(dataEl ? dataEl.textContent.trim() : '');
+    });
+    return out;
+  });
+  return rows;
+}
+
+function parseCsvFallbackRows(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
+  return lines.map(line => {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQuotes = !inQuotes;
+      } else if ((ch === ',' || ch === ';') && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  });
+}
+
+function handleExcelUserFileChange(e) {
+  const file = e && e.target && e.target.files ? e.target.files[0] : null;
+  const fileNameEl = document.getElementById('excelSelectedFileName');
+  const previewBox = document.getElementById('excelPreviewContainer');
+  const tbody = document.getElementById('tbodyExcelUserPreview');
+  const summaryEl = document.getElementById('excelPreviewSummary');
+  if (!file) return;
+
+  if (fileNameEl) fileNameEl.innerText = file.name;
+
+  const processRows = (rawObjects) => {
+    parsedExcelUsersBuffer = [];
+    const existingEmails = new Set(usersListData.map(u => String(u.email || '').trim().toLowerCase()).filter(Boolean));
+    const existingUsers = new Set(usersListData.map(u => String(u.username || '').trim().toLowerCase()).filter(Boolean));
+
+    rawObjects.forEach((raw, idx) => {
+      const normMap = {};
+      Object.keys(raw || {}).forEach(k => {
+        normMap[String(k).trim().toLowerCase().replace(/[\s_-]+/g, '')] = raw[k];
+      });
+      const email = String(normMap.emailgoogle || normMap.email || normMap.googleemail || '').trim().toLowerCase();
+      let username = String(normMap.username || normMap.user || '').trim();
+      if (!username && email.includes('@')) {
+        username = email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+      }
+      const fullName = String(normMap.namalengkap || normMap.nama || normMap.fullname || normMap.name || '').trim();
+      const role = normalizeExcelRole(normMap.role || normMap.peran || 'Anggota Tim') || 'Anggota Tim';
+      const team = normalizeExcelTeam(normMap.tim || normMap.team || '', role);
+      const password = String(normMap.passwordawal || normMap.password || normMap.sandi || '').trim() || 'bps1611';
+
+      let issue = '';
+      if (!fullName) issue = 'Nama lengkap kosong';
+      else if (!email || !email.includes('@')) issue = 'Email Google tidak valid';
+      else if (!username) issue = 'Username kosong';
+      else if (password.length < 6) issue = 'Password < 6 karakter';
+      else if (existingUsers.has(username.toLowerCase())) issue = 'Username sudah ada';
+      else if (existingEmails.has(email)) issue = 'Email Google sudah terdaftar';
+
+      parsedExcelUsersBuffer.push({
+        rowNo: idx + 1,
+        username,
+        fullName,
+        email,
+        role,
+        team,
+        password,
+        valid: !issue,
+        issue
+      });
+
+      if (!issue) {
+        existingUsers.add(username.toLowerCase());
+        existingEmails.add(email);
+      }
+    });
+
+    const validCount = parsedExcelUsersBuffer.filter(r => r.valid).length;
+    if (previewBox) previewBox.style.display = 'block';
+    if (summaryEl) {
+      summaryEl.innerText = `Terbaca ${parsedExcelUsersBuffer.length} baris · ${validCount} siap didaftarkan`;
+    }
+    if (tbody) {
+      tbody.innerHTML = parsedExcelUsersBuffer.map(r => `
+        <tr>
+          <td>${r.rowNo}</td>
+          <td><strong>${escHtml(r.username || '-')}</strong></td>
+          <td>${escHtml(r.fullName || '-')}</td>
+          <td style="font-size:12px;">${escHtml(r.email || '-')}</td>
+          <td><span class="role-badge-pill ${r.role === 'Kepala' ? 'kepala' : (r.role === 'Ketua Tim' ? 'ketua' : (r.role === 'Admin' ? 'admin' : 'anggota'))}">${escHtml(r.role)}</span></td>
+          <td>${escHtml(r.team)}</td>
+          <td>${r.valid
+            ? '<span style="color:#059669; font-weight:700;"><i class="fa-solid fa-check-circle"></i> Siap</span>'
+            : `<span style="color:#dc2626; font-weight:700;"><i class="fa-solid fa-circle-xmark"></i> ${escHtml(r.issue)}</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+  };
+
+  const reader = new FileReader();
+  const isCsvFile = file.name.toLowerCase().endsWith('.csv');
+  if (typeof XLSX === 'undefined' || !XLSX) {
+    reader.onload = (evt) => {
+      const txt = String(evt.target.result || '');
+      let rows = [];
+      if (!isCsvFile && txt.indexOf('<Workbook') !== -1) {
+        rows = parseSpreadsheetMlFallback(txt);
+      } else if (isCsvFile) {
+        rows = parseCsvFallbackRows(txt);
+      } else {
+        showToast('Library XLSX sedang offline. Gunakan file .xls (dari tombol Download Template) atau .csv.', 'error');
+        return;
+      }
+      if (rows.length < 2) { showToast('File Excel/CSV tidak berisi data user.', 'warning'); return; }
+      const hdr = rows[0];
+      const objs = rows.slice(1).map(cols => {
+        const o = {};
+        hdr.forEach((h, i) => { o[h] = cols[i] || ''; });
+        return o;
+      });
+      processRows(objs);
+    };
+    reader.readAsText(file);
+  } else {
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+        const sheetName = wb.SheetNames.includes('Data_User') ? 'Data_User' : wb.SheetNames[0];
+        const objs = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+        if (objs.length === 0) {
+          showToast('Sheet Excel tidak memiliki baris data user.', 'warning');
+          return;
+        }
+        processRows(objs);
+      } catch (err) {
+        showToast('Gagal membaca file Excel: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+async function uploadBatchUserDariExcel() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Admin yang dapat mengunggah user massal.', 'error');
+    return;
+  }
+
+  const validRows = parsedExcelUsersBuffer.filter(r => r.valid);
+  if (validRows.length === 0) {
+    showToast('Tidak ada baris user valid yang siap didaftarkan.', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitExcelUsers');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah...';
+  }
+
+  let added = 0;
+  let skipped = 0;
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('batchAddUsers', { users: validRows });
+    if (res && !res.success && !res.networkError && /tidak dikenal|unknown/i.test(String(res.message || ''))) {
+      for (const item of validRows) {
+        const rOne = await apiPost('addUser', {
+          username: item.username,
+          fullName: item.fullName,
+          name: item.fullName,
+          email: item.email,
+          role: item.role,
+          team: item.team,
+          password: item.password
+        });
+        if (rOne && rOne.success) added++;
+        else skipped++;
+      }
+      await muatDaftarUser();
+      showToast(`${added} user berhasil didaftarkan dari Excel!` + (skipped ? ` (${skipped} dilewati)` : ''), added > 0 ? 'success' : 'error');
+    } else if (res && res.success) {
+      added = res.addedCount || validRows.length;
+      if (Array.isArray(res.data)) usersListData = res.data;
+      await muatDaftarUser();
+      showToast(res.message || `${added} user berhasil didaftarkan!`, 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal mengunggah daftar user Excel.', 'error');
+    }
+  } else {
+    validRows.forEach(item => {
+      usersListData.push({
+        id: `USR-${Date.now()}-${item.rowNo}`,
+        username: item.username,
+        fullName: item.fullName,
+        email: item.email,
+        role: item.role,
+        team: item.team,
+        status: 'Aktif'
+      });
+      added++;
+    });
+    await muatDaftarUser();
+    showToast(`${added} user berhasil didaftarkan (Mode Demo)!`, 'success');
+  }
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-upload"></i> Simpan &amp; Daftarkan User Valid';
+  }
+
+  if (added > 0) {
+    parsedExcelUsersBuffer = [];
+    const inp = document.getElementById('excelUserFileInput');
+    if (inp) inp.value = '';
+    const box = document.getElementById('excelPreviewContainer');
+    if (box) box.style.display = 'none';
+    switchUserTab('tabDaftarUser');
+  }
 }
 
 async function simpanUserBaru(e) {
@@ -7003,7 +7470,7 @@ function renderInnovationCards() {
     );
   }
 
-  const canModify = currentAuthUser && (currentAuthUser.role === 'Admin' || currentAuthUser.role === 'Ketua Tim');
+  const canModify = isSharedAgendaCreator();
   const canReorder = Boolean(canModify && !search && currentInnovationCategory === 'ALL' && filtered.length > 1);
   const hintEl = document.getElementById('innovationReorderHint');
   if (hintEl) hintEl.style.display = canReorder ? 'flex' : 'none';

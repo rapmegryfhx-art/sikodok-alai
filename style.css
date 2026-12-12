@@ -5482,6 +5482,279 @@ body {
   max-width: 175px !important;
 }
 
+/* ========================================================
+   ENLARGED 5-STYLE HALF-BODY MASCOT SLIDESHOW (HERO RIGHT)
+   ======================================================== */
+#viewBeranda .top-hero-header {
+  min-height: 294px;
+  grid-template-columns: 1.08fr 0.92fr;
+  padding: 26px 0 26px 38px;
+  gap: 10px;
+}
+
+.hero-mascot-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 294px;
+  display: block !important;
+  overflow: hidden;
+  align-self: stretch;
+  justify-self: stretch;
+}
+
+.hero-mascot-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.1s ease-in-out;
+  pointer-events: none;
+}
+
+.hero-mascot-slide.active {
+  opacity: 1;
+}
+
+.hero-mascot-img-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  opacity: 0.86;
+  transform: scale(1.06);
+  transition: transform 5.5s ease-out;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.72) 18%, rgba(0, 0, 0, 1) 44%, rgba(0, 0, 0, 1) 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.72) 18%, rgba(0, 0, 0, 1) 44%, rgba(0, 0, 0, 1) 100%);
+}
+
+.hero-mascot-slide.active .hero-mascot-img-layer {
+  transform: scale(1.14);
+}
+
+.hero-mascot-quote {
+  position: absolute;
+  left: 14px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 72%;
+  transform: translateY(10px);
+  opacity: 0;
+  transition: transform 0.75s ease 0.15s, opacity 0.75s ease 0.15s;
+}
+
+.hero-mascot-slide.active .hero-mascot-quote {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.hero-mascot-quote-main {
+  font-family: 'Kaushan Script', 'Caveat', cursive;
+  font-size: clamp(22px, 2.25vw, 31px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.3px;
+  padding: 2px 6px;
+  color: #073b8f;
+  text-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.96),
+    0 0 14px rgba(255, 255, 255, 0.95),
+    0 4px 12px rgba(7, 59, 143, 0.25);
+  transform: rotate(-2deg);
+  display: inline-block;
+}
+
+.quote-style-1 .hero-mascot-quote-main { color: #06429e; }
+.quote-style-2 .hero-mascot-quote-main { color: #b45309; }
+.quote-style-3 .hero-mascot-quote-main { color: #0369a1; }
+.quote-style-4 .hero-mascot-quote-main { color: #1e3a8a; }
+.quote-style-5 .hero-mascot-quote-main { color: #047857; }
+
+.hero-mascot-quote-sub {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #073b8f;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(8, 120, 232, 0.28);
+  padding: 4px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(7, 59, 143, 0.12);
+}
+
+.login-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+}
+
+.login-close-btn:hover {
+  background: rgba(255, 255, 255, 0.26) !important;
+}
+
+.sidebar-login-btn {
+  background: linear-gradient(135deg, #ffd166 0%, #ff9418 100%) !important;
+  color: #06255b !important;
+  font-weight: 800 !important;
+  border: 1px solid #ffe39b !important;
+}
+
+.sidebar-login-btn i {
+  color: #06255b !important;
+}
+
+.hero-mascot-dots {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(7, 59, 143, 0.35);
+  backdrop-filter: blur(6px);
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.hero-mascot-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.25s ease;
+}
+
+.hero-mascot-dot.active {
+  width: 20px;
+  border-radius: 999px;
+  background: #ff9418;
+}
+
+/* ========================================================
+   ROLE KEPALA & EXCEL TEMPLATE IMPORT UI
+   ======================================================== */
+.role-badge-pill.kepala {
+  background: linear-gradient(135deg, #073b8f 0%, #0878e8 100%);
+  color: #ffffff;
+  border: 1px solid #93c5fd;
+}
+
+.excel-import-guide-box {
+  background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.excel-import-guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.excel-import-guide-head h4 {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #073b8f;
+}
+
+.excel-import-guide-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
+  max-width: 520px;
+}
+
+.excel-columns-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0 6px 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.excel-columns-hint code {
+  background: #e0f2fe;
+  color: #073b8f;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.excel-upload-dropzone {
+  border: 2px dashed #93c5fd;
+  background: #f8fbff;
+  border-radius: 14px;
+  transition: all 0.2s ease;
+}
+
+.excel-upload-dropzone:hover {
+  border-color: #0878e8;
+  background: #eef6ff;
+}
+
+.excel-upload-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 16px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.excel-upload-label i {
+  font-size: 28px;
+  color: #0878e8;
+}
+
+.excel-upload-label strong {
+  font-size: 13px;
+  color: #073b8f;
+}
+
+.excel-upload-label span {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+@media (max-width: 900px) {
+  #viewBeranda .top-hero-header {
+    padding: 24px 20px;
+  }
+  .hero-mascot-stage {
+    display: none !important;
+  }
+}
+
 
 
 

@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Caveat:wght@600;700&family=Kaushan+Script&display=swap"
     rel="stylesheet">
 
   <!-- Font Awesome 6 Icons -->
@@ -24,6 +24,9 @@
 
   <!-- Google Identity Services (SSO Google & Sinkronisasi Google Calendar per Akun) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- SheetJS (Download Template & Upload Excel User) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.full.min.js" defer></script>
 </head>
 
 <body>
@@ -39,6 +42,8 @@
       <div class="login-card-glow"></div>
 
       <div class="login-card-inner">
+        <button type="button" class="btn-close-modal login-close-btn" id="btnCloseLoginOverlay"
+          onclick="sembunyikanLoginOverlay()" title="Tutup &amp; Kembali ke Beranda">&times;</button>
         <!-- Logo & Mascot -->
         <div class="login-brand-header">
           <div class="login-mascot-box">
@@ -99,21 +104,6 @@
       </div>
     </div>
   </div>
-  <script>
-    (function () {
-      try {
-        var u = JSON.parse(localStorage.getItem('SIKODOK_AUTH_SESSION_USER') || 'null');
-        var t = localStorage.getItem('SIKODOK_AUTH_TOKEN') || '';
-        var el = document.getElementById('loginScreenOverlay');
-        if (el && (!u || !u.username || !u.role || !t)) {
-          el.style.display = 'flex';
-        }
-      } catch (e) {
-        var el2 = document.getElementById('loginScreenOverlay');
-        if (el2) el2.style.display = 'flex';
-      }
-    })();
-  </script>
 
   <!-- NOTIFICATION DROPDOWN POPOVER -->
   <div class="notif-dropdown-popover" id="notifDropdownPopover">
@@ -234,7 +224,11 @@
           <i class="fa-solid fa-circle-question"></i>
           <span>Bantuan</span>
         </button>
-        <button class="nav-item nav-item-logout" onclick="konfirmasiKeluar()">
+        <button class="nav-item sidebar-login-btn" id="sideBtnLogin" onclick="tampilkanLoginOverlay()" style="display: none;">
+          <i class="fa-solid fa-right-to-bracket text-gold"></i>
+          <span>Masuk (Login)</span>
+        </button>
+        <button class="nav-item nav-item-logout" id="sideBtnLogout" onclick="konfirmasiKeluar()">
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>Keluar (Logout)</span>
         </button>
@@ -310,6 +304,7 @@
 
           <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
             target="_blank" rel="noopener noreferrer" class="top-main-menu-btn" id="topBtnSandiAi"
+            onclick="return guardExternalSandiAiClick(event)"
             title="Buka Asisten AI Naskah Dinas">
             <i class="fa-solid fa-shield-halved text-cyan"></i>
             <span>SANDI-AI</span>
@@ -357,11 +352,11 @@
             <div class="account-menu-body">
               <!-- Menu Khusus Admin: Manajemen User & Tim Kerja -->
               <button type="button" class="account-menu-item item-admin" id="menuBtnAdminUserMgmt"
-                onclick="bukaModalUserMgmt()" title="Kelola Akun Pengguna & Hak Akses">
+                onclick="bukaModalUserMgmt()" title="Kelola Akun Pengguna, Role Kepala/Ketua Tim/Anggota &amp; Upload Excel">
                 <i class="fa-solid fa-users-gear text-gold"></i>
                 <div>
-                  <strong>Manajemen User</strong>
-                  <small>Tambah user, kelola peran &amp; hak akses</small>
+                  <strong>Manajemen User &amp; Import Excel</strong>
+                  <small>Daftar Kepala, Ketua Tim, Anggota + Email Google</small>
                 </div>
               </button>
 
@@ -606,11 +601,48 @@
                 </div>
               </div>
             </div>
-            <div class="hero-right-meta">
-              <div class="mascot-portal-box mascot-hero-showcase">
-                <div class="cyan-ring-glow"></div>
-                <img src="assets/hero_mascot_blue.jpg" alt="Mascot Katak SIKODOK ALAI" class="hero-mascot-img"
-                  onerror="this.src='assets/mascot_cyber.png'" />
+            <div class="hero-right-meta hero-mascot-stage" id="heroMascotSlideshow">
+              <div class="hero-mascot-slide active">
+                <img src="assets/hero_mascot_blue.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 1" class="hero-mascot-img-layer" />
+                <div class="hero-mascot-quote quote-style-1">
+                  <span class="hero-mascot-quote-main">Let's Jump Higher!</span>
+                  <span class="hero-mascot-quote-sub">Lincah, Agile &amp; Melampaui Batas</span>
+                </div>
+              </div>
+              <div class="hero-mascot-slide">
+                <img src="assets/hero_mascot_style2.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 2 Batik" class="hero-mascot-img-layer" />
+                <div class="hero-mascot-quote quote-style-2">
+                  <span class="hero-mascot-quote-main">Ayo Lompat Lebih Tinggi!</span>
+                  <span class="hero-mascot-quote-sub">Bersama Meraih Kinerja Terbaik</span>
+                </div>
+              </div>
+              <div class="hero-mascot-slide">
+                <img src="assets/hero_mascot_style3.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 3 Smart AI" class="hero-mascot-img-layer" />
+                <div class="hero-mascot-quote quote-style-3">
+                  <span class="hero-mascot-quote-main">Lincah &amp; Agile!</span>
+                  <span class="hero-mascot-quote-sub">Inovasi Cerdas Setiap Hari</span>
+                </div>
+              </div>
+              <div class="hero-mascot-slide">
+                <img src="assets/hero_mascot_style4.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 4 Eksekutif" class="hero-mascot-img-layer" />
+                <div class="hero-mascot-quote quote-style-4">
+                  <span class="hero-mascot-quote-main">Prestasi Akan Diraih!</span>
+                  <span class="hero-mascot-quote-sub">Integritas, Solid &amp; BerAKHLAK</span>
+                </div>
+              </div>
+              <div class="hero-mascot-slide">
+                <img src="assets/hero_mascot_style5.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 5 Petugas Digital" class="hero-mascot-img-layer" />
+                <div class="hero-mascot-quote quote-style-5">
+                  <span class="hero-mascot-quote-main">Gesit, Cepat &amp; Akurat!</span>
+                  <span class="hero-mascot-quote-sub">Data Berkualitas untuk Empat Lawang</span>
+                </div>
+              </div>
+              <div class="hero-mascot-dots" aria-label="Pilih gaya maskot">
+                <button type="button" class="hero-mascot-dot active" onclick="setHeroMascotSlide(0)" title="Gaya 1: Let's Jump Higher!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(1)" title="Gaya 2: Ayo Lompat Lebih Tinggi!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(2)" title="Gaya 3: Lincah &amp; Agile!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(3)" title="Gaya 4: Prestasi Akan Diraih!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(4)" title="Gaya 5: Gesit, Cepat &amp; Akurat!"></button>
               </div>
             </div>
           </header>
@@ -648,6 +680,7 @@
 
             <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
               target="_blank" rel="noopener noreferrer" class="action-card card-sandiai"
+              onclick="return guardExternalSandiAiClick(event)"
               title="Buka SANDI-AI di Tab Baru">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
@@ -1737,6 +1770,9 @@
         <button class="panel-subtab-btn" onclick="switchUserTab('tabTambahUser', event)">
           <i class="fa-solid fa-user-plus"></i> + Daftarkan User Baru
         </button>
+        <button class="panel-subtab-btn" onclick="switchUserTab('tabImportExcelUser', event)">
+          <i class="fa-solid fa-file-excel text-emerald"></i> Import Excel &amp; Template
+        </button>
         <button class="panel-subtab-btn" onclick="switchUserTab('tabKelolaTim', event)">
           <i class="fa-solid fa-people-group"></i> Kelola Tim Kerja
         </button>
@@ -1750,6 +1786,7 @@
               <tr>
                 <th>Username</th>
                 <th>Nama Lengkap</th>
+                <th>Email Google</th>
                 <th>Role Akses</th>
                 <th>Tim</th>
                 <th>Status</th>
@@ -1779,21 +1816,22 @@
 
           <div class="form-row-2">
             <div class="form-group">
-              <label>Nama Lengkap & Gelar *</label>
+              <label>Nama Lengkap &amp; Gelar *</label>
               <input type="text" id="newFullName" placeholder="Contoh: Agus Setiawan, S.Tr.Stat." required>
             </div>
             <div class="form-group">
-              <label>Email Dinas / PIC</label>
-              <input type="email" id="newEmail" placeholder="nama@bps.go.id">
+              <label>Email Google (Untuk Login Google SSO) *</label>
+              <input type="email" id="newEmail" placeholder="contoh.pegawai@gmail.com atau @bps.go.id" required>
             </div>
           </div>
 
           <div class="form-row-2">
             <div class="form-group">
               <label>Peran / Role Akses *</label>
-              <select id="newRole" required>
-                <option value="Anggota Tim">Anggota Tim (Akses Seluruhnya, Read-Only Link/Tab)</option>
-                <option value="Ketua Tim">Ketua Tim (Bisa Kelola Link & Tab, Tanpa Manajemen User)</option>
+              <select id="newRole" onchange="onNewRoleChange()" required>
+                <option value="Kepala">Kepala (Kepala BPS Kabupaten Empat Lawang)</option>
+                <option value="Ketua Tim">Ketua Tim (Kelola Agenda, Link &amp; Innovation Pool)</option>
+                <option value="Anggota Tim" selected>Anggota Tim (Agenda Harian &amp; Akses Direktori)</option>
                 <option value="Admin">Administrator (Akses Penuh Seluruh Sistem)</option>
               </select>
             </div>
@@ -1818,12 +1856,74 @@
             </div>
           </div>
 
-          <div class="modal-footer" style="padding-left: 0; padding-right: 0;">
+          <div class="modal-footer" style="padding-left: 0; padding-right: 0; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="btn btn-outline" onclick="switchUserTab('tabImportExcelUser')">
+              <i class="fa-solid fa-file-excel text-emerald"></i> Daftar Massal via Excel
+            </button>
             <button type="submit" class="btn btn-emerald" id="btnSubmitNewUser">
               <i class="fa-solid fa-user-check"></i> Daftarkan User
             </button>
           </div>
         </form>
+      </div>
+
+      <!-- TAB 2B: IMPORT EXCEL & TEMPLATE -->
+      <div class="panel-tab-content" id="tabImportExcelUser">
+        <div class="excel-import-guide-box">
+          <div class="excel-import-guide-head">
+            <div>
+              <h4><i class="fa-solid fa-file-excel text-emerald"></i> Pendaftaran Massal User (Kepala, Ketua Tim, Anggota Tim)</h4>
+              <p>Unduh template Excel, isi daftar nama beserta <strong>Email Google</strong> masing-masing pegawai (untuk login Google SSO), lalu unggah file-nya di sini.</p>
+            </div>
+            <button type="button" class="btn btn-emerald" onclick="downloadTemplateExcelUser()">
+              <i class="fa-solid fa-download"></i> Download Template Excel (.xlsx)
+            </button>
+          </div>
+          <div class="excel-columns-hint">
+            <span>Kolom Template:</span>
+            <code>Username</code>
+            <code>Nama_Lengkap</code>
+            <code>Email_Google</code>
+            <code>Role</code>
+            <code>Tim</code>
+            <code>Password_Awal</code>
+          </div>
+          <small class="helper-text">Nilai Role yang valid: <b>Kepala</b>, <b>Ketua Tim</b>, <b>Anggota Tim</b>, atau <b>Admin</b>. Jika <code>Password_Awal</code> dikosongkan di Excel, otomatis memakai <code>bps1611</code>.</small>
+        </div>
+
+        <div class="excel-upload-dropzone">
+          <label for="excelUserFileInput" class="excel-upload-label">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <strong>Pilih File Excel / CSV (.xlsx, .xls, .csv)</strong>
+            <span id="excelSelectedFileName">Belum ada file dipilih</span>
+          </label>
+          <input type="file" id="excelUserFileInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUserFileChange(event)" style="display: none;">
+        </div>
+
+        <div id="excelPreviewContainer" style="display: none; margin-top: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+            <span id="excelPreviewSummary" style="font-size: 12.5px; font-weight: 700; color: #073b8f;"></span>
+            <button type="button" class="btn btn-emerald" id="btnSubmitExcelUsers" onclick="uploadBatchUserDariExcel()">
+              <i class="fa-solid fa-upload"></i> Simpan &amp; Daftarkan User Valid
+            </button>
+          </div>
+          <div class="table-responsive-box" style="max-height: 250px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Username</th>
+                  <th>Nama Lengkap</th>
+                  <th>Email Google</th>
+                  <th>Role</th>
+                  <th>Tim</th>
+                  <th>Status Validasi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyExcelUserPreview"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 3: KELOLA TIM KERJA (ADMIN ONLY) -->
