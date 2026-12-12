@@ -219,6 +219,26 @@
           </button>
         </div>
 
+        <!-- Sub Menu SANDI-AI (Muncul saat Modul SANDI-AI aktif) -->
+        <div id="subMenuSandiGroup" style="display: none; flex-direction: column; gap: 6px;">
+          <button class="nav-item active" id="subBtnSandiBuat" onclick="switchSandiSubView('buat')">
+            <i class="fa-solid fa-wand-magic-sparkles text-gold"></i>
+            <span>Buat Naskah Dinas</span>
+          </button>
+          <a class="nav-item" href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer">
+            <i class="fa-solid fa-hashtag text-cyan"></i>
+            <span>Ambil Nomor Surat</span>
+          </a>
+          <button class="nav-item" id="subBtnSandiPejabat" onclick="switchSandiSubView('pejabat')">
+            <i class="fa-solid fa-pen-nib text-emerald"></i>
+            <span>Kelola Penandatangan</span>
+          </button>
+          <button class="nav-item" id="subBtnSandiTemplate" onclick="switchSandiSubView('template')">
+            <i class="fa-solid fa-file-word text-blue"></i>
+            <span>Kelola Template</span>
+          </button>
+        </div>
+
         <!-- Utility Menu -->
         <button class="nav-item" onclick="bukaModalBantuan()">
           <i class="fa-solid fa-circle-question"></i>
@@ -302,14 +322,11 @@
             <span>Direktori Link</span>
           </button>
 
-          <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
-            target="_blank" rel="noopener noreferrer" class="top-main-menu-btn" id="topBtnSandiAi"
-            onclick="return guardExternalSandiAiClick(event)"
-            title="Buka Asisten AI Naskah Dinas">
+          <button class="top-main-menu-btn" id="topBtnSandiAi" onclick="switchMainModule('sandi')"
+            title="SANDI-AI — Sistem Automasi Naskah Dinas Innovatif">
             <i class="fa-solid fa-shield-halved text-cyan"></i>
             <span>SANDI-AI</span>
-            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 10px;"></i>
-          </a>
+          </button>
 
           <button class="top-main-menu-btn" id="topBtnInnovationPool" onclick="switchMainModule('innovation')"
             title="Galeri Link Inovasi Pegawai BPS Empat Lawang">
@@ -678,10 +695,8 @@
               </div>
             </div>
 
-            <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
-              target="_blank" rel="noopener noreferrer" class="action-card card-sandiai"
-              onclick="return guardExternalSandiAiClick(event)"
-              title="Buka SANDI-AI di Tab Baru">
+            <div class="action-card card-sandiai" onclick="switchMainModule('sandi')"
+              title="Buka Sistem Automasi Naskah Dinas SANDI-AI">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
                 <div class="action-icon-wrapper action-icon-orange">
@@ -693,7 +708,7 @@
                 </div>
                 <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
               </div>
-            </a>
+            </div>
 
             <div class="action-card card-innovation" onclick="switchMainModule('innovation')"
               title="Buka Galeri Innovation Pool">
@@ -1360,6 +1375,339 @@
             <!-- Innovation Grid / List Container -->
             <div class="portal-grid-container" id="innovationGridContainer">
               <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 5: SANDI-AI (SISTEM AUTOMASI NASKAH DINAS INNOVATIF) -->
+        <div class="view-panel" id="viewSandiAi">
+          <div class="sandi-module-container">
+            <!-- Header Banner SANDI-AI -->
+            <div class="agenda-header-banner sandi-header-banner">
+              <div class="agenda-header-left">
+                <div class="agenda-header-icon sandi-header-icon">
+                  <i class="fa-solid fa-robot"></i>
+                </div>
+                <div>
+                  <h2 class="agenda-header-title">SANDI-AI &mdash; Sistem Automasi Naskah Dinas Innovatif</h2>
+                  <p class="agenda-header-subtitle">Otomatisasi penyusunan draf naskah dinas presisi berbasis Gemini AI dengan manajemen penandatangan &amp; template BPS.</p>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <span class="sandi-ai-badge"><i class="fa-solid fa-sparkles"></i> Powered by Gemini 3.6</span>
+                <button type="button" class="btn btn-outline" id="sandiBtnToggleMode" onclick="toggleSandiDisplayMode()"
+                  title="Beralih antara UI Terintegrasi dan Web App SANDI-AI Langsung">
+                  <i class="fa-solid fa-window-restore text-blue"></i> <span>Web App Langsung</span>
+                </button>
+                <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                  <i class="fa-solid fa-hashtag text-blue"></i> Ambil Nomor Surat &nearr;
+                </a>
+                <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
+                  target="_blank" rel="noopener noreferrer" class="btn btn-outline" title="Buka Backend SANDI-AI di Tab Baru">
+                  <i class="fa-solid fa-arrow-up-right-from-square text-blue"></i> Tab Baru
+                </a>
+              </div>
+            </div>
+
+            <!-- EMBEDDED LIVE WEB APP BACKEND KHUSUS SANDI-AI -->
+            <div id="sandiDirectEmbedWrap" class="sandi-direct-embed-card" style="display: none;">
+              <div class="sandi-direct-embed-toolbar">
+                <div class="sandi-direct-pill-group">
+                  <button type="button" class="sandi-direct-pill-btn active" id="sandiDirectBtnSandi"
+                    onclick="reloadSandiDirectIframe()">
+                    <i class="fa-solid fa-robot"></i> <span>Web App SANDI-AI Langsung</span>
+                  </button>
+                  <button type="button" class="sandi-direct-pill-btn" onclick="setSandiDisplayMode('native')">
+                    <i class="fa-solid fa-layer-group"></i> <span>Mode Form Kiri-Kanan SIKODOK</span>
+                  </button>
+                </div>
+                <div class="sandi-direct-toolbar-actions">
+                  <span class="sandi-direct-hint">Gunakan tombol ini untuk penomoran surat (membuka tab baru):</span>
+                  <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec"
+                    target="_blank" rel="noopener noreferrer" class="btn btn-amber btn-xs-compact">
+                    <i class="fa-solid fa-hashtag"></i> Ambil Nomor Surat &nearr;
+                  </a>
+                </div>
+              </div>
+              <div id="sandiDirectFrameViewport" class="sandi-direct-frame-viewport">
+                <iframe id="sandiDirectWebAppIframe" class="sandi-direct-iframe" src="" title="SANDI-AI Live Web App"
+                  allow="clipboard-read; clipboard-write"></iframe>
+              </div>
+            </div>
+
+            <div id="sandiNativeWorkspace">
+            <!-- Sub-Tabs Navigasi Internal SANDI-AI -->
+            <div class="sandi-subtabs-bar">
+              <button type="button" class="sandi-tab-btn active" id="sandiTabBtnBuat" onclick="switchSandiSubView('buat')">
+                <i class="fa-solid fa-bolt"></i> Buat Naskah Dinas
+              </button>
+              <a class="sandi-tab-btn sandi-tab-external" href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer">
+                <i class="fa-solid fa-hashtag"></i> Ambil Nomor Surat &nearr;
+              </a>
+              <button type="button" class="sandi-tab-btn" id="sandiTabBtnPejabat" onclick="switchSandiSubView('pejabat')">
+                <i class="fa-solid fa-signature"></i> Kelola Penandatangan
+              </button>
+              <button type="button" class="sandi-tab-btn" id="sandiTabBtnTemplate" onclick="switchSandiSubView('template')">
+                <i class="fa-solid fa-sliders"></i> Kelola Template
+              </button>
+            </div>
+
+            <!-- TAB 1: BUAT NASKAH DINAS -->
+            <div class="sandi-tab-pane active" id="sandiTabBuatNaskah">
+              <div class="sandi-workspace-grid">
+                <!-- Formulir Input Surat -->
+                <div class="sandi-card">
+                  <div class="sandi-card-head">
+                    <h4><i class="fa-solid fa-file-pen text-blue"></i> Formulir Input Surat</h4>
+                  </div>
+                  <div class="sandi-card-body">
+                    <form id="sandiSuratForm" onsubmit="event.preventDefault(); sandiGenerateSurat();">
+                      <div class="form-group">
+                        <label for="sandiTemplateKey">Pilih Template Naskah *</label>
+                        <select id="sandiTemplateKey" onchange="sandiOnTemplateSelectChange()" style="font-weight: 700;">
+                          <option value="standar">Format Standar (Otomatis AI)</option>
+                          <optgroup label="Kategori Surat Keluar">
+                            <option value="berita_acara">Berita Acara</option>
+                            <option value="nota_dinas" selected>Nota Dinas</option>
+                            <option value="memorandum">Memorandum</option>
+                            <option value="laporan">Laporan</option>
+                            <option value="surat_dinas">Surat Dinas</option>
+                            <option value="surat_undangan">Surat Undangan</option>
+                            <option value="surat_pengantar">Surat Pengantar</option>
+                            <option value="surat_keterangan">Surat Keterangan</option>
+                            <option value="surat_kuasa">Surat Kuasa</option>
+                            <option value="surat_pengumuman">Surat Pengumuman</option>
+                            <option value="surat_perjanjian">Surat Perjanjian</option>
+                            <option value="susunan_notula">Susunan Notula</option>
+                            <option value="telaah_staf">Telaah Staf</option>
+                          </optgroup>
+                          <optgroup label="Kategori Dokumen Khusus">
+                            <option value="sk">SK (Surat Keputusan)</option>
+                            <option value="spk">SPK (Surat Perintah Kerja)</option>
+                            <option value="bast">BAST (Berita Acara Serah Terima)</option>
+                            <option value="sop">SOP (Standar Operasional Prosedur)</option>
+                          </optgroup>
+                        </select>
+                      </div>
+
+                      <div class="form-row-2">
+                        <div class="form-group">
+                          <label for="sandiJenisSurat">Jenis Naskah *</label>
+                          <input type="text" id="sandiJenisSurat" value="Nota Dinas" required>
+                        </div>
+                        <div class="form-group">
+                          <label for="sandiTanggal">Tanggal Surat *</label>
+                          <input type="date" id="sandiTanggal" required>
+                        </div>
+                      </div>
+
+                      <div class="sandi-row-3">
+                        <div class="form-group">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                            <label for="sandiNomor" style="margin-bottom:0;">Nomor Surat</label>
+                            <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:800; color:#0878e8; text-decoration:none;">
+                              <i class="fa-solid fa-link"></i> Ambil Nomor
+                            </a>
+                          </div>
+                          <input type="text" id="sandiNomor" placeholder="B-1111/16110/KP.310/09/2026" style="margin-top:6px;">
+                        </div>
+                        <div class="form-group">
+                          <label for="sandiSifat">Sifat</label>
+                          <select id="sandiSifat">
+                            <option value="Biasa" selected>Biasa</option>
+                            <option value="Penting">Penting</option>
+                            <option value="Rahasia">Rahasia</option>
+                          </select>
+                        </div>
+                        <div class="form-group">
+                          <label for="sandiLampiran">Lampiran</label>
+                          <input type="text" id="sandiLampiran" value="-">
+                        </div>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandiPerihal">Perihal / Hal *</label>
+                        <input type="text" id="sandiPerihal" placeholder="Contoh: Permintaan Data DDA" required>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandiKepada">Kepada (Tujuan) *</label>
+                        <input type="text" id="sandiKepada" placeholder="Contoh: Kepala Dinas Kominfo Kabupaten Empat Lawang" required>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandiPenandaTanganSelect">Penandatangan Surat *</label>
+                        <select id="sandiPenandaTanganSelect" onchange="sandiOnSignatorySelectChange()" style="font-weight: 700;">
+                          <!-- Populated dynamically -->
+                        </select>
+                        <div id="sandiSignatoryPreviewInfo" class="sandi-sig-preview"></div>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandiPokokPikiran">Pokok Pikiran Surat *</label>
+                        <textarea id="sandiPokokPikiran" rows="4" placeholder="Tuliskan poin-poin inti pesan yang ingin disampaikan..." required></textarea>
+                      </div>
+
+                      <button type="submit" id="sandiBtnSubmit" class="btn btn-emerald" style="width:100%; justify-content:center; padding:12px;">
+                        <i class="fa-solid fa-bolt"></i> GENERATE DRAF DENGAN SANDI-AI
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <!-- Live Preview Dokumen -->
+                <div class="sandi-card">
+                  <div class="sandi-card-head" style="justify-content: space-between;">
+                    <h4><i class="fa-regular fa-file-lines text-blue"></i> Live Preview Dokumen</h4>
+                    <span id="sandiStatusBadge" class="sandi-status-pill">Pilih Template</span>
+                  </div>
+                  <div class="sandi-card-body sandi-preview-body">
+                    <div id="sandiLoadingArea" class="sandi-loading-area">
+                      <div id="sandiSpinner" class="sandi-spinner" style="display: none;"><i class="fa-solid fa-spinner fa-spin"></i></div>
+                      <p id="sandiStatusText">Pilih template di sebelah kiri untuk melihat tampilan blanko dokumen.</p>
+                    </div>
+
+                    <div id="sandiResultBox" class="sandi-result-box" style="display: none;">
+                      <div class="sandi-iframe-wrap">
+                        <iframe id="sandiDocIframe" src=""></iframe>
+                      </div>
+                      <div id="sandiDownloadActionArea" class="sandi-download-bar" style="display: none;">
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                          <a id="sandiBtnDownloadDocx" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-emerald">
+                            <i class="fa-solid fa-file-word"></i> Download Word (.docx)
+                          </a>
+                          <a id="sandiBtnDownloadPdf" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-rose">
+                            <i class="fa-solid fa-file-pdf"></i> Download PDF
+                          </a>
+                        </div>
+                        <a id="sandiBtnOpenEdit" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                          <i class="fa-solid fa-pen-to-square"></i> Edit di Google Docs
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: KELOLA PENANDATANGAN -->
+            <div class="sandi-tab-pane" id="sandiTabKelolaPejabat">
+              <div class="sandi-card sandi-narrow-card">
+                <div class="sandi-card-head">
+                  <h4><i class="fa-solid fa-pen-nib text-blue"></i> Kelola Penandatangan Surat</h4>
+                </div>
+                <div class="sandi-card-body">
+                  <p class="sandi-desc-note">Tambah atau perbarui data pejabat penandatangan. Data tersimpan permanen agar dapat dipilih langsung dari dropdown tanpa mengetik ulang Jabatan, Nama, maupun NIP.</p>
+
+                  <div class="sandi-subbox admin-ketua-only" style="display: block;">
+                    <h5 style="margin-bottom: 10px; color: #073b8f; font-size: 13.5px;"><i class="fa-solid fa-plus-circle"></i> Tambah Pejabat Baru</h5>
+                    <div class="form-group">
+                      <label for="sandiAddJabatan">Jabatan Resmi *</label>
+                      <input type="text" id="sandiAddJabatan" placeholder="Contoh: Kepala BPS Kabupaten Empat Lawang">
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="sandiAddNama">Nama Lengkap &amp; Gelar *</label>
+                        <input type="text" id="sandiAddNama" placeholder="Contoh: Ir. Lasdiarso, M.M.">
+                      </div>
+                      <div class="form-group">
+                        <label for="sandiAddNip">NIP (Opsional)</label>
+                        <input type="text" id="sandiAddNip" placeholder="Contoh: 196811211994031002">
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-emerald" onclick="sandiAddNewSignatory()">
+                      <i class="fa-solid fa-floppy-disk"></i> Simpan Pejabat Ke Daftar
+                    </button>
+                  </div>
+
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin: 16px 0 10px 0;">
+                    <h5 style="font-size: 13.5px; color: #0f2b57; margin:0;"><i class="fa-solid fa-list-check"></i> Daftar Pejabat Terdaftar Saat Ini</h5>
+                    <button type="button" class="btn btn-outline admin-ketua-only" onclick="sandiResetSignatoriesToDefault()" style="color:#dc2626; border-color:#fecaca;">
+                      <i class="fa-solid fa-rotate"></i> Reset Ke Pejabat Default BPS
+                    </button>
+                  </div>
+
+                  <div id="sandiSignatoryListContainer" class="sandi-signatory-list">
+                    <p style="font-size: 12.5px; color: #64748b;">Memuat daftar pejabat...</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: KELOLA TEMPLATE -->
+            <div class="sandi-tab-pane" id="sandiTabKelolaTemplate">
+              <div class="sandi-card sandi-narrow-card">
+                <div class="sandi-card-head">
+                  <h4><i class="fa-solid fa-sliders text-blue"></i> Kelola &amp; Upload Template Custom</h4>
+                </div>
+                <div class="sandi-card-body">
+                  <div class="sandi-guide-callout">
+                    <strong><i class="fa-solid fa-circle-info"></i> Panduan Penggunaan Template Custom:</strong>
+                    <ol>
+                      <li>Pilih jenis naskah yang ingin diperbarui format/tata letaknya.</li>
+                      <li><strong>Opsi A (Upload File):</strong> Unggah file Word (<code>.docx</code>) contoh terbaru langsung dari komputer Anda.</li>
+                      <li><strong>Opsi B (Link Google Docs):</strong> Tempelkan tautan/URL file Google Docs contoh baru.</li>
+                      <li>Klik <strong>Reset Format</strong> kapan saja untuk kembali ke template standar BPS.</li>
+                    </ol>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="sandiUploadTemplateKey">Pilih Jenis Naskah yang Ingin Diperbarui:</label>
+                    <select id="sandiUploadTemplateKey" onchange="sandiCheckSelectedTemplateStatus()" style="font-weight: 700;">
+                      <option value="nota_dinas" selected>Nota Dinas</option>
+                      <option value="surat_undangan">Surat Undangan</option>
+                      <option value="surat_pengantar">Surat Pengantar</option>
+                      <option value="berita_acara">Berita Acara</option>
+                      <option value="memorandum">Memorandum</option>
+                      <option value="laporan">Laporan</option>
+                      <option value="surat_dinas">Surat Dinas</option>
+                      <option value="surat_keterangan">Surat Keterangan</option>
+                      <option value="surat_kuasa">Surat Kuasa</option>
+                      <option value="surat_pengumuman">Surat Pengumuman</option>
+                      <option value="surat_perjanjian">Surat Perjanjian</option>
+                      <option value="susunan_notula">Susunan Notula</option>
+                      <option value="telaah_staf">Telaah Staf</option>
+                      <option value="sk">SK</option>
+                      <option value="spk">SPK</option>
+                      <option value="bast">BAST</option>
+                      <option value="sop">SOP</option>
+                    </select>
+                  </div>
+
+                  <div class="sandi-status-box">
+                    Status Template Saat Ini: <strong id="sandiStatusTextInfo">Memeriksa...</strong>
+                  </div>
+
+                  <div class="form-row-2" style="margin-top: 12px;">
+                    <div class="sandi-subbox">
+                      <label for="sandiFileInputCustom">Opsi A: Upload File Word Terbaru (.docx/.doc)</label>
+                      <input type="file" id="sandiFileInputCustom" accept=".docx,.doc">
+                    </div>
+                    <div class="sandi-subbox">
+                      <label for="sandiUrlInputCustom">Opsi B: Atau Tempel Link Google Docs</label>
+                      <input type="text" id="sandiUrlInputCustom" placeholder="https://docs.google.com/document/d/.../edit">
+                    </div>
+                  </div>
+
+                  <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;" class="admin-ketua-only">
+                    <button type="button" class="btn btn-emerald" onclick="sandiSubmitCustomTemplate()">
+                      <i class="fa-solid fa-floppy-disk"></i> Simpan Template Baru
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="sandiResetSelectedTemplate()" style="color:#dc2626; border-color:#fecaca;">
+                      <i class="fa-solid fa-rotate"></i> Reset Format
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            </div>
+
+            <!-- RUNNING TEXT FOOTER RENCANA AKSI PERUBAHAN -->
+            <div class="sandi-running-footer">
+              <div class="sandi-running-badge"><i class="fa-solid fa-bullhorn"></i> INFO PKP 2026</div>
+              <marquee scrollamount="5" behavior="scroll" direction="left" onmouseover="this.stop();" onmouseout="this.start();">
+                Aplikasi ini dibuat dalam rangka rencana aksi perubahan Megry Fatra Humbara, S.ST, M.M pada PKP Angkatan VII 2026 Badan Pusat Statistik. Jika aplikasi ini dirasa dibutuhkan oleh organisasi, Source Code Aplikasi ini dapat kami bagi pakaikan secara gratis. Dengan menghubungi via WA: 081381711960 (Megry FH)
+              </marquee>
             </div>
           </div>
         </div>

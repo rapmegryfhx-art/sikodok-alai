@@ -20,6 +20,10 @@ let googleOAuthTokenClient = null;
 
 // Endpoint Google Apps Script Web App Resmi BPS Kabupaten Empat Lawang (Hardcoded)
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzpmi-bn_ZZz7kAgywLgf-d2N2Zju7Y_YDv6tAzL15TVR4Tiys3IWimFrKYMMdJNLaJ/exec";
+// Endpoint Khusus Backend SANDI-AI (selalu terkoneksi ke Web App SANDI-AI ini)
+const SANDI_GAS_API_URL = "https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec";
+// Endpoint Aplikasi Ambil Nomor Surat BPS Empat Lawang
+const SANDI_NOMOR_SURAT_URL = "https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec";
 const gasApiUrl = GAS_API_URL;
 localStorage.removeItem('SIKODOK_GAS_API_URL');
 
@@ -1997,7 +2001,9 @@ let currentSelectedCalendarDate = getTodayDateStr(); // Default selalu hari ini
 
 function switchMainModule(moduleName) {
   if (moduleName !== 'beranda' && !requireAuthenticatedUser(
-    moduleName === 'direktori' ? 'Direktori Link' : (moduleName === 'innovation' ? 'Innovation Pool' : 'Agenda Kegiatan')
+    moduleName === 'direktori' ? 'Direktori Link'
+      : (moduleName === 'innovation' ? 'Innovation Pool'
+        : (moduleName === 'sandi' ? 'SANDI-AI' : 'Agenda Kegiatan'))
   )) {
     return;
   }
@@ -2015,6 +2021,7 @@ function switchMainModule(moduleName) {
 
   const bAgenda = document.getElementById('topBtnAgenda');
   const bDirektori = document.getElementById('topBtnDirektori');
+  const bSandi = document.getElementById('topBtnSandiAi');
   const bInnovation = document.getElementById('topBtnInnovationPool');
 
   const breadcrumb = document.getElementById('topNavBreadcrumb');
@@ -2024,12 +2031,14 @@ function switchMainModule(moduleName) {
   const subAgendaGroup = document.getElementById('subMenuAgendaGroup');
   const subLinkGroup = document.getElementById('subMenuLinkGroup');
   const subInovGroup = document.getElementById('subMenuInnovationGroup');
+  const subSandiGroup = document.getElementById('subMenuSandiGroup');
 
   // Hide all view panels
   document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
   if (subAgendaGroup) subAgendaGroup.style.display = 'none';
   if (subLinkGroup) subLinkGroup.style.display = 'none';
   if (subInovGroup) subInovGroup.style.display = 'none';
+  if (subSandiGroup) subSandiGroup.style.display = 'none';
 
   if (moduleName === 'agenda') {
     if (bAgenda) bAgenda.classList.add('active');
@@ -2057,6 +2066,16 @@ function switchMainModule(moduleName) {
     const view = document.getElementById('viewDirektori');
     if (view) view.classList.add('active');
     renderPortalCategoryPills();
+  } else if (moduleName === 'sandi') {
+    if (bSandi) bSandi.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-shield-halved text-cyan"></i> <span>SANDI-AI &gt; <b>Sistem Automasi Naskah Dinas Innovatif</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'SANDI-AI';
+    if (subMenuBadge) subMenuBadge.innerText = '4 Menu';
+    if (subSandiGroup) subSandiGroup.style.display = 'flex';
+
+    const view = document.getElementById('viewSandiAi');
+    if (view) view.classList.add('active');
+    initSandiAiModule();
   } else if (moduleName === 'innovation') {
     if (bInnovation) bInnovation.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-lightbulb text-gold"></i> <span>Innovation Pool &gt; <b>Galeri Inovasi Pegawai BPS Empat Lawang</b></span>';
@@ -7825,3 +7844,689 @@ window.onclick = (e) => {
     if (pop) pop.classList.remove('show');
   }
 };
+
+// ========================================================
+// INTEGRASI SANDI-AI (SISTEM AUTOMASI NASKAH DINAS INNOVATIF)
+// ========================================================
+const SANDI_DEFAULT_SIGNATORIES = [
+  {
+    id: 'sig_lasdiarso',
+    jabatan: 'Kepala BPS Kabupaten Empat Lawang',
+    nama: 'Ir. Lasdiarso, M.M.',
+    nip: '196811211994031002'
+  },
+  {
+    id: 'sig_megry',
+    jabatan: 'Kasubbag Umum BPS Kabupaten Empat Lawang',
+    nama: 'Megry Fatra Humbara, S.ST, M.M',
+    nip: '198805212011011002'
+  }
+];
+
+let sandiSignatoriesList = [...SANDI_DEFAULT_SIGNATORIES];
+let sandiInitializedOnce = false;
+let sandiDisplayMode = 'native';
+
+function isSandiBackendConfigured() {
+  return Boolean(SANDI_GAS_API_URL && SANDI_GAS_API_URL.trim() !== '');
+}
+
+async function sandiApiGet(action, params = {}) {
+  if (!isSandiBackendConfigured()) {
+    return { success: false, networkError: true, message: 'URL backend SANDI-AI belum dikonfigurasi.' };
+  }
+  try {
+    const queryObj = { action, ...params };
+    const urlParams = new URLSearchParams(queryObj);
+    const sep = SANDI_GAS_API_URL.includes('?') ? '&' : '?';
+    const response = await fetchWithTimeout(`${SANDI_GAS_API_URL}${sep}${urlParams.toString()}`, {
+      method: 'GET',
+      redirect: 'follow'
+    }, 25000);
+    if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
+    const rawText = await response.text();
+    const trimmed = String(rawText || '').trim();
+    if (trimmed.startsWith('<')) {
+      return { success: false, htmlAppFallback: true, message: 'Backend SANDI-AI menggunakan Web App HtmlService.' };
+    }
+    return JSON.parse(trimmed);
+  } catch (err) {
+    return { success: false, networkError: true, message: 'Gagal terhubung ke backend SANDI-AI.' };
+  }
+}
+
+async function sandiApiPost(action, payload = {}) {
+  if (!isSandiBackendConfigured()) {
+    return { success: false, networkError: true, message: 'URL backend SANDI-AI belum dikonfigurasi.' };
+  }
+  try {
+    const response = await fetchWithTimeout(SANDI_GAS_API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action, ...payload }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      redirect: 'follow'
+    }, 60000);
+    if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
+    const rawText = await response.text();
+    const trimmed = String(rawText || '').trim();
+    if (trimmed.startsWith('<')) {
+      return { success: false, htmlAppFallback: true, message: 'Backend SANDI-AI menggunakan Web App HtmlService.' };
+    }
+    return JSON.parse(trimmed);
+  } catch (err) {
+    return { success: false, networkError: true, message: 'Gagal mengirim permintaan ke backend SANDI-AI.' };
+  }
+}
+
+let sandiResizeObserver = null;
+
+function adjustSandiDirectIframeLayout() {
+  if (sandiDisplayMode !== 'live_frame') return;
+  const viewport = document.getElementById('sandiDirectFrameViewport');
+  const iframe = document.getElementById('sandiDirectWebAppIframe');
+  if (!viewport || !iframe) return;
+
+  const availW = viewport.clientWidth || 0;
+  if (availW <= 0) return;
+
+  // Pastikan lebar logis iframe >= 1260px agar layout Bootstrap col-lg-5 + col-lg-7 tetap Kiri-Kanan
+  const minLogicalWidth = 1260;
+  const targetVisualHeight = 820;
+
+  if (availW >= minLogicalWidth) {
+    iframe.style.width = '100%';
+    iframe.style.height = `${targetVisualHeight}px`;
+    iframe.style.transform = 'none';
+    viewport.style.height = `${targetVisualHeight}px`;
+  } else {
+    const scale = availW / minLogicalWidth;
+    iframe.style.width = `${minLogicalWidth}px`;
+    iframe.style.height = `${Math.round(targetVisualHeight / scale)}px`;
+    iframe.style.transform = `scale(${scale.toFixed(4)})`;
+    iframe.style.transformOrigin = 'top left';
+    viewport.style.height = `${targetVisualHeight}px`;
+  }
+}
+
+function ensureSandiResizeObserver() {
+  const viewport = document.getElementById('sandiDirectFrameViewport');
+  if (!viewport || sandiResizeObserver) return;
+  if (typeof ResizeObserver !== 'undefined') {
+    sandiResizeObserver = new ResizeObserver(() => adjustSandiDirectIframeLayout());
+    sandiResizeObserver.observe(viewport);
+  } else {
+    window.addEventListener('resize', adjustSandiDirectIframeLayout);
+  }
+}
+
+function reloadSandiDirectIframe() {
+  const frameEl = document.getElementById('sandiDirectWebAppIframe');
+  if (!frameEl) return;
+  frameEl.src = SANDI_GAS_API_URL;
+  requestAnimationFrame(adjustSandiDirectIframeLayout);
+}
+
+function setSandiDisplayMode(mode) {
+  sandiDisplayMode = mode === 'live_frame' ? 'live_frame' : 'native';
+  const nativeEl = document.getElementById('sandiNativeWorkspace');
+  const frameWrap = document.getElementById('sandiDirectEmbedWrap');
+  const frameEl = document.getElementById('sandiDirectWebAppIframe');
+  const toggleBtn = document.getElementById('sandiBtnToggleMode');
+
+  if (sandiDisplayMode === 'live_frame') {
+    if (nativeEl) nativeEl.style.display = 'none';
+    if (frameWrap) frameWrap.style.display = 'block';
+    ensureSandiResizeObserver();
+    if (frameEl && (!frameEl.src || frameEl.src === 'about:blank' || !frameEl.src.includes('AKfycbyKB8nt'))) {
+      frameEl.src = SANDI_GAS_API_URL;
+    }
+    requestAnimationFrame(adjustSandiDirectIframeLayout);
+    setTimeout(adjustSandiDirectIframeLayout, 180);
+    if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-layer-group text-blue"></i> <span>Mode Form SIKODOK</span>';
+  } else {
+    if (nativeEl) nativeEl.style.display = 'block';
+    if (frameWrap) frameWrap.style.display = 'none';
+    if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-window-restore text-blue"></i> <span>Web App Langsung</span>';
+  }
+}
+
+function toggleSandiDisplayMode() {
+  setSandiDisplayMode(sandiDisplayMode === 'live_frame' ? 'native' : 'live_frame');
+}
+
+function sandiFormatTanggalIndo(dateStr) {
+  if (!dateStr) return '';
+  const parts = String(dateStr).split('-');
+  if (parts.length !== 3) return dateStr;
+  const bulanNames = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  const tgl = parseInt(parts[2], 10);
+  const blnIdx = parseInt(parts[1], 10) - 1;
+  const thn = parts[0];
+  if (blnIdx >= 0 && blnIdx < 12) {
+    return `${tgl} ${bulanNames[blnIdx]} ${thn}`;
+  }
+  return dateStr;
+}
+
+async function initSandiAiModule() {
+  const tglEl = document.getElementById('sandiTanggal');
+  if (tglEl && !tglEl.value) {
+    tglEl.value = getTodayDateStr();
+  }
+  if (!sandiInitializedOnce) {
+    sandiInitializedOnce = true;
+    const probe = await sandiLoadSignatories();
+    if (probe && (probe.htmlAppFallback || probe.networkError)) {
+      setSandiDisplayMode('live_frame');
+      return;
+    }
+    sandiOnTemplateSelectChange();
+  } else if (sandiDisplayMode !== 'live_frame') {
+    sandiCheckSelectedTemplateStatus();
+    sandiLoadSignatories();
+  }
+}
+
+function switchSandiSubView(tabName) {
+  if (!requireAuthenticatedUser('SANDI-AI')) return;
+  if (sandiDisplayMode === 'live_frame') setSandiDisplayMode('native');
+
+  const paneMap = {
+    buat: 'sandiTabBuatNaskah',
+    pejabat: 'sandiTabKelolaPejabat',
+    template: 'sandiTabKelolaTemplate'
+  };
+  const topBtnMap = {
+    buat: 'sandiTabBtnBuat',
+    pejabat: 'sandiTabBtnPejabat',
+    template: 'sandiTabBtnTemplate'
+  };
+  const sideBtnMap = {
+    buat: 'subBtnSandiBuat',
+    pejabat: 'subBtnSandiPejabat',
+    template: 'subBtnSandiTemplate'
+  };
+
+  Object.values(paneMap).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  Object.values(topBtnMap).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  Object.values(sideBtnMap).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+
+  const targetPane = document.getElementById(paneMap[tabName] || paneMap.buat);
+  if (targetPane) targetPane.classList.add('active');
+  const targetTopBtn = document.getElementById(topBtnMap[tabName] || topBtnMap.buat);
+  if (targetTopBtn) targetTopBtn.classList.add('active');
+  const targetSideBtn = document.getElementById(sideBtnMap[tabName] || sideBtnMap.buat);
+  if (targetSideBtn) targetSideBtn.classList.add('active');
+
+  if (tabName === 'pejabat') sandiLoadSignatories();
+  if (tabName === 'template') sandiCheckSelectedTemplateStatus();
+}
+
+async function sandiLoadSignatories() {
+  let probeRes = null;
+  if (isSandiBackendConfigured()) {
+    probeRes = await sandiApiGet('sandiGetSignatories');
+    if (probeRes && probeRes.success && Array.isArray(probeRes.data)) {
+      sandiSignatoriesList = probeRes.data;
+    }
+  }
+  sandiRenderSignatoryDropdown();
+  sandiRenderSignatoryManagerList();
+  return probeRes;
+}
+
+function sandiRenderSignatoryDropdown() {
+  const select = document.getElementById('sandiPenandaTanganSelect');
+  if (!select) return;
+  select.innerHTML = '';
+
+  if (!sandiSignatoriesList || sandiSignatoriesList.length === 0) {
+    select.innerHTML = '<option value="">Belum ada penandatangan</option>';
+    sandiOnSignatorySelectChange();
+    return;
+  }
+
+  sandiSignatoriesList.forEach((item, index) => {
+    const opt = document.createElement('option');
+    opt.value = String(index);
+    opt.text = `${item.jabatan} - ${item.nama}`;
+    select.appendChild(opt);
+  });
+  sandiOnSignatorySelectChange();
+}
+
+function sandiOnSignatorySelectChange() {
+  const select = document.getElementById('sandiPenandaTanganSelect');
+  const infoDiv = document.getElementById('sandiSignatoryPreviewInfo');
+  if (!select || !infoDiv) return;
+  const idx = select.value;
+
+  if (idx !== '' && sandiSignatoriesList[idx]) {
+    const sig = sandiSignatoriesList[idx];
+    infoDiv.style.display = 'block';
+    infoDiv.innerHTML = `📌 <strong>${escHtml(sig.jabatan)}</strong><br>👤 ${escHtml(sig.nama)}${sig.nip ? ` | NIP. ${escHtml(sig.nip)}` : ''}`;
+  } else {
+    infoDiv.style.display = 'none';
+    infoDiv.innerHTML = '';
+  }
+}
+
+function sandiRenderSignatoryManagerList() {
+  const container = document.getElementById('sandiSignatoryListContainer');
+  if (!container) return;
+
+  if (!sandiSignatoriesList || sandiSignatoriesList.length === 0) {
+    container.innerHTML = '<p style="font-size:12.5px; color:#64748b;">Belum ada pejabat penandatangan.</p>';
+    return;
+  }
+
+  const canModify = isSharedAgendaCreator();
+  container.innerHTML = sandiSignatoriesList.map((item, index) => `
+    <div class="sandi-signatory-card">
+      <div>
+        <strong>${escHtml(item.jabatan)}</strong>
+        <span>${escHtml(item.nama)}</span>
+        ${item.nip ? `<small> (NIP. ${escHtml(item.nip)})</small>` : ''}
+      </div>
+      ${canModify ? `
+        <button type="button" class="btn btn-rose" style="padding:5px 10px; font-size:11.5px;" onclick="sandiDeleteSignatory(${index})" title="Hapus Penandatangan">
+          <i class="fa-solid fa-trash-can"></i> Hapus
+        </button>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+async function sandiAddNewSignatory() {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin, Kepala, atau Ketua Tim yang dapat mengubah daftar penandatangan.', 'error');
+    return;
+  }
+  const jabatanEl = document.getElementById('sandiAddJabatan');
+  const namaEl = document.getElementById('sandiAddNama');
+  const nipEl = document.getElementById('sandiAddNip');
+  const jabatan = (jabatanEl ? jabatanEl.value : '').trim();
+  const nama = (namaEl ? namaEl.value : '').trim();
+  const nip = (nipEl ? nipEl.value : '').trim();
+
+  if (!jabatan || !nama) {
+    showToast('Mohon isi Jabatan Resmi dan Nama Lengkap!', 'warning');
+    return;
+  }
+
+  const nextList = [...sandiSignatoriesList, { id: `sig_${Date.now()}`, jabatan, nama, nip }];
+
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiPost('sandiSaveSignatories', { list: nextList });
+    if (res && res.success) {
+      sandiSignatoriesList = Array.isArray(res.data) ? res.data : nextList;
+      showToast(res.message || 'Daftar penandatangan disimpan!', 'success');
+    } else if (res && res.htmlAppFallback) {
+      setSandiDisplayMode('live_frame');
+      showToast('Dialihkan ke Web App SANDI-AI langsung.', 'info');
+      return;
+    } else {
+      showToast((res && res.message) || 'Gagal menyimpan penandatangan.', 'error');
+      return;
+    }
+  } else {
+    sandiSignatoriesList = nextList;
+    showToast('Daftar penandatangan berhasil disimpan (Mode Demo)!', 'success');
+  }
+
+  if (jabatanEl) jabatanEl.value = '';
+  if (namaEl) namaEl.value = '';
+  if (nipEl) nipEl.value = '';
+  sandiRenderSignatoryDropdown();
+  sandiRenderSignatoryManagerList();
+}
+
+async function sandiDeleteSignatory(index) {
+  if (!isSharedAgendaCreator()) return;
+  if (!confirm('Hapus penandatangan ini dari daftar?')) return;
+  const nextList = sandiSignatoriesList.filter((_, idx) => idx !== index);
+
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiPost('sandiSaveSignatories', { list: nextList });
+    if (res && res.success) {
+      sandiSignatoriesList = Array.isArray(res.data) ? res.data : nextList;
+      showToast('Penandatangan berhasil dihapus.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menghapus penandatangan.', 'error');
+      return;
+    }
+  } else {
+    sandiSignatoriesList = nextList;
+    showToast('Penandatangan dihapus (Mode Demo).', 'success');
+  }
+
+  sandiRenderSignatoryDropdown();
+  sandiRenderSignatoryManagerList();
+}
+
+async function sandiResetSignatoriesToDefault() {
+  if (!isSharedAgendaCreator()) return;
+  if (!confirm('Kembalikan daftar penandatangan ke pejabat default BPS?')) return;
+
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiPost('sandiResetSignatories', {});
+    if (res && res.success) {
+      sandiSignatoriesList = Array.isArray(res.data) ? res.data : [...SANDI_DEFAULT_SIGNATORIES];
+      showToast(res.message || 'Daftar penandatangan dikembalikan ke default.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal mereset daftar penandatangan.', 'error');
+      return;
+    }
+  } else {
+    sandiSignatoriesList = [...SANDI_DEFAULT_SIGNATORIES];
+    showToast('Daftar penandatangan dikembalikan ke default (Mode Demo).', 'success');
+  }
+
+  sandiRenderSignatoryDropdown();
+  sandiRenderSignatoryManagerList();
+}
+
+async function sandiCheckSelectedTemplateStatus() {
+  const keySel = document.getElementById('sandiUploadTemplateKey');
+  const statusEl = document.getElementById('sandiStatusTextInfo');
+  if (!keySel || !statusEl) return;
+  const tKey = keySel.value;
+  statusEl.innerText = 'Memeriksa...';
+
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiGet('sandiGetTemplateStatus', { templateKey: tKey });
+    if (res && res.success && res.data) {
+      statusEl.innerText = res.data.statusText || 'Siap';
+      return;
+    }
+  }
+  const hasBuiltInDefault = ['berita_acara', 'nota_dinas', 'surat_undangan', 'surat_pengantar'].includes(tKey);
+  statusEl.innerText = hasBuiltInDefault
+    ? '🔵 Menggunakan Template BPS Default'
+    : '🔴 Belum Ada Template Dikonfigurasi';
+}
+
+function sandiSubmitCustomTemplate() {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin, Kepala, atau Ketua Tim yang dapat mengelola template.', 'error');
+    return;
+  }
+  const keySel = document.getElementById('sandiUploadTemplateKey');
+  const fileInput = document.getElementById('sandiFileInputCustom');
+  const urlInputEl = document.getElementById('sandiUrlInputCustom');
+  const statusEl = document.getElementById('sandiStatusTextInfo');
+  if (!keySel) return;
+
+  const tKey = keySel.value;
+  const urlVal = (urlInputEl ? urlInputEl.value : '').trim();
+
+  if (fileInput && fileInput.files && fileInput.files.length > 0) {
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    if (statusEl) statusEl.innerText = 'Mengunggah & mengonversi file...';
+
+    reader.onload = async (e) => {
+      const base64Data = String(e.target.result || '').split(',')[1] || '';
+      if (!isSandiBackendConfigured()) {
+        showToast('Backend SANDI-AI belum dikonfigurasi.', 'warning');
+        sandiCheckSelectedTemplateStatus();
+        return;
+      }
+      const res = await sandiApiPost('sandiUploadCustomTemplate', {
+        templateKey: tKey,
+        fileData: {
+          name: file.name,
+          mimeType: file.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          bytes: base64Data
+        }
+      });
+      if (res && res.success) {
+        showToast(res.message || 'Template file berhasil disimpan!', 'success');
+        fileInput.value = '';
+        await sandiCheckSelectedTemplateStatus();
+        const mainSel = document.getElementById('sandiTemplateKey');
+        if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+      } else {
+        showToast((res && res.message) || 'Gagal mengunggah template file.', 'error');
+        await sandiCheckSelectedTemplateStatus();
+      }
+    };
+    reader.readAsDataURL(file);
+  } else if (urlVal !== '') {
+    if (!isSandiBackendConfigured()) {
+      showToast('Backend SANDI-AI belum dikonfigurasi.', 'warning');
+      return;
+    }
+    if (statusEl) statusEl.innerText = 'Menyimpan link template...';
+    sandiApiPost('sandiSaveCustomTemplateByUrl', { templateKey: tKey, urlOrId: urlVal }).then(async res => {
+      if (res && res.success) {
+        showToast(res.message || 'Template Google Docs berhasil disimpan!', 'success');
+        if (urlInputEl) urlInputEl.value = '';
+        await sandiCheckSelectedTemplateStatus();
+        const mainSel = document.getElementById('sandiTemplateKey');
+        if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+      } else {
+        showToast((res && res.message) || 'Gagal menyimpan link template.', 'error');
+        await sandiCheckSelectedTemplateStatus();
+      }
+    });
+  } else {
+    showToast('Silakan pilih file Word (.docx) ATAU tempelkan link Google Docs!', 'warning');
+  }
+}
+
+async function sandiResetSelectedTemplate() {
+  if (!isSharedAgendaCreator()) return;
+  const keySel = document.getElementById('sandiUploadTemplateKey');
+  const statusEl = document.getElementById('sandiStatusTextInfo');
+  if (!keySel) return;
+  const tKey = keySel.value;
+  if (!confirm('Apakah Anda yakin ingin mengembalikan template ini ke format default BPS?')) return;
+
+  if (statusEl) statusEl.innerText = 'Mereset template...';
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiPost('sandiResetCustomTemplate', { templateKey: tKey });
+    if (res && res.success) {
+      showToast(res.message || 'Template dikembalikan ke default BPS.', 'success');
+      await sandiCheckSelectedTemplateStatus();
+      const mainSel = document.getElementById('sandiTemplateKey');
+      if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+    } else {
+      showToast((res && res.message) || 'Gagal mereset template.', 'error');
+      await sandiCheckSelectedTemplateStatus();
+    }
+  } else {
+    showToast('Reset format membutuhkan koneksi Apps Script.', 'info');
+    await sandiCheckSelectedTemplateStatus();
+  }
+}
+
+function sandiOnTemplateSelectChange() {
+  const select = document.getElementById('sandiTemplateKey');
+  if (!select) return;
+  const selectedText = select.options[select.selectedIndex].text;
+  const jenisEl = document.getElementById('sandiJenisSurat');
+  const uploadSel = document.getElementById('sandiUploadTemplateKey');
+
+  if (select.value !== 'standar') {
+    if (jenisEl) jenisEl.value = selectedText;
+    if (uploadSel && uploadSel.querySelector(`option[value="${select.value}"]`)) {
+      uploadSel.value = select.value;
+      sandiCheckSelectedTemplateStatus();
+    }
+  }
+  sandiPreviewTemplateAwal();
+}
+
+function sandiSetStatusBadge(cls, text) {
+  const badge = document.getElementById('sandiStatusBadge');
+  if (!badge) return;
+  badge.className = 'sandi-status-pill' + (cls ? ` ${cls}` : '');
+  badge.innerText = text;
+}
+
+async function sandiPreviewTemplateAwal() {
+  const keySel = document.getElementById('sandiTemplateKey');
+  const loadingArea = document.getElementById('sandiLoadingArea');
+  const spinner = document.getElementById('sandiSpinner');
+  const statusText = document.getElementById('sandiStatusText');
+  const resultBox = document.getElementById('sandiResultBox');
+  const dlArea = document.getElementById('sandiDownloadActionArea');
+  const iframe = document.getElementById('sandiDocIframe');
+  if (!keySel) return;
+
+  const key = keySel.value;
+  if (dlArea) dlArea.style.display = 'none';
+
+  if (key === 'standar') {
+    if (loadingArea) loadingArea.style.display = 'flex';
+    if (spinner) spinner.style.display = 'none';
+    if (resultBox) resultBox.style.display = 'none';
+    if (statusText) statusText.innerText = "Format Standar AI dipilih. Klik 'GENERATE DRAF DENGAN SANDI-AI' untuk membuat naskah.";
+    sandiSetStatusBadge('', 'Standar AI');
+    return;
+  }
+
+  if (loadingArea) loadingArea.style.display = 'flex';
+  if (spinner) spinner.style.display = 'block';
+  if (statusText) statusText.innerText = 'Memuat preview template...';
+  if (resultBox) resultBox.style.display = 'none';
+  sandiSetStatusBadge('info', 'Memuat...');
+
+  let previewUrl = '';
+  if (isSandiBackendConfigured()) {
+    const res = await sandiApiGet('sandiGetTemplatePreview', { templateKey: key });
+    if (res && res.success && res.previewUrl) previewUrl = res.previewUrl;
+  }
+
+  if (spinner) spinner.style.display = 'none';
+  if (previewUrl) {
+    if (loadingArea) loadingArea.style.display = 'none';
+    if (resultBox) resultBox.style.display = 'flex';
+    if (iframe) iframe.src = previewUrl;
+
+    const btnDocx = document.getElementById('sandiBtnDownloadDocx');
+    const btnPdf = document.getElementById('sandiBtnDownloadPdf');
+    const btnEdit = document.getElementById('sandiBtnOpenEdit');
+    if (btnDocx) btnDocx.style.display = 'none';
+    if (btnPdf) btnPdf.style.display = 'none';
+    if (btnEdit) {
+      btnEdit.href = previewUrl.replace('/preview', '/edit');
+      btnEdit.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Template Master di Google Docs';
+    }
+    if (dlArea) dlArea.style.display = 'flex';
+    sandiSetStatusBadge('info', 'Preview Template Blanko');
+  } else {
+    if (loadingArea) loadingArea.style.display = 'flex';
+    if (resultBox) resultBox.style.display = 'none';
+    if (statusText) statusText.innerText = isSandiBackendConfigured()
+      ? 'File ID template belum terbaca dari server SANDI-AI (pastikan BE SANDI-AI versi JSON sudah di-deploy, atau gunakan mode Web App Langsung).'
+      : 'Preview Google Docs template tersedia saat terhubung ke server Apps Script SANDI-AI.';
+    sandiSetStatusBadge('warn', 'Belum Ada ID');
+  }
+}
+
+async function sandiGenerateSurat() {
+  if (!requireAuthenticatedUser('SANDI-AI')) return;
+  if (!isSandiBackendConfigured()) {
+    showToast('URL backend SANDI-AI belum dikonfigurasi.', 'warning');
+    return;
+  }
+
+  const select = document.getElementById('sandiPenandaTanganSelect');
+  const idx = select ? select.value : '';
+  let pNama = '';
+  let pJabatan = '';
+  let pNip = '';
+  if (idx !== '' && sandiSignatoriesList[idx]) {
+    const sig = sandiSignatoriesList[idx];
+    pNama = sig.nama;
+    pJabatan = sig.jabatan;
+    pNip = sig.nip || '';
+  }
+
+  const rawTanggal = (document.getElementById('sandiTanggal') || {}).value || '';
+  const formData = {
+    templateKey: (document.getElementById('sandiTemplateKey') || {}).value || 'standar',
+    jenisSurat: (document.getElementById('sandiJenisSurat') || {}).value || 'Nota Dinas',
+    tanggal: sandiFormatTanggalIndo(rawTanggal),
+    nomor: (document.getElementById('sandiNomor') || {}).value || '',
+    sifat: (document.getElementById('sandiSifat') || {}).value || 'Biasa',
+    lampiran: (document.getElementById('sandiLampiran') || {}).value || '-',
+    perihal: (document.getElementById('sandiPerihal') || {}).value || '',
+    kepada: (document.getElementById('sandiKepada') || {}).value || '',
+    penandaTanganNama: pNama,
+    penandaTanganJabatan: pJabatan,
+    penandaTanganNip: pNip,
+    pokokPikiran: (document.getElementById('sandiPokokPikiran') || {}).value || ''
+  };
+
+  const btnSubmit = document.getElementById('sandiBtnSubmit');
+  const loadingArea = document.getElementById('sandiLoadingArea');
+  const spinner = document.getElementById('sandiSpinner');
+  const statusText = document.getElementById('sandiStatusText');
+  const resultBox = document.getElementById('sandiResultBox');
+
+  if (btnSubmit) btnSubmit.disabled = true;
+  sandiSetStatusBadge('warn', 'Memproses AI...');
+  if (resultBox) resultBox.style.display = 'none';
+  if (loadingArea) loadingArea.style.display = 'flex';
+  if (spinner) spinner.style.display = 'block';
+  if (statusText) statusText.innerText = 'SANDI-AI sedang menganalisis & menyusun draf naskah dinas Anda...';
+
+  const res = await sandiApiPost('sandiGenerateDraft', { formData });
+
+  if (btnSubmit) btnSubmit.disabled = false;
+  if (spinner) spinner.style.display = 'none';
+
+  if (res && res.htmlAppFallback) {
+    setSandiDisplayMode('live_frame');
+    showToast('Dialihkan ke Web App SANDI-AI langsung untuk generate naskah.', 'info');
+    return;
+  }
+
+  if (res && res.success && res.previewUrl) {
+    if (loadingArea) loadingArea.style.display = 'none';
+    if (resultBox) resultBox.style.display = 'flex';
+    const iframe = document.getElementById('sandiDocIframe');
+    if (iframe) iframe.src = res.previewUrl;
+
+    const btnDocx = document.getElementById('sandiBtnDownloadDocx');
+    const btnPdf = document.getElementById('sandiBtnDownloadPdf');
+    const btnEdit = document.getElementById('sandiBtnOpenEdit');
+    const dlArea = document.getElementById('sandiDownloadActionArea');
+
+    if (btnDocx) {
+      btnDocx.style.display = 'inline-flex';
+      btnDocx.href = res.downloadDocxUrl || '#';
+    }
+    if (btnPdf) {
+      btnPdf.style.display = 'inline-flex';
+      btnPdf.href = res.downloadPdfUrl || '#';
+    }
+    if (btnEdit) {
+      btnEdit.href = res.editUrl || '#';
+      btnEdit.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Hasil Draf di Google Docs';
+    }
+    if (dlArea) dlArea.style.display = 'flex';
+    sandiSetStatusBadge('ok', 'Selesai (SANDI-AI)');
+    showToast('Draf naskah dinas berhasil dibuat oleh SANDI-AI!', 'success');
+  } else {
+    if (loadingArea) loadingArea.style.display = 'flex';
+    if (statusText) statusText.innerText = 'Terjadi kesalahan saat membuat dokumen.';
+    sandiSetStatusBadge('err', 'Error');
+    showToast((res && res.message) || 'Gagal generate draf naskah dinas.', 'error');
+  }
+}
