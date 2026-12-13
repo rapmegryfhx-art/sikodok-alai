@@ -828,8 +828,182 @@ function initSidebarAutoHide() {
   });
 }
 
+const MAX_HERO_SLIDES = 20;
+const MAX_HERO_SLIDE_CHARS = 45000;
+const HERO_SLIDES_CACHE_KEY = 'SIKODOK_HERO_SLIDES_CACHE';
+const HERO_SLIDES_DEMO_KEY = 'SIKODOK_HERO_SLIDES_DEMO';
+
+const DEFAULT_HERO_MASCOT_SLIDES = [
+  {
+    id: 'default_p1',
+    imageData: 'assets/hero_pillar_agenda.jpg',
+    alt: 'Pilar Agenda Kegiatan - Maskot SIKODOK ALAI',
+    quoteMain: 'Agenda Kegiatan',
+    quoteSub: 'Kemudahan Mengelola Agenda dan Jadwal Kegiatan',
+    quoteStyle: 'quote-pillar-1',
+    isCustom: false
+  },
+  {
+    id: 'default_p2',
+    imageData: 'assets/hero_pillar_link.jpg',
+    alt: 'Pilar Direktori Link - Maskot SIKODOK ALAI',
+    quoteMain: 'Direktori Link',
+    quoteSub: 'Kemudahan Akses Seluruh Sumber Daya Online BPS',
+    quoteStyle: 'quote-pillar-2',
+    isCustom: false
+  },
+  {
+    id: 'default_p3',
+    imageData: 'assets/hero_pillar_sandi.jpg',
+    alt: 'Pilar SANDI-AI - Maskot SIKODOK ALAI',
+    quoteMain: 'SANDI-AI',
+    quoteSub: 'Kemudahan Membuat Naskah Dinas',
+    quoteStyle: 'quote-pillar-3',
+    isCustom: false
+  },
+  {
+    id: 'default_p4',
+    imageData: 'assets/hero_pillar_innovation.jpg',
+    alt: 'Pilar Innovation Pool - Maskot SIKODOK ALAI',
+    quoteMain: 'Innovation Pool',
+    quoteSub: 'Kemudahan Mengakses Karya Inovasi BPS Empat Lawang',
+    quoteStyle: 'quote-pillar-4',
+    isCustom: false
+  },
+  {
+    id: 'default_1',
+    imageData: 'assets/hero_mascot_blue.jpg',
+    alt: 'Maskot Katak SIKODOK ALAI Gaya 1',
+    quoteMain: "Let's Jump Higher!",
+    quoteSub: 'Lincah, Agile & Melampaui Batas',
+    quoteStyle: 'quote-style-1',
+    isCustom: false
+  },
+  {
+    id: 'default_2',
+    imageData: 'assets/hero_mascot_style2.jpg',
+    alt: 'Maskot Katak SIKODOK ALAI Gaya 2 Batik',
+    quoteMain: 'Ayo Lompat Lebih Tinggi!',
+    quoteSub: 'Bersama Meraih Kinerja Terbaik',
+    quoteStyle: 'quote-style-2',
+    isCustom: false
+  },
+  {
+    id: 'default_3',
+    imageData: 'assets/hero_mascot_style3.jpg',
+    alt: 'Maskot Katak SIKODOK ALAI Gaya 3 Smart AI',
+    quoteMain: 'Lincah & Agile!',
+    quoteSub: 'Inovasi Cerdas Setiap Hari',
+    quoteStyle: 'quote-style-3',
+    isCustom: false
+  },
+  {
+    id: 'default_4',
+    imageData: 'assets/hero_mascot_style4.jpg',
+    alt: 'Maskot Katak SIKODOK ALAI Gaya 4 Eksekutif',
+    quoteMain: 'Prestasi Akan Diraih!',
+    quoteSub: 'Integritas, Solid & BerAKHLAK',
+    quoteStyle: 'quote-style-4',
+    isCustom: false
+  },
+  {
+    id: 'default_5',
+    imageData: 'assets/hero_mascot_style5.jpg',
+    alt: 'Maskot Katak SIKODOK ALAI Gaya 5 Petugas Digital',
+    quoteMain: 'Gesit, Cepat & Akurat!',
+    quoteSub: 'Data Berkualitas untuk Empat Lawang',
+    quoteStyle: 'quote-style-5',
+    isCustom: false
+  }
+];
+
+let heroSlidesCustomData = [];
 let heroMascotSlideIndex = 0;
 let heroMascotSlideTimer = null;
+
+function sanitizeHeroImageUrl(url) {
+  const s = String(url || '').trim();
+  if (/^data:image\/(webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  if (/^assets\/[A-Za-z0-9_.-]+$/i.test(s)) return s;
+  return 'assets/hero_mascot_blue.jpg';
+}
+
+function saveHeroSlidesCacheLocal(list) {
+  try {
+    if (Array.isArray(list) && list.length > 0) {
+      localStorage.setItem(HERO_SLIDES_CACHE_KEY, JSON.stringify(list));
+    } else {
+      localStorage.removeItem(HERO_SLIDES_CACHE_KEY);
+    }
+  } catch (e) { }
+}
+
+function loadHeroSlidesCacheLocal() {
+  try {
+    const raw = localStorage.getItem(HERO_SLIDES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, MAX_HERO_SLIDES) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function updateHeroAdminButtonState() {
+  const isAdmin = Boolean(currentAuthUser && currentAuthUser.role === 'Admin');
+  const heroBtn = document.getElementById('btnHeroSlideshowAdmin');
+  if (heroBtn) {
+    heroBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    heroBtn.innerHTML = `<i class="fa-solid fa-images"></i> <span>Kelola Gambar (${heroSlidesCustomData.length}/${MAX_HERO_SLIDES})</span>`;
+  }
+  const quotaBadge = document.getElementById('heroSlidesQuotaBadge');
+  if (quotaBadge) {
+    quotaBadge.innerText = `${heroSlidesCustomData.length} / ${MAX_HERO_SLIDES} Gambar`;
+  }
+}
+
+function renderHeroSlideshow() {
+  const listWrap = document.getElementById('heroMascotSlidesList');
+  const dotsWrap = document.getElementById('heroMascotDotsContainer');
+  if (!listWrap || !dotsWrap) return;
+
+  const activeList = (Array.isArray(heroSlidesCustomData) && heroSlidesCustomData.length > 0)
+    ? heroSlidesCustomData.slice(0, MAX_HERO_SLIDES).map((item, idx) => ({
+      id: item.id || `custom_${idx}`,
+      imageData: sanitizeHeroImageUrl(item.imageData),
+      alt: item.quoteMain || `Banner Beranda ${idx + 1}`,
+      quoteMain: String(item.quoteMain || '').trim(),
+      quoteSub: String(item.quoteSub || '').trim(),
+      quoteStyle: `quote-style-${(idx % 5) + 1}`,
+      isCustom: true
+    }))
+    : DEFAULT_HERO_MASCOT_SLIDES;
+
+  listWrap.innerHTML = activeList.map((slide, idx) => {
+    const activeCls = idx === 0 ? ' active' : '';
+    const customCls = slide.isCustom ? ' is-custom' : '';
+    const hasQuote = Boolean(slide.quoteMain || slide.quoteSub);
+    return `
+      <div class="hero-mascot-slide${activeCls}${customCls}">
+        <img src="${slide.imageData}" alt="${escHtml(slide.alt)}" class="hero-mascot-img-layer" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+        ${hasQuote ? `
+          <div class="hero-mascot-quote ${slide.quoteStyle}">
+            ${slide.quoteMain ? `<span class="hero-mascot-quote-main">${escHtml(slide.quoteMain)}</span>` : ''}
+            ${slide.quoteSub ? `<span class="hero-mascot-quote-sub">${escHtml(slide.quoteSub)}</span>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
+  dotsWrap.innerHTML = activeList.map((slide, idx) => {
+    const title = slide.quoteMain || `Slide ${idx + 1}`;
+    return `<button type="button" class="hero-mascot-dot${idx === 0 ? ' active' : ''}" onclick="setHeroMascotSlide(${idx})" title="${escHtml(title)}"></button>`;
+  }).join('');
+
+  updateHeroAdminButtonState();
+  setHeroMascotSlide(0);
+}
 
 function setHeroMascotSlide(index) {
   const slides = document.querySelectorAll('#heroMascotSlideshow .hero-mascot-slide');
@@ -840,14 +1014,395 @@ function setHeroMascotSlide(index) {
   dots.forEach((btn, idx) => btn.classList.toggle('active', idx === heroMascotSlideIndex));
 }
 
+async function fetchHeroSlidesFromBackend() {
+  if (!gasApiUrl || currentAuthToken === OFFLINE_TOKEN) {
+    try {
+      const demoRaw = localStorage.getItem(HERO_SLIDES_DEMO_KEY);
+      if (demoRaw) {
+        const parsed = JSON.parse(demoRaw);
+        if (Array.isArray(parsed)) {
+          heroSlidesCustomData = parsed.slice(0, MAX_HERO_SLIDES);
+          renderHeroSlideshow();
+        }
+      }
+    } catch (e) { }
+    return;
+  }
+
+  try {
+    const res = await apiGet('getHeroSlides');
+    if (res && res.success && Array.isArray(res.data)) {
+      heroSlidesCustomData = res.data.slice(0, MAX_HERO_SLIDES);
+      saveHeroSlidesCacheLocal(heroSlidesCustomData);
+      renderHeroSlideshow();
+    }
+  } catch (e) { }
+}
+
 function initHeroMascotSlideshow() {
   const stage = document.getElementById('heroMascotSlideshow');
   if (!stage) return;
-  setHeroMascotSlide(0);
+
+  const cached = loadHeroSlidesCacheLocal();
+  if (cached.length > 0) {
+    heroSlidesCustomData = cached;
+    renderHeroSlideshow();
+  } else {
+    updateHeroAdminButtonState();
+    setHeroMascotSlide(0);
+  }
+
   if (heroMascotSlideTimer) clearInterval(heroMascotSlideTimer);
   heroMascotSlideTimer = setInterval(() => {
     setHeroMascotSlide(heroMascotSlideIndex + 1);
   }, 4200);
+
+  fetchHeroSlidesFromBackend();
+}
+
+function saveHeroSlidesDemoLocal(list) {
+  heroSlidesCustomData = Array.isArray(list) ? list.slice(0, MAX_HERO_SLIDES) : [];
+  try {
+    localStorage.setItem(HERO_SLIDES_DEMO_KEY, JSON.stringify(heroSlidesCustomData));
+  } catch (e) { }
+  saveHeroSlidesCacheLocal(heroSlidesCustomData);
+  renderHeroSlideshow();
+  renderHeroSlidesManagerList();
+}
+
+function compressHeroSlideImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || (!String(file.type || '').startsWith('image/') && !/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(file.name || ''))) {
+      reject(new Error(`File "${file ? file.name : ''}" bukan gambar yang valid.`));
+      return;
+    }
+
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const srcW = img.naturalWidth || img.width || 960;
+        const srcH = img.naturalHeight || img.height || 600;
+        let maxW = 960;
+        let maxH = 600;
+        let dataUrl = '';
+        let outW = srcW;
+        let outH = srcH;
+        let mimeUsed = 'image/webp';
+
+        const attempts = [
+          { scaleCap: 1.0, formats: [{ m: 'image/webp', q: 0.80 }, { m: 'image/webp', q: 0.68 }, { m: 'image/webp', q: 0.54 }, { m: 'image/jpeg', q: 0.72 }, { m: 'image/jpeg', q: 0.55 }] },
+          { scaleCap: 0.78, formats: [{ m: 'image/webp', q: 0.68 }, { m: 'image/webp', q: 0.52 }, { m: 'image/jpeg', q: 0.60 }] },
+          { scaleCap: 0.60, formats: [{ m: 'image/webp', q: 0.56 }, { m: 'image/jpeg', q: 0.50 }] }
+        ];
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        outerLoop:
+        for (const step of attempts) {
+          const ratio = Math.min(1, (maxW * step.scaleCap) / srcW, (maxH * step.scaleCap) / srcH);
+          outW = Math.max(120, Math.round(srcW * ratio));
+          outH = Math.max(80, Math.round(srcH * ratio));
+          canvas.width = outW;
+          canvas.height = outH;
+
+          for (const fmt of step.formats) {
+            ctx.clearRect(0, 0, outW, outH);
+            if (fmt.m === 'image/jpeg') {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, outW, outH);
+            }
+            ctx.drawImage(img, 0, 0, outW, outH);
+            const candidate = canvas.toDataURL(fmt.m, fmt.q);
+            // Browser yang tidak mendukung WebP otomatis fallback ke PNG berukuran besar; lewati ke JPEG jika terjadi
+            if (fmt.m === 'image/webp' && !candidate.startsWith('data:image/webp')) {
+              continue;
+            }
+            dataUrl = candidate;
+            mimeUsed = fmt.m;
+            if (candidate.length <= MAX_HERO_SLIDE_CHARS) {
+              break outerLoop;
+            }
+          }
+        }
+
+        if (!dataUrl || dataUrl.length > 48500) {
+          reject(new Error(`Gambar "${file.name}" terlalu kompleks untuk dikompres di bawah batas ringan.`));
+          return;
+        }
+
+        const originalSizeKb = Math.max(1, Math.round((file.size || 1024) / 1024));
+        const compressedSizeKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+        resolve({ dataUrl, originalSizeKb, compressedSizeKb, width: outW, height: outH, mime: mimeUsed });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error(`Gagal membaca gambar "${file.name}".`));
+    };
+    img.src = objUrl;
+  });
+}
+
+async function bukaModalHeroSlidesMgmt() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Administrator yang dapat mengelola gambar slideshow Beranda.', 'error');
+    return;
+  }
+  tutupSemuaModal();
+  const accountMenu = document.getElementById('userAccountDropdownPopover');
+  if (accountMenu) accountMenu.classList.remove('show');
+
+  const statusEl = document.getElementById('heroSlideUploadStatus');
+  if (statusEl) statusEl.style.display = 'none';
+
+  const modal = document.getElementById('modalHeroSlidesMgmt');
+  if (modal) modal.style.display = 'flex';
+  renderHeroSlidesManagerList();
+
+  if (isOnlineGasSession()) {
+    await fetchHeroSlidesFromBackend();
+    renderHeroSlidesManagerList();
+  }
+}
+
+function renderHeroSlidesManagerList() {
+  updateHeroAdminButtonState();
+  const container = document.getElementById('heroSlidesManagerList');
+  if (!container) return;
+
+  if (!heroSlidesCustomData || heroSlidesCustomData.length === 0) {
+    container.innerHTML = `
+      <div class="sandi-status-box" style="text-align:center; padding: 20px;">
+        <i class="fa-solid fa-frog text-blue" style="font-size: 22px; margin-bottom: 6px; display:block;"></i>
+        Saat ini Beranda menampilkan <strong>9 Slide Maskot Katak bawaan SIKODOK</strong> (4 Pilar Utama terdepan + 5 Gaya Inspiratif).<br>
+        <span style="color:#64748b;">Upload gambar di atas untuk menampilkan slideshow gambar Anda sendiri (maks. ${MAX_HERO_SLIDES} gambar, otomatis dikompres ringan).</span>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = heroSlidesCustomData.map((slide, idx) => {
+    const safeImg = sanitizeHeroImageUrl(slide.imageData);
+    const sizeText = slide.sizeKb ? `${slide.sizeKb} KB` : 'Ringan';
+    const safeId = escJs(slide.id);
+    return `
+      <div class="hero-slide-mgr-item">
+        <div class="hero-slide-mgr-thumb-wrap">
+          <img src="${safeImg}" alt="Slide ${idx + 1}">
+          <span class="hero-slide-mgr-num">#${idx + 1}</span>
+          <span class="hero-slide-mgr-size">${escHtml(sizeText)}</span>
+        </div>
+        <div class="hero-slide-mgr-fields">
+          <input type="text" id="heroEditQuoteMain_${idx}" value="${escHtml(slide.quoteMain || '')}" placeholder="Judul artistik (opsional)">
+          <input type="text" id="heroEditQuoteSub_${idx}" value="${escHtml(slide.quoteSub || '')}" placeholder="Subjudul / badge (opsional)">
+        </div>
+        <div class="hero-slide-mgr-actions">
+          <div class="hero-slide-mgr-btn-row">
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="moveHeroSlide(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Naikkan Urutan">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="moveHeroSlide(${idx}, 1)" ${idx === heroSlidesCustomData.length - 1 ? 'disabled' : ''} title="Turunkan Urutan">
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+            <button type="button" class="btn btn-emerald btn-xs-compact" onclick="saveHeroSlideCaption('${safeId}', ${idx})" title="Simpan Teks Keterangan">
+              <i class="fa-solid fa-check"></i> Simpan
+            </button>
+            <button type="button" class="btn btn-rose btn-xs-compact" onclick="deleteHeroSlideAction('${safeId}')" title="Hapus Gambar">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function handleHeroSlideFilesSelected(event) {
+  const input = event && event.target;
+  const files = input && input.files ? Array.from(input.files) : [];
+  if (!files.length) return;
+
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Administrator yang diizinkan mengupload gambar.', 'error');
+    input.value = '';
+    return;
+  }
+
+  const remainingSlots = MAX_HERO_SLIDES - heroSlidesCustomData.length;
+  if (remainingSlots <= 0) {
+    showToast(`Kuota maksimal ${MAX_HERO_SLIDES} gambar sudah penuh. Hapus gambar lama terlebih dahulu.`, 'warning');
+    input.value = '';
+    return;
+  }
+
+  let selectedFiles = files;
+  if (files.length > remainingSlots) {
+    showToast(`Sisa slot hanya ${remainingSlots} gambar. Hanya ${remainingSlots} gambar pertama yang akan diproses.`, 'warning');
+    selectedFiles = files.slice(0, remainingSlots);
+  }
+
+  const defaultQuoteMain = (document.getElementById('heroSlideInputQuoteMain') || {}).value || '';
+  const defaultQuoteSub = (document.getElementById('heroSlideInputQuoteSub') || {}).value || '';
+  const statusEl = document.getElementById('heroSlideUploadStatus');
+
+  let successCount = 0;
+  let totalOrigKb = 0;
+  let totalCompKb = 0;
+
+  for (let i = 0; i < selectedFiles.length; i++) {
+    const file = selectedFiles[i];
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengompres &amp; mengunggah gambar ${i + 1}/${selectedFiles.length}: <strong>${escHtml(file.name)}</strong>...`;
+    }
+
+    try {
+      const comp = await compressHeroSlideImage(file);
+      totalOrigKb += comp.originalSizeKb;
+      totalCompKb += comp.compressedSizeKb;
+
+      if (isOnlineGasSession()) {
+        const res = await apiPost('addHeroSlide', {
+          imageData: comp.dataUrl,
+          quoteMain: defaultQuoteMain.trim(),
+          quoteSub: defaultQuoteSub.trim(),
+          sizeKb: comp.compressedSizeKb
+        });
+        if (res && res.success && Array.isArray(res.data)) {
+          heroSlidesCustomData = res.data.slice(0, MAX_HERO_SLIDES);
+          saveHeroSlidesCacheLocal(heroSlidesCustomData);
+          successCount++;
+        } else {
+          showToast((res && res.message) || `Gagal menyimpan ${file.name}.`, 'error');
+          if (res && /tidak dikenali/i.test(res.message || '')) break;
+        }
+      } else {
+        const nextList = [...heroSlidesCustomData, {
+          id: `SLD-DEMO-${Date.now()}-${i}`,
+          order: heroSlidesCustomData.length + 1,
+          imageData: comp.dataUrl,
+          quoteMain: defaultQuoteMain.trim(),
+          quoteSub: defaultQuoteSub.trim(),
+          sizeKb: comp.compressedSizeKb
+        }];
+        saveHeroSlidesDemoLocal(nextList);
+        successCount++;
+      }
+    } catch (err) {
+      showToast(err.message || `Gagal memproses ${file.name}.`, 'error');
+    }
+  }
+
+  input.value = '';
+  renderHeroSlideshow();
+  renderHeroSlidesManagerList();
+
+  if (statusEl) {
+    if (successCount > 0) {
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald"></i> Berhasil mengupload <strong>${successCount} gambar</strong> terkompres (${totalOrigKb} KB &rarr; <strong>${totalCompKb} KB</strong> total)!`;
+      showToast(`${successCount} gambar terkompres siap running di Beranda!`, 'success');
+    } else {
+      statusEl.style.display = 'none';
+    }
+  }
+}
+
+async function saveHeroSlideCaption(slideId, idx) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  const qMain = ((document.getElementById(`heroEditQuoteMain_${idx}`) || {}).value || '').trim();
+  const qSub = ((document.getElementById(`heroEditQuoteSub_${idx}`) || {}).value || '').trim();
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('updateHeroSlide', { slideId, quoteMain: qMain, quoteSub: qSub });
+    if (res && res.success && Array.isArray(res.data)) {
+      heroSlidesCustomData = res.data.slice(0, MAX_HERO_SLIDES);
+      saveHeroSlidesCacheLocal(heroSlidesCustomData);
+      renderHeroSlideshow();
+      renderHeroSlidesManagerList();
+      showToast('Keterangan gambar diperbarui!', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal memperbarui teks gambar.', 'error');
+    }
+  } else {
+    const updated = heroSlidesCustomData.map(s => s.id === slideId ? { ...s, quoteMain: qMain, quoteSub: qSub } : s);
+    saveHeroSlidesDemoLocal(updated);
+    showToast('Keterangan gambar diperbarui (Mode Demo)!', 'success');
+  }
+}
+
+async function moveHeroSlide(index, dir) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  const target = index + dir;
+  if (target < 0 || target >= heroSlidesCustomData.length) return;
+
+  const next = [...heroSlidesCustomData];
+  const temp = next[index];
+  next[index] = next[target];
+  next[target] = temp;
+
+  if (isOnlineGasSession()) {
+    const orderedIds = next.map(item => item.id);
+    const res = await apiPost('reorderHeroSlides', { orderedIds });
+    if (res && res.success && Array.isArray(res.data)) {
+      heroSlidesCustomData = res.data.slice(0, MAX_HERO_SLIDES);
+      saveHeroSlidesCacheLocal(heroSlidesCustomData);
+      renderHeroSlideshow();
+      renderHeroSlidesManagerList();
+    } else {
+      showToast((res && res.message) || 'Gagal mengubah urutan gambar.', 'error');
+    }
+  } else {
+    saveHeroSlidesDemoLocal(next);
+  }
+}
+
+async function deleteHeroSlideAction(slideId) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  if (!confirm('Hapus gambar ini dari slideshow Beranda?')) return;
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('deleteHeroSlide', { slideId });
+    if (res && res.success && Array.isArray(res.data)) {
+      heroSlidesCustomData = res.data.slice(0, MAX_HERO_SLIDES);
+      saveHeroSlidesCacheLocal(heroSlidesCustomData);
+      renderHeroSlideshow();
+      renderHeroSlidesManagerList();
+      showToast('Gambar berhasil dihapus.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menghapus gambar.', 'error');
+    }
+  } else {
+    saveHeroSlidesDemoLocal(heroSlidesCustomData.filter(s => s.id !== slideId));
+    showToast('Gambar berhasil dihapus (Mode Demo).', 'success');
+  }
+}
+
+async function resetHeroSlidesAction() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  if (!confirm('Hapus seluruh gambar upload kustom dan kembalikan slideshow Beranda ke 5 Maskot Katak bawaan?')) return;
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('resetHeroSlides', {});
+    if (res && res.success) {
+      heroSlidesCustomData = [];
+      saveHeroSlidesCacheLocal([]);
+      renderHeroSlideshow();
+      renderHeroSlidesManagerList();
+      showToast('Slideshow Beranda dikembalikan ke 5 Maskot Katak bawaan.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal mereset slideshow.', 'error');
+    }
+  } else {
+    saveHeroSlidesDemoLocal([]);
+    showToast('Slideshow dikembalikan ke 5 Maskot Katak bawaan (Mode Demo).', 'success');
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -1139,8 +1694,11 @@ function applyGuestBerandaMode() {
 
   const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
   const btnTeamMgmt = document.getElementById('menuBtnAdminTeamMgmt');
+  const btnHeroSlides = document.getElementById('menuBtnAdminHeroSlides');
   if (btnUserMgmt) btnUserMgmt.style.display = 'none';
   if (btnTeamMgmt) btnTeamMgmt.style.display = 'none';
+  if (btnHeroSlides) btnHeroSlides.style.display = 'none';
+  updateHeroAdminButtonState();
 
   const sideBtnLogin = document.getElementById('sideBtnLogin');
   const sideBtnLogout = document.getElementById('sideBtnLogout');
@@ -1965,6 +2523,11 @@ function applyUserPermissions() {
   if (btnTeamMgmt) {
     btnTeamMgmt.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
+  const btnHeroSlides = document.getElementById('menuBtnAdminHeroSlides');
+  if (btnHeroSlides) {
+    btnHeroSlides.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+  updateHeroAdminButtonState();
   updateUserMenuVisibility();
 
   // 3. Hak Modifikasi Link & Tab (Admin, Kepala & Ketua Tim)
@@ -2171,6 +2734,7 @@ function updateUserMenuVisibility() {
   const elTeam = document.getElementById('menuAccountTeam');
   const btnAdmin = document.getElementById('menuBtnAdminUserMgmt');
   const btnAdminTeam = document.getElementById('menuBtnAdminTeamMgmt');
+  const btnAdminHeroSlides = document.getElementById('menuBtnAdminHeroSlides');
 
   if (elName) elName.innerText = fullName;
   if (elEmail) elEmail.innerText = email;
@@ -2184,13 +2748,17 @@ function updateUserMenuVisibility() {
   }
   if (elTeam) elTeam.innerText = team;
 
-  // Manajemen User & Tim Kerja HANYA TAMPIL UNTUK ADMIN
+  // Manajemen User, Tim Kerja & Slideshow Beranda HANYA TAMPIL UNTUK ADMIN
   if (btnAdmin) {
     btnAdmin.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
   if (btnAdminTeam) {
     btnAdminTeam.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
+  if (btnAdminHeroSlides) {
+    btnAdminHeroSlides.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+  updateHeroAdminButtonState();
 }
 
 window.addEventListener('click', (e) => {
@@ -8240,22 +8808,82 @@ async function sandiResetSignatoriesToDefault() {
 
 async function sandiCheckSelectedTemplateStatus() {
   const keySel = document.getElementById('sandiUploadTemplateKey');
+  const modeSel = document.getElementById('sandiUploadTemplateMode');
   const statusEl = document.getElementById('sandiStatusTextInfo');
   if (!keySel || !statusEl) return;
   const tKey = keySel.value;
+  const tMode = modeSel ? modeSel.value : 'biasa';
   statusEl.innerText = 'Memeriksa...';
 
   if (isSandiBackendConfigured()) {
-    const res = await sandiApiGet('sandiGetTemplateStatus', { templateKey: tKey });
+    const res = await sandiApiGet('sandiGetTemplateStatus', { templateKey: tKey, templateMode: tMode });
     if (res && res.success && res.data) {
       statusEl.innerText = res.data.statusText || 'Siap';
       return;
     }
   }
-  const hasBuiltInDefault = ['berita_acara', 'nota_dinas', 'surat_undangan', 'surat_pengantar'].includes(tKey);
+  const hasBuiltInDefault = tMode !== 'srikandi' && ['berita_acara', 'nota_dinas', 'surat_undangan', 'surat_pengantar'].includes(tKey);
   statusEl.innerText = hasBuiltInDefault
     ? '🔵 Menggunakan Template BPS Default'
-    : '🔴 Belum Ada Template Dikonfigurasi';
+    : (tMode === 'srikandi'
+      ? '🟡 Mode Srikandi (periksa status template Srikandi di Web App / backend JSON)'
+      : '🔴 Belum Ada Template Dikonfigurasi');
+}
+
+function sandiGetSelectedTemplateMode() {
+  const srikandiRadio = document.getElementById('sandiModeSrikandi');
+  return (srikandiRadio && srikandiRadio.checked) ? 'srikandi' : 'biasa';
+}
+
+function sandiOnTemplateModeChange() {
+  const mode = sandiGetSelectedTemplateMode();
+  const isSrikandi = (mode === 'srikandi');
+  const banner = document.getElementById('sandiModeInfoBanner');
+  const uploadModeSel = document.getElementById('sandiUploadTemplateMode');
+  if (uploadModeSel) uploadModeSel.value = mode;
+  sandiCheckSelectedTemplateStatus();
+
+  const lblTanggal = document.getElementById('sandiLabelTanggal');
+  const lblNomor = document.getElementById('sandiLabelNomor');
+  const lblSifat = document.getElementById('sandiLabelSifat');
+  const lblPerihal = document.getElementById('sandiLabelPerihal');
+  const lblKepada = document.getElementById('sandiLabelKepada');
+  const lblPenanda = document.getElementById('sandiLabelPenandaTangan');
+  const elTanggal = document.getElementById('sandiTanggal');
+  const elPerihal = document.getElementById('sandiPerihal');
+  const elKepada = document.getElementById('sandiKepada');
+
+  if (isSrikandi) {
+    if (banner) {
+      banner.className = 'sandi-mode-info srikandi';
+      banner.innerHTML = '🏛️ <strong>Mode Srikandi Aktif:</strong> Formula <code>${nomor_naskah}</code>, <code>${tanggal_naskah}</code>, <code>${jabatan_tujuan}</code>, <code>${sifat}</code>, <code>${hal}</code>, <code>${jabatan_pengirim}</code>, <code>${ttd_pengirim}</code>, <code>${nama_pengirim}</code>, <code>${nip_pengirim}</code> <strong>dipertahankan utuh</strong> (tidak ditimpa oleh form) agar dapat dibaca oleh aplikasi SRIKANDI.';
+    }
+    if (lblTanggal) lblTanggal.innerHTML = 'Tanggal Surat <span class="sandi-srikandi-tag">Dari Srikandi</span>';
+    if (lblNomor) lblNomor.innerHTML = 'Nomor Surat <span class="sandi-srikandi-tag">Dari Srikandi</span>';
+    if (lblSifat) lblSifat.innerHTML = 'Sifat <span class="sandi-srikandi-tag">Srikandi</span>';
+    if (lblPerihal) lblPerihal.innerHTML = 'Perihal / Hal (Konteks AI)';
+    if (lblKepada) lblKepada.innerHTML = 'Kepada / Tujuan <span class="sandi-srikandi-tag">Dari Srikandi (Konteks AI)</span>';
+    if (lblPenanda) lblPenanda.innerHTML = 'Penandatangan <span class="sandi-srikandi-tag">Dari Srikandi (Konteks AI)</span>';
+    if (elTanggal) elTanggal.required = false;
+    if (elPerihal) elPerihal.required = false;
+    if (elKepada) elKepada.required = false;
+  } else {
+    if (banner) {
+      banner.className = 'sandi-mode-info';
+      banner.innerHTML = '<strong>Mode Biasa:</strong> Semua isian form (Nomor, Tanggal, Tujuan, Penandatangan, Isi) langsung menggantikan placeholder pada dokumen.';
+    }
+    if (lblTanggal) lblTanggal.innerText = 'Tanggal Surat *';
+    if (lblNomor) lblNomor.innerText = 'Nomor Surat';
+    if (lblSifat) lblSifat.innerText = 'Sifat';
+    if (lblPerihal) lblPerihal.innerText = 'Perihal / Hal *';
+    if (lblKepada) lblKepada.innerText = 'Kepada (Tujuan) *';
+    if (lblPenanda) lblPenanda.innerText = 'Penandatangan Surat *';
+    if (elTanggal) elTanggal.required = true;
+    if (elPerihal) elPerihal.required = true;
+    if (elKepada) elKepada.required = true;
+  }
+
+  sandiPreviewTemplateAwal();
 }
 
 function sandiSubmitCustomTemplate() {
@@ -8264,12 +8892,14 @@ function sandiSubmitCustomTemplate() {
     return;
   }
   const keySel = document.getElementById('sandiUploadTemplateKey');
+  const modeSel = document.getElementById('sandiUploadTemplateMode');
   const fileInput = document.getElementById('sandiFileInputCustom');
   const urlInputEl = document.getElementById('sandiUrlInputCustom');
   const statusEl = document.getElementById('sandiStatusTextInfo');
   if (!keySel) return;
 
   const tKey = keySel.value;
+  const tMode = modeSel ? modeSel.value : 'biasa';
   const urlVal = (urlInputEl ? urlInputEl.value : '').trim();
 
   if (fileInput && fileInput.files && fileInput.files.length > 0) {
@@ -8286,6 +8916,7 @@ function sandiSubmitCustomTemplate() {
       }
       const res = await sandiApiPost('sandiUploadCustomTemplate', {
         templateKey: tKey,
+        templateMode: tMode,
         fileData: {
           name: file.name,
           mimeType: file.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -8297,7 +8928,7 @@ function sandiSubmitCustomTemplate() {
         fileInput.value = '';
         await sandiCheckSelectedTemplateStatus();
         const mainSel = document.getElementById('sandiTemplateKey');
-        if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+        if (mainSel && mainSel.value === tKey && sandiGetSelectedTemplateMode() === tMode) sandiPreviewTemplateAwal();
       } else {
         showToast((res && res.message) || 'Gagal mengunggah template file.', 'error');
         await sandiCheckSelectedTemplateStatus();
@@ -8310,13 +8941,13 @@ function sandiSubmitCustomTemplate() {
       return;
     }
     if (statusEl) statusEl.innerText = 'Menyimpan link template...';
-    sandiApiPost('sandiSaveCustomTemplateByUrl', { templateKey: tKey, urlOrId: urlVal }).then(async res => {
+    sandiApiPost('sandiSaveCustomTemplateByUrl', { templateKey: tKey, templateMode: tMode, urlOrId: urlVal }).then(async res => {
       if (res && res.success) {
         showToast(res.message || 'Template Google Docs berhasil disimpan!', 'success');
         if (urlInputEl) urlInputEl.value = '';
         await sandiCheckSelectedTemplateStatus();
         const mainSel = document.getElementById('sandiTemplateKey');
-        if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+        if (mainSel && mainSel.value === tKey && sandiGetSelectedTemplateMode() === tMode) sandiPreviewTemplateAwal();
       } else {
         showToast((res && res.message) || 'Gagal menyimpan link template.', 'error');
         await sandiCheckSelectedTemplateStatus();
@@ -8330,19 +8961,21 @@ function sandiSubmitCustomTemplate() {
 async function sandiResetSelectedTemplate() {
   if (!isSharedAgendaCreator()) return;
   const keySel = document.getElementById('sandiUploadTemplateKey');
+  const modeSel = document.getElementById('sandiUploadTemplateMode');
   const statusEl = document.getElementById('sandiStatusTextInfo');
   if (!keySel) return;
   const tKey = keySel.value;
-  if (!confirm('Apakah Anda yakin ingin mengembalikan template ini ke format default BPS?')) return;
+  const tMode = modeSel ? modeSel.value : 'biasa';
+  if (!confirm('Apakah Anda yakin ingin mengembalikan template ini ke format default?')) return;
 
   if (statusEl) statusEl.innerText = 'Mereset template...';
   if (isSandiBackendConfigured()) {
-    const res = await sandiApiPost('sandiResetCustomTemplate', { templateKey: tKey });
+    const res = await sandiApiPost('sandiResetCustomTemplate', { templateKey: tKey, templateMode: tMode });
     if (res && res.success) {
       showToast(res.message || 'Template dikembalikan ke default BPS.', 'success');
       await sandiCheckSelectedTemplateStatus();
       const mainSel = document.getElementById('sandiTemplateKey');
-      if (mainSel && mainSel.value === tKey) sandiPreviewTemplateAwal();
+      if (mainSel && mainSel.value === tKey && sandiGetSelectedTemplateMode() === tMode) sandiPreviewTemplateAwal();
     } else {
       showToast((res && res.message) || 'Gagal mereset template.', 'error');
       await sandiCheckSelectedTemplateStatus();
@@ -8359,9 +8992,11 @@ function sandiOnTemplateSelectChange() {
   const selectedText = select.options[select.selectedIndex].text;
   const jenisEl = document.getElementById('sandiJenisSurat');
   const uploadSel = document.getElementById('sandiUploadTemplateKey');
+  const uploadModeSel = document.getElementById('sandiUploadTemplateMode');
 
   if (select.value !== 'standar') {
     if (jenisEl) jenisEl.value = selectedText;
+    if (uploadModeSel) uploadModeSel.value = sandiGetSelectedTemplateMode();
     if (uploadSel && uploadSel.querySelector(`option[value="${select.value}"]`)) {
       uploadSel.value = select.value;
       sandiCheckSelectedTemplateStatus();
@@ -8388,26 +9023,29 @@ async function sandiPreviewTemplateAwal() {
   if (!keySel) return;
 
   const key = keySel.value;
+  const mode = sandiGetSelectedTemplateMode();
   if (dlArea) dlArea.style.display = 'none';
 
   if (key === 'standar') {
     if (loadingArea) loadingArea.style.display = 'flex';
     if (spinner) spinner.style.display = 'none';
     if (resultBox) resultBox.style.display = 'none';
-    if (statusText) statusText.innerText = "Format Standar AI dipilih. Klik 'GENERATE DRAF DENGAN SANDI-AI' untuk membuat naskah.";
-    sandiSetStatusBadge('', 'Standar AI');
+    if (statusText) statusText.innerText = mode === 'srikandi'
+      ? "Format Standar AI (Mode Srikandi) dipilih. Formula Srikandi akan dipertahankan pada draf."
+      : "Format Standar AI dipilih. Klik 'GENERATE DRAF DENGAN SANDI-AI' untuk membuat naskah.";
+    sandiSetStatusBadge('', mode === 'srikandi' ? 'Standar AI (Srikandi)' : 'Standar AI');
     return;
   }
 
   if (loadingArea) loadingArea.style.display = 'flex';
   if (spinner) spinner.style.display = 'block';
-  if (statusText) statusText.innerText = 'Memuat preview template...';
+  if (statusText) statusText.innerText = `Memuat preview template (${mode === 'srikandi' ? 'Mode Srikandi' : 'Mode Biasa'})...`;
   if (resultBox) resultBox.style.display = 'none';
   sandiSetStatusBadge('info', 'Memuat...');
 
   let previewUrl = '';
   if (isSandiBackendConfigured()) {
-    const res = await sandiApiGet('sandiGetTemplatePreview', { templateKey: key });
+    const res = await sandiApiGet('sandiGetTemplatePreview', { templateKey: key, templateMode: mode });
     if (res && res.success && res.previewUrl) previewUrl = res.previewUrl;
   }
 
@@ -8427,13 +9065,15 @@ async function sandiPreviewTemplateAwal() {
       btnEdit.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Template Master di Google Docs';
     }
     if (dlArea) dlArea.style.display = 'flex';
-    sandiSetStatusBadge('info', 'Preview Template Blanko');
+    sandiSetStatusBadge(mode === 'srikandi' ? 'ok' : 'info', mode === 'srikandi' ? 'Preview Template Srikandi' : 'Preview Template Blanko');
   } else {
     if (loadingArea) loadingArea.style.display = 'flex';
     if (resultBox) resultBox.style.display = 'none';
-    if (statusText) statusText.innerText = isSandiBackendConfigured()
-      ? 'File ID template belum terbaca dari server SANDI-AI (pastikan BE SANDI-AI versi JSON sudah di-deploy, atau gunakan mode Web App Langsung).'
-      : 'Preview Google Docs template tersedia saat terhubung ke server Apps Script SANDI-AI.';
+    if (statusText) statusText.innerText = mode === 'srikandi'
+      ? 'Template versi Srikandi untuk jenis naskah ini belum terbaca/diunggah (pastikan BE SANDI-AI JSON mendukung Mode Srikandi atau gunakan mode Web App Langsung).'
+      : (isSandiBackendConfigured()
+        ? 'File ID template belum terbaca dari server SANDI-AI (pastikan BE SANDI-AI versi JSON sudah di-deploy, atau gunakan mode Web App Langsung).'
+        : 'Preview Google Docs template tersedia saat terhubung ke server Apps Script SANDI-AI.');
     sandiSetStatusBadge('warn', 'Belum Ada ID');
   }
 }
@@ -8459,6 +9099,7 @@ async function sandiGenerateSurat() {
 
   const rawTanggal = (document.getElementById('sandiTanggal') || {}).value || '';
   const formData = {
+    templateMode: sandiGetSelectedTemplateMode(),
     templateKey: (document.getElementById('sandiTemplateKey') || {}).value || 'standar',
     jenisSurat: (document.getElementById('sandiJenisSurat') || {}).value || 'Nota Dinas',
     tanggal: sandiFormatTanggalIndo(rawTanggal),
@@ -8467,6 +9108,7 @@ async function sandiGenerateSurat() {
     lampiran: (document.getElementById('sandiLampiran') || {}).value || '-',
     perihal: (document.getElementById('sandiPerihal') || {}).value || '',
     kepada: (document.getElementById('sandiKepada') || {}).value || '',
+    tembusan: (document.getElementById('sandiTembusan') || {}).value || '',
     penandaTanganNama: pNama,
     penandaTanganJabatan: pJabatan,
     penandaTanganNip: pNip,

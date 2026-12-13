@@ -52,7 +52,7 @@
               onerror="this.src='assets/mascot_cyber.png'" />
           </div>
           <h2 class="login-app-title">SIKODOK <span style="color: #ff9418;">ALAI</span></h2>
-          <p class="login-app-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis AI
+          <p class="login-app-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instan Berbasis AI
           </p>
           <div class="bps-pill-tag">
             <i class="fa-solid fa-building-columns text-gold"></i>
@@ -282,7 +282,7 @@
         </div>
         <div class="bps-strip-center">
           <div class="bps-strip-appname">SIKODOK <span>ALAI</span></div>
-          <p class="bps-strip-desc">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi Berbasis Artificial Intelligent</p>
+          <p class="bps-strip-desc">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instan Berbasis Artificial Intelligent</p>
         </div>
         <div class="bps-strip-right">
           <div class="bps-berakhlak-pill">
@@ -383,6 +383,15 @@
                 <div>
                   <strong>Kelola Tim Kerja</strong>
                   <small>Tambah atau hapus daftar tim kerja</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item item-admin" id="menuBtnAdminHeroSlides"
+                onclick="bukaModalHeroSlidesMgmt()" title="Upload &amp; Kompres Maksimal 20 Gambar Slideshow Beranda">
+                <i class="fa-solid fa-images text-blue"></i>
+                <div>
+                  <strong>Kelola Slideshow Beranda</strong>
+                  <small>Upload &amp; kompres hingga 20 gambar banner</small>
                 </div>
               </button>
 
@@ -610,56 +619,94 @@
             <div class="hero-left-brand">
               <div class="hero-brand-text">
                 <div class="hero-eyebrow"><i class="fa-solid fa-sparkles"></i> BPS KABUPATEN EMPAT LAWANG</div>
-                <h1 class="main-hero-title">Selamat Datang di<br><span class="hero-brand-main">SIKODOK</span> <span class="hero-brand-accent">ALAI</span></h1>
-                <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instansi
+                <h1 class="main-hero-title"><span class="hero-welcome-lead">Selamat Datang di</span><span class="hero-brand-main">SIKODOK</span> <span class="hero-brand-accent">ALAI</span></h1>
+                <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instan
                   Berbasis Artificial Intelligent.</p>
                 <div class="hero-tagline-pill">
-                  Ramah Kinerja Mewah Mendukung <b>BPS Empat Lawang Kinerja Terbaik</b>
+                  Dipakai Ramah Mendukung <b>BPS Empat Lawang Kinerja Terbaik</b>
                 </div>
               </div>
             </div>
             <div class="hero-right-meta hero-mascot-stage" id="heroMascotSlideshow">
-              <div class="hero-mascot-slide active">
-                <img src="assets/hero_mascot_blue.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 1" class="hero-mascot-img-layer" />
-                <div class="hero-mascot-quote quote-style-1">
-                  <span class="hero-mascot-quote-main">Let's Jump Higher!</span>
-                  <span class="hero-mascot-quote-sub">Lincah, Agile &amp; Melampaui Batas</span>
+              <button type="button" id="btnHeroSlideshowAdmin" class="hero-admin-edit-btn" style="display: none;"
+                onclick="bukaModalHeroSlidesMgmt()" title="Kelola Gambar Slideshow Beranda (Khusus Admin)">
+                <i class="fa-solid fa-images"></i> <span>Kelola Gambar</span>
+              </button>
+              <div id="heroMascotSlidesList">
+                <div class="hero-mascot-slide active">
+                  <img src="assets/hero_pillar_agenda.jpg" alt="Pilar Agenda Kegiatan - Maskot SIKODOK ALAI" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-pillar-1">
+                    <span class="hero-mascot-quote-main">Agenda Kegiatan</span>
+                    <span class="hero-mascot-quote-sub">Kemudahan Mengelola Agenda dan Jadwal Kegiatan</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_pillar_link.jpg" alt="Pilar Direktori Link - Maskot SIKODOK ALAI" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-pillar-2">
+                    <span class="hero-mascot-quote-main">Direktori Link</span>
+                    <span class="hero-mascot-quote-sub">Kemudahan Akses Seluruh Sumber Daya Online BPS</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_pillar_sandi.jpg" alt="Pilar SANDI-AI - Maskot SIKODOK ALAI" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-pillar-3">
+                    <span class="hero-mascot-quote-main">SANDI-AI</span>
+                    <span class="hero-mascot-quote-sub">Kemudahan Membuat Naskah Dinas</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_pillar_innovation.jpg" alt="Pilar Innovation Pool - Maskot SIKODOK ALAI" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-pillar-4">
+                    <span class="hero-mascot-quote-main">Innovation Pool</span>
+                    <span class="hero-mascot-quote-sub">Kemudahan Mengakses Karya Inovasi BPS Empat Lawang</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_mascot_blue.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 1" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-style-1">
+                    <span class="hero-mascot-quote-main">Let's Jump Higher!</span>
+                    <span class="hero-mascot-quote-sub">Lincah, Agile &amp; Melampaui Batas</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_mascot_style2.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 2 Batik" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-style-2">
+                    <span class="hero-mascot-quote-main">Ayo Lompat Lebih Tinggi!</span>
+                    <span class="hero-mascot-quote-sub">Bersama Meraih Kinerja Terbaik</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_mascot_style3.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 3 Smart AI" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-style-3">
+                    <span class="hero-mascot-quote-main">Lincah &amp; Agile!</span>
+                    <span class="hero-mascot-quote-sub">Inovasi Cerdas Setiap Hari</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_mascot_style4.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 4 Eksekutif" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-style-4">
+                    <span class="hero-mascot-quote-main">Prestasi Akan Diraih!</span>
+                    <span class="hero-mascot-quote-sub">Integritas, Solid &amp; BerAKHLAK</span>
+                  </div>
+                </div>
+                <div class="hero-mascot-slide">
+                  <img src="assets/hero_mascot_style5.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 5 Petugas Digital" class="hero-mascot-img-layer" />
+                  <div class="hero-mascot-quote quote-style-5">
+                    <span class="hero-mascot-quote-main">Gesit, Cepat &amp; Akurat!</span>
+                    <span class="hero-mascot-quote-sub">Data Berkualitas untuk Empat Lawang</span>
+                  </div>
                 </div>
               </div>
-              <div class="hero-mascot-slide">
-                <img src="assets/hero_mascot_style2.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 2 Batik" class="hero-mascot-img-layer" />
-                <div class="hero-mascot-quote quote-style-2">
-                  <span class="hero-mascot-quote-main">Ayo Lompat Lebih Tinggi!</span>
-                  <span class="hero-mascot-quote-sub">Bersama Meraih Kinerja Terbaik</span>
-                </div>
-              </div>
-              <div class="hero-mascot-slide">
-                <img src="assets/hero_mascot_style3.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 3 Smart AI" class="hero-mascot-img-layer" />
-                <div class="hero-mascot-quote quote-style-3">
-                  <span class="hero-mascot-quote-main">Lincah &amp; Agile!</span>
-                  <span class="hero-mascot-quote-sub">Inovasi Cerdas Setiap Hari</span>
-                </div>
-              </div>
-              <div class="hero-mascot-slide">
-                <img src="assets/hero_mascot_style4.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 4 Eksekutif" class="hero-mascot-img-layer" />
-                <div class="hero-mascot-quote quote-style-4">
-                  <span class="hero-mascot-quote-main">Prestasi Akan Diraih!</span>
-                  <span class="hero-mascot-quote-sub">Integritas, Solid &amp; BerAKHLAK</span>
-                </div>
-              </div>
-              <div class="hero-mascot-slide">
-                <img src="assets/hero_mascot_style5.jpg" alt="Maskot Katak SIKODOK ALAI Gaya 5 Petugas Digital" class="hero-mascot-img-layer" />
-                <div class="hero-mascot-quote quote-style-5">
-                  <span class="hero-mascot-quote-main">Gesit, Cepat &amp; Akurat!</span>
-                  <span class="hero-mascot-quote-sub">Data Berkualitas untuk Empat Lawang</span>
-                </div>
-              </div>
-              <div class="hero-mascot-dots" aria-label="Pilih gaya maskot">
-                <button type="button" class="hero-mascot-dot active" onclick="setHeroMascotSlide(0)" title="Gaya 1: Let's Jump Higher!"></button>
-                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(1)" title="Gaya 2: Ayo Lompat Lebih Tinggi!"></button>
-                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(2)" title="Gaya 3: Lincah &amp; Agile!"></button>
-                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(3)" title="Gaya 4: Prestasi Akan Diraih!"></button>
-                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(4)" title="Gaya 5: Gesit, Cepat &amp; Akurat!"></button>
+              <div class="hero-mascot-dots" id="heroMascotDotsContainer" aria-label="Pilih slide beranda">
+                <button type="button" class="hero-mascot-dot active" onclick="setHeroMascotSlide(0)" title="Pilar 1: Agenda Kegiatan"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(1)" title="Pilar 2: Direktori Link"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(2)" title="Pilar 3: SANDI-AI"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(3)" title="Pilar 4: Innovation Pool"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(4)" title="Gaya 1: Let's Jump Higher!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(5)" title="Gaya 2: Ayo Lompat Lebih Tinggi!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(6)" title="Gaya 3: Lincah &amp; Agile!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(7)" title="Gaya 4: Prestasi Akan Diraih!"></button>
+                <button type="button" class="hero-mascot-dot" onclick="setHeroMascotSlide(8)" title="Gaya 5: Gesit, Cepat &amp; Akurat!"></button>
               </div>
             </div>
           </header>
@@ -1462,6 +1509,26 @@
                   </div>
                   <div class="sandi-card-body">
                     <form id="sandiSuratForm" onsubmit="event.preventDefault(); sandiGenerateSurat();">
+                      <!-- PILIHAN MODE: MODE BIASA vs MODE SRIKANDI -->
+                      <div class="sandi-mode-box">
+                        <label class="sandi-mode-heading">Mode Pembuatan Surat *</label>
+                        <div class="sandi-mode-pills" role="group" aria-label="Mode Pembuatan Surat">
+                          <label class="sandi-mode-option">
+                            <input type="radio" name="sandiTemplateMode" id="sandiModeBiasa" value="biasa" checked
+                              onchange="sandiOnTemplateModeChange()">
+                            <span><i class="fa-regular fa-file-lines"></i> Mode Biasa</span>
+                          </label>
+                          <label class="sandi-mode-option srikandi">
+                            <input type="radio" name="sandiTemplateMode" id="sandiModeSrikandi" value="srikandi"
+                              onchange="sandiOnTemplateModeChange()">
+                            <span><i class="fa-solid fa-landmark"></i> Mode Srikandi</span>
+                          </label>
+                        </div>
+                        <div id="sandiModeInfoBanner" class="sandi-mode-info">
+                          <strong>Mode Biasa:</strong> Semua isian form (Nomor, Tanggal, Tujuan, Penandatangan, Isi) langsung menggantikan placeholder pada dokumen.
+                        </div>
+                      </div>
+
                       <div class="form-group">
                         <label for="sandiTemplateKey">Pilih Template Naskah *</label>
                         <select id="sandiTemplateKey" onchange="sandiOnTemplateSelectChange()" style="font-weight: 700;">
@@ -1496,7 +1563,7 @@
                           <input type="text" id="sandiJenisSurat" value="Nota Dinas" required>
                         </div>
                         <div class="form-group">
-                          <label for="sandiTanggal">Tanggal Surat *</label>
+                          <label for="sandiTanggal" id="sandiLabelTanggal">Tanggal Surat *</label>
                           <input type="date" id="sandiTanggal" required>
                         </div>
                       </div>
@@ -1504,7 +1571,7 @@
                       <div class="sandi-row-3">
                         <div class="form-group">
                           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                            <label for="sandiNomor" style="margin-bottom:0;">Nomor Surat</label>
+                            <label for="sandiNomor" id="sandiLabelNomor" style="margin-bottom:0;">Nomor Surat</label>
                             <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:800; color:#0878e8; text-decoration:none;">
                               <i class="fa-solid fa-link"></i> Ambil Nomor
                             </a>
@@ -1512,7 +1579,7 @@
                           <input type="text" id="sandiNomor" placeholder="B-1111/16110/KP.310/09/2026" style="margin-top:6px;">
                         </div>
                         <div class="form-group">
-                          <label for="sandiSifat">Sifat</label>
+                          <label for="sandiSifat" id="sandiLabelSifat">Sifat</label>
                           <select id="sandiSifat">
                             <option value="Biasa" selected>Biasa</option>
                             <option value="Penting">Penting</option>
@@ -1526,21 +1593,26 @@
                       </div>
 
                       <div class="form-group">
-                        <label for="sandiPerihal">Perihal / Hal *</label>
+                        <label for="sandiPerihal" id="sandiLabelPerihal">Perihal / Hal *</label>
                         <input type="text" id="sandiPerihal" placeholder="Contoh: Permintaan Data DDA" required>
                       </div>
 
                       <div class="form-group">
-                        <label for="sandiKepada">Kepada (Tujuan) *</label>
+                        <label for="sandiKepada" id="sandiLabelKepada">Kepada (Tujuan) *</label>
                         <input type="text" id="sandiKepada" placeholder="Contoh: Kepala Dinas Kominfo Kabupaten Empat Lawang" required>
                       </div>
 
                       <div class="form-group">
-                        <label for="sandiPenandaTanganSelect">Penandatangan Surat *</label>
+                        <label for="sandiPenandaTanganSelect" id="sandiLabelPenandaTangan">Penandatangan Surat *</label>
                         <select id="sandiPenandaTanganSelect" onchange="sandiOnSignatorySelectChange()" style="font-weight: 700;">
                           <!-- Populated dynamically -->
                         </select>
                         <div id="sandiSignatoryPreviewInfo" class="sandi-sig-preview"></div>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandiTembusan">Tembusan (Opsional)</label>
+                        <input type="text" id="sandiTembusan" placeholder="Contoh: Arsip (kosongkan jika tidak ada)">
                       </div>
 
                       <div class="form-group">
@@ -1651,27 +1723,36 @@
                     </ol>
                   </div>
 
-                  <div class="form-group">
-                    <label for="sandiUploadTemplateKey">Pilih Jenis Naskah yang Ingin Diperbarui:</label>
-                    <select id="sandiUploadTemplateKey" onchange="sandiCheckSelectedTemplateStatus()" style="font-weight: 700;">
-                      <option value="nota_dinas" selected>Nota Dinas</option>
-                      <option value="surat_undangan">Surat Undangan</option>
-                      <option value="surat_pengantar">Surat Pengantar</option>
-                      <option value="berita_acara">Berita Acara</option>
-                      <option value="memorandum">Memorandum</option>
-                      <option value="laporan">Laporan</option>
-                      <option value="surat_dinas">Surat Dinas</option>
-                      <option value="surat_keterangan">Surat Keterangan</option>
-                      <option value="surat_kuasa">Surat Kuasa</option>
-                      <option value="surat_pengumuman">Surat Pengumuman</option>
-                      <option value="surat_perjanjian">Surat Perjanjian</option>
-                      <option value="susunan_notula">Susunan Notula</option>
-                      <option value="telaah_staf">Telaah Staf</option>
-                      <option value="sk">SK</option>
-                      <option value="spk">SPK</option>
-                      <option value="bast">BAST</option>
-                      <option value="sop">SOP</option>
-                    </select>
+                  <div class="form-row-2" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="sandiUploadTemplateMode">Mode Template:</label>
+                      <select id="sandiUploadTemplateMode" onchange="sandiCheckSelectedTemplateStatus()" style="font-weight: 700;">
+                        <option value="biasa" selected>Mode Biasa</option>
+                        <option value="srikandi">Mode Srikandi (Formula ${...})</option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="sandiUploadTemplateKey">Pilih Jenis Naskah yang Ingin Diperbarui:</label>
+                      <select id="sandiUploadTemplateKey" onchange="sandiCheckSelectedTemplateStatus()" style="font-weight: 700;">
+                        <option value="nota_dinas" selected>Nota Dinas</option>
+                        <option value="surat_undangan">Surat Undangan</option>
+                        <option value="surat_pengantar">Surat Pengantar</option>
+                        <option value="berita_acara">Berita Acara</option>
+                        <option value="memorandum">Memorandum</option>
+                        <option value="laporan">Laporan</option>
+                        <option value="surat_dinas">Surat Dinas</option>
+                        <option value="surat_keterangan">Surat Keterangan</option>
+                        <option value="surat_kuasa">Surat Kuasa</option>
+                        <option value="surat_pengumuman">Surat Pengumuman</option>
+                        <option value="surat_perjanjian">Surat Perjanjian</option>
+                        <option value="susunan_notula">Susunan Notula</option>
+                        <option value="telaah_staf">Telaah Staf</option>
+                        <option value="sk">SK</option>
+                        <option value="spk">SPK</option>
+                        <option value="bast">BAST</option>
+                        <option value="sop">SOP</option>
+                      </select>
+                    </div>
                   </div>
 
                   <div class="sandi-status-box">
@@ -3201,6 +3282,72 @@
 
       <div class="modal-footer">
         <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: KELOLA SLIDESHOW GAMBAR BERANDA (ADMIN ONLY, MAKS 20)
+       ======================================================== -->
+  <div class="modal-overlay" id="modalHeroSlidesMgmt">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-images text-blue"></i></div>
+          <div>
+            <h3>Kelola Gambar Slideshow Beranda</h3>
+            <p>Upload hingga 20 gambar (otomatis dikompres WebP/JPEG &le; 40 KB agar super ringan di web).</p>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span id="heroSlidesQuotaBadge" class="hero-slide-quota-pill">0 / 20 Gambar</span>
+          <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-body" style="max-height: 72vh; overflow-y: auto;">
+        <div class="hero-slide-upload-box">
+          <div class="form-row-2" style="margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="heroSlideInputQuoteMain">Teks Judul Artistik (Opsional)</label>
+              <input type="text" id="heroSlideInputQuoteMain" placeholder="Contoh: BPS Empat Lawang Kinerja Terbaik!">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="heroSlideInputQuoteSub">Teks Subjudul / Badge (Opsional)</label>
+              <input type="text" id="heroSlideInputQuoteSub" placeholder="Contoh: Data Berkualitas untuk Indonesia Maju">
+            </div>
+          </div>
+
+          <label class="hero-slide-dropzone" for="heroSlideFileInput">
+            <input type="file" id="heroSlideFileInput" accept="image/*" multiple style="display:none;"
+              onchange="handleHeroSlideFilesSelected(event)">
+            <div class="hero-slide-dropzone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <div class="hero-slide-dropzone-text">
+              <strong>Klik untuk Pilih &amp; Upload Gambar (Bisa Banyak Sekaligus)</strong>
+              <span>Format JPG, PNG, WebP &bull; Otomatis di-resize maks 960&times;600 px &amp; dikompres ringan sebelum disimpan (Maks. 20 gambar)</span>
+            </div>
+          </label>
+
+          <div id="heroSlideUploadStatus" class="hero-slide-progress-pill" style="display: none;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin: 16px 0 10px 0;">
+          <h4 style="font-size: 13.5px; font-weight: 800; color: #073b8f; margin: 0; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-images"></i> <span>Daftar Gambar yang Running di Beranda</span>
+          </h4>
+          <span style="font-size: 11.5px; color: #64748b;">Ubah teks, atur urutan (&uarr;/&darr;), atau hapus gambar kapan saja.</span>
+        </div>
+
+        <div id="heroSlidesManagerList" class="hero-slides-mgr-list">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn btn-outline" onclick="resetHeroSlidesAction()" style="color:#dc2626; border-color:#fecaca;">
+          <i class="fa-solid fa-rotate-left"></i> Kembalikan ke Maskot Bawaan
+        </button>
+        <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Selesai &amp; Tutup</button>
       </div>
     </div>
   </div>
