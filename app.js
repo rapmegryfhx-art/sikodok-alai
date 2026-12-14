@@ -166,6 +166,14 @@ function escHtml(v) {
     .replace(/'/g, '&#39;');
 }
 
+function escJs(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+
 function isSafeHttpUrl(url) {
   const s = String(url || '').trim();
   return /^https?:\/\//i.test(s);
@@ -10152,7 +10160,7 @@ function downloadDirektoriLinkExcelTemplate() {
     const sheetRows = [headers];
 
     subTabs.forEach(sub => {
-      const cacheKey = `${mainTab}::${sub}`;
+      const cacheKey = `${mainTab}_${sub}`;
       const existingLinks = portalLinksCache && Array.isArray(portalLinksCache[cacheKey]) ? portalLinksCache[cacheKey] : [];
       if (existingLinks.length > 0) {
         existingLinks.forEach(lnk => {

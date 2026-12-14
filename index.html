@@ -25,8 +25,8 @@
   <!-- Google Identity Services (SSO Google & Sinkronisasi Google Calendar per Akun) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <!-- SheetJS (Download Template & Upload Excel User) -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.full.min.js" defer></script>
+  <!-- SheetJS Lokal + Fallback CDN (Download Template & Upload Excel Pegawai/User/Link) -->
+  <script src="./assets/xlsx.full.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';document.head.appendChild(s);"></script>
 </head>
 
 <body>
