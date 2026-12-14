@@ -8463,7 +8463,7 @@ async function sandiApiGet(action, params = {}) {
   }
 }
 
-async function sandiApiPost(action, payload = {}) {
+async function sandiApiPost(action, payload = {}, timeoutMs = 60000) {
   if (!isSandiBackendConfigured()) {
     return { success: false, networkError: true, message: 'URL backend SANDI-AI belum dikonfigurasi.' };
   }
@@ -8473,7 +8473,7 @@ async function sandiApiPost(action, payload = {}) {
       body: JSON.stringify({ action, ...payload }),
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow'
-    }, 60000);
+    }, timeoutMs);
     if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
     const rawText = await response.text();
     const trimmed = String(rawText || '').trim();
@@ -8482,7 +8482,14 @@ async function sandiApiPost(action, payload = {}) {
     }
     return JSON.parse(trimmed);
   } catch (err) {
-    return { success: false, networkError: true, message: 'Gagal mengirim permintaan ke backend SANDI-AI.' };
+    const isTimeout = err && err.name === 'AbortError';
+    return {
+      success: false,
+      networkError: true,
+      message: isTimeout
+        ? 'Permintaan ke SANDI-AI melebihi batas waktu tunggu (server AI sedang sibuk). Silakan coba lagi atau perbarui BE SANDI-AI dengan model fallback.'
+        : 'Gagal mengirim permintaan ke backend SANDI-AI.'
+    };
   }
 }
 
@@ -8605,17 +8612,20 @@ function switchSandiSubView(tabName) {
   const paneMap = {
     buat: 'sandiTabBuatNaskah',
     pejabat: 'sandiTabKelolaPejabat',
-    template: 'sandiTabKelolaTemplate'
+    template: 'sandiTabKelolaTemplate',
+    history: 'sandiTabRiwayatSurat'
   };
   const topBtnMap = {
     buat: 'sandiTabBtnBuat',
     pejabat: 'sandiTabBtnPejabat',
-    template: 'sandiTabBtnTemplate'
+    template: 'sandiTabBtnTemplate',
+    history: 'sandiTabBtnHistory'
   };
   const sideBtnMap = {
     buat: 'subBtnSandiBuat',
     pejabat: 'subBtnSandiPejabat',
-    template: 'subBtnSandiTemplate'
+    template: 'subBtnSandiTemplate',
+    history: 'subBtnSandiHistory'
   };
 
   Object.values(paneMap).forEach(id => {
@@ -8640,6 +8650,7 @@ function switchSandiSubView(tabName) {
 
   if (tabName === 'pejabat') sandiLoadSignatories();
   if (tabName === 'template') sandiCheckSelectedTemplateStatus();
+  if (tabName === 'history') sandiLoadHistory();
 }
 
 async function sandiLoadSignatories() {
@@ -9128,7 +9139,7 @@ async function sandiGenerateSurat() {
   if (spinner) spinner.style.display = 'block';
   if (statusText) statusText.innerText = 'SANDI-AI sedang menganalisis & menyusun draf naskah dinas Anda...';
 
-  const res = await sandiApiPost('sandiGenerateDraft', { formData });
+  const res = await sandiApiPost('sandiGenerateDraft', { formData }, 115000);
 
   if (btnSubmit) btnSubmit.disabled = false;
   if (spinner) spinner.style.display = 'none';
@@ -9163,12 +9174,119 @@ async function sandiGenerateSurat() {
       btnEdit.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Hasil Draf di Google Docs';
     }
     if (dlArea) dlArea.style.display = 'flex';
-    sandiSetStatusBadge('ok', 'Selesai (SANDI-AI)');
+    sandiSetStatusBadge('ok', res.dbLogged ? 'Selesai & Tersimpan di Sheet' : 'Selesai (SANDI-AI)');
     showToast('Draf naskah dinas berhasil dibuat oleh SANDI-AI!', 'success');
+    sandiLoadHistory();
   } else {
+    const errDetail = (res && res.message) ? String(res.message) : 'Gagal menghubungi backend SANDI-AI.';
     if (loadingArea) loadingArea.style.display = 'flex';
-    if (statusText) statusText.innerText = 'Terjadi kesalahan saat membuat dokumen.';
+    if (statusText) {
+      statusText.innerHTML = `<strong style="color:#b91c1c;">Terjadi kesalahan saat membuat dokumen:</strong><br><span style="font-size:12.5px; color:#475569;">${escHtml(errDetail)}</span>`;
+    }
     sandiSetStatusBadge('err', 'Error');
-    showToast((res && res.message) || 'Gagal generate draf naskah dinas.', 'error');
+    showToast(errDetail, 'error');
+  }
+}
+
+let sandiHistoryList = [];
+
+async function sandiLoadHistory() {
+  const statusEl = document.getElementById('sandiHistoryStatusText');
+  if (statusEl) statusEl.innerText = 'Mengambil riwayat surat dari Google Spreadsheet...';
+
+  if (!isSandiBackendConfigured()) {
+    if (statusEl) statusEl.innerText = 'Backend SANDI-AI belum dikonfigurasi.';
+    return;
+  }
+
+  const res = await sandiApiGet('sandiGetHistory', { limit: 200 });
+  if (res && res.success && Array.isArray(res.data)) {
+    sandiHistoryList = res.data;
+    if (res.spreadsheetUrl) {
+      const sheetBtn = document.getElementById('sandiBtnOpenSpreadsheet');
+      if (sheetBtn) sheetBtn.href = res.spreadsheetUrl;
+    }
+    sandiRenderHistoryTable();
+  } else {
+    if (statusEl) {
+      statusEl.innerText = (res && res.message) || 'Gagal memuat riwayat surat dari Spreadsheet.';
+    }
+  }
+}
+
+function sandiRenderHistoryTable() {
+  const tbody = document.getElementById('sandiHistoryTableBody');
+  const statusEl = document.getElementById('sandiHistoryStatusText');
+  if (!tbody) return;
+
+  const q = ((document.getElementById('sandiHistorySearchInput') || {}).value || '').toLowerCase().trim();
+  const modeFilter = (document.getElementById('sandiHistoryModeFilter') || {}).value || 'all';
+
+  const filtered = sandiHistoryList.filter(item => {
+    if (modeFilter !== 'all' && String(item.mode || '').toLowerCase() !== modeFilter) return false;
+    if (!q) return true;
+    const hay = [
+      item.jenisSurat, item.nomor, item.perihal, item.kepada,
+      item.penandaTanganNama, item.penandaTanganJabatan, item.docId, item.waktuBuat
+    ].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (statusEl) {
+    statusEl.innerText = `Menampilkan ${filtered.length} dari ${sandiHistoryList.length} surat tercatat di Google Spreadsheet.`;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 24px; color:#64748b;">Belum ada data surat yang sesuai.</td></tr>';
+    return;
+  }
+
+  const safeHttpUrl = (u) => /^https?:\/\//i.test(String(u || '').trim()) ? escHtml(String(u).trim()) : '#';
+
+  tbody.innerHTML = filtered.map(item => {
+    const isSrikandi = String(item.mode || '').toLowerCase() === 'srikandi';
+    const modePill = isSrikandi
+      ? '<span class="sandi-mode-badge srikandi">Srikandi</span>'
+      : '<span class="sandi-mode-badge biasa">Biasa</span>';
+    const safePreview = safeHttpUrl(item.previewUrl);
+    const safeEdit = safeHttpUrl(item.editUrl);
+    const safeDocx = safeHttpUrl(item.downloadDocxUrl);
+    const safePdf = safeHttpUrl(item.downloadPdfUrl);
+    return `
+      <tr>
+        <td style="white-space:nowrap;">${escHtml(item.waktuBuat || '-')}</td>
+        <td>${modePill}</td>
+        <td><strong>${escHtml(item.jenisSurat || '-')}</strong><br><span style="color:#64748b;">${escHtml(item.nomor || '-')}</span></td>
+        <td>${escHtml(item.perihal || '-')}</td>
+        <td>${escHtml(item.kepada || '-')}</td>
+        <td>${escHtml(item.penandaTanganNama || '-')}<br><span style="color:#64748b;">${escHtml(item.penandaTanganJabatan || '')}</span></td>
+        <td style="white-space:nowrap;">
+          <div style="font-size:11px; color:#64748b; margin-bottom:4px;">ID: <code>${escHtml(item.docId || '-')}</code></div>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            <a href="${safePreview}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs-compact">Preview</a>
+            <a href="${safeEdit}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs-compact">Docs</a>
+            <a href="${safeDocx}" target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-xs-compact">Word</a>
+            <a href="${safePdf}" target="_blank" rel="noopener noreferrer" class="btn btn-rose btn-xs-compact">PDF</a>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function sandiSyncDatabaseNow() {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin, Kepala, atau Ketua Tim yang dapat menyinkronkan database master.', 'error');
+    return;
+  }
+  const statusEl = document.getElementById('sandiHistoryStatusText');
+  if (statusEl) statusEl.innerText = 'Menyinkronkan Master Template & Penandatangan ke Spreadsheet...';
+  const res = await sandiApiPost('sandiSyncDatabase', {});
+  if (res && res.success) {
+    showToast(res.message || 'Database Spreadsheet tersinkron!', 'success');
+    await sandiLoadHistory();
+  } else {
+    showToast((res && res.message) || 'Gagal menyinkronkan database.', 'error');
+    if (statusEl) statusEl.innerText = (res && res.message) || 'Gagal menyinkronkan database.';
   }
 }

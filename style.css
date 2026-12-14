@@ -6540,6 +6540,58 @@ html, body, .dashboard-wrapper {
   }
 }
 
+.sandi-history-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d5e5f8;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.sandi-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sandi-history-table th {
+  background: #073b8f;
+  color: #ffffff;
+  text-align: left;
+  padding: 10px 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sandi-history-table td {
+  padding: 10px 12px;
+  border-top: 1px solid #e7f0fb;
+  vertical-align: top;
+  color: #1e293b;
+}
+
+.sandi-history-table tbody tr:hover {
+  background: #f8fbff;
+}
+
+.sandi-mode-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sandi-mode-badge.biasa {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.sandi-mode-badge.srikandi {
+  background: #dcfce7;
+  color: #047857;
+}
+
 
 
 

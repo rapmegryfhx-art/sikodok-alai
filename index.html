@@ -237,6 +237,10 @@
             <i class="fa-solid fa-file-word text-blue"></i>
             <span>Kelola Template</span>
           </button>
+          <button class="nav-item" id="subBtnSandiHistory" onclick="switchSandiSubView('history')">
+            <i class="fa-solid fa-database text-cyan"></i>
+            <span>Database Surat</span>
+          </button>
         </div>
 
         <!-- Utility Menu -->
@@ -623,7 +627,7 @@
                 <p class="main-hero-subtitle">Sistem Kompilasi Dokumentasi Agenda, Link, dan Naskah Dinas Instan
                   Berbasis Artificial Intelligent.</p>
                 <div class="hero-tagline-pill">
-                  Ramah Dipakai Mudah Dioperasikan Siap Mendukung <b>BPS Empat Lawang Kinerja Terbaik</b>
+                  Dipakai Ramah Mendukung <b>BPS Empat Lawang Kinerja Terbaik</b>
                 </div>
               </div>
             </div>
@@ -1497,6 +1501,9 @@
               <button type="button" class="sandi-tab-btn" id="sandiTabBtnTemplate" onclick="switchSandiSubView('template')">
                 <i class="fa-solid fa-sliders"></i> Kelola Template
               </button>
+              <button type="button" class="sandi-tab-btn" id="sandiTabBtnHistory" onclick="switchSandiSubView('history')">
+                <i class="fa-solid fa-database"></i> Database Surat
+              </button>
             </div>
 
             <!-- TAB 1: BUAT NASKAH DINAS -->
@@ -1777,6 +1784,69 @@
                     <button type="button" class="btn btn-outline" onclick="sandiResetSelectedTemplate()" style="color:#dc2626; border-color:#fecaca;">
                       <i class="fa-solid fa-rotate"></i> Reset Format
                     </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: DATABASE & RIWAYAT SURAT (SPREADSHEET) -->
+            <div class="sandi-tab-pane" id="sandiTabRiwayatSurat">
+              <div class="sandi-card">
+                <div class="sandi-card-head" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                  <div>
+                    <h4><i class="fa-solid fa-database text-blue"></i> Database &amp; Riwayat Surat (Google Spreadsheet)</h4>
+                    <small style="color: #475569; font-weight: 500;">Seluruh ID dokumen, mode, nomor, tujuan, penandatangan, dan tautan surat otomatis tercatat di Google Spreadsheet.</small>
+                  </div>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a id="sandiBtnOpenSpreadsheet" href="https://docs.google.com/spreadsheets/d/1wyK-e-24lLinln7GFOZJBzimbTNAJ7IfpkTpbropfCI/edit"
+                      target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-xs-compact">
+                      <i class="fa-solid fa-table"></i> Buka Spreadsheet &nearr;
+                    </a>
+                    <button type="button" class="btn btn-outline btn-xs-compact admin-ketua-only" onclick="sandiSyncDatabaseNow()">
+                      <i class="fa-solid fa-arrows-rotate text-blue"></i> Sinkronkan Master
+                    </button>
+                    <button type="button" class="btn btn-primary btn-xs-compact" onclick="sandiLoadHistory()">
+                      <i class="fa-solid fa-rotate-right"></i> Muat Ulang
+                    </button>
+                  </div>
+                </div>
+                <div class="sandi-card-body">
+                  <div class="form-row-2" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <input type="text" id="sandiHistorySearchInput"
+                        placeholder="Cari jenis surat, nomor, perihal, tujuan, penandatangan, atau ID..."
+                        oninput="sandiRenderHistoryTable()">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <select id="sandiHistoryModeFilter" onchange="sandiRenderHistoryTable()">
+                        <option value="all" selected>Semua Mode (Biasa &amp; Srikandi)</option>
+                        <option value="biasa">Mode Biasa</option>
+                        <option value="srikandi">Mode Srikandi</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="sandiHistoryStatusText" style="font-size: 12px; color: #475569; font-weight: 600; margin-bottom: 10px;">
+                    Memuat data riwayat surat dari Google Spreadsheet...
+                  </div>
+
+                  <div class="sandi-history-wrap">
+                    <table class="sandi-history-table">
+                      <thead>
+                        <tr>
+                          <th>Waktu</th>
+                          <th>Mode</th>
+                          <th>Jenis &amp; Nomor</th>
+                          <th>Perihal</th>
+                          <th>Tujuan (Kepada)</th>
+                          <th>Penandatangan</th>
+                          <th>ID Dokumen &amp; Link</th>
+                        </tr>
+                      </thead>
+                      <tbody id="sandiHistoryTableBody">
+                        <tr><td colspan="7" style="text-align:center; padding: 24px; color:#64748b;">Klik tab ini atau Muat Ulang untuk menampilkan riwayat surat.</td></tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </div>
