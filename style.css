@@ -6741,6 +6741,102 @@ html, body, .dashboard-wrapper {
   font-size: 12px;
 }
 
+/* Mode Tamu: baca penuh dashboard, sembunyikan seluruh aksi modifikasi */
+body.is-guest-mode .auth-required-only,
+body.is-guest-mode .admin-ketua-only {
+  display: none !important;
+}
+
+.guest-readonly-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #0878e8;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #1e3a8a;
+}
+
+body.is-guest-mode .guest-readonly-banner {
+  display: flex;
+}
+
+.beranda-hut-panel {
+  margin-bottom: 16px;
+  border: 1px solid #fbcfe8;
+  background: linear-gradient(135deg, #fff5fa 0%, #ffffff 70%);
+}
+
+.beranda-hut-panel .beranda-panel-head {
+  background: linear-gradient(90deg, rgba(253, 242, 248, 0.95), rgba(255, 255, 255, 0.95));
+  border-bottom: 1px solid #fbcfe8;
+}
+
+.beranda-hut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.beranda-hut-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #f9a8d4;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.beranda-hut-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(219, 39, 119, 0.12);
+}
+
+.beranda-hut-chip.is-today {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #f59e0b;
+}
+
+.beranda-hut-date {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #db2777;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.05;
+}
+
+.beranda-hut-chip.is-today .beranda-hut-date {
+  background: #d97706;
+}
+
+.beranda-hut-date small {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.beranda-hut-date strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+
 
 
 

@@ -181,7 +181,7 @@
             <i class="fa-solid fa-bullseye text-cyan"></i>
             <span>Capaian Target Bulanan</span>
           </button>
-          <button class="nav-item" id="subBtnTransferKipApp" onclick="switchAgendaSubView('kipapp')">
+          <button class="nav-item auth-required-only" id="subBtnTransferKipApp" onclick="switchAgendaSubView('kipapp')">
             <i class="fa-solid fa-paper-plane text-blue"></i>
             <span>Transfer KIPApp</span>
           </button>
@@ -465,7 +465,7 @@
                   <span class="badge-filter-count" id="badgeActiveFilterCount" style="display: none;">0</span>
                 </button>
 
-                <div class="action-dropdown-wrap">
+                <div class="action-dropdown-wrap auth-required-only">
                   <button type="button" class="btn-action-dropdown-trigger" onclick="toggleActionDropdown(event)">
                     <i class="fa-solid fa-plus"></i>
                     <span>Menu &amp; Aksi Jadwal</span>
@@ -908,6 +908,22 @@
               </div>
             </div>
 
+            <div class="beranda-hut-panel beranda-panel" id="berandaHutPanel">
+              <div class="beranda-panel-head">
+                <span style="color: #9d174d;">
+                  <i class="fa-solid fa-cake-candles"></i>
+                  <span id="berandaHutTitle">Pegawai Ulang Tahun Bulan Ini</span>
+                </span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="beranda-kepeg-badge" id="cntBerandaHut" style="background:#fce7f3; color:#be185d;">0 Pegawai</span>
+                  <button type="button" class="beranda-panel-link" onclick="bukaModalUlangTahun()">Lihat Semua &amp; Ucapkan &rarr;</button>
+                </div>
+              </div>
+              <div class="beranda-panel-body" id="berandaHutList">
+                <div class="beranda-empty-note">Memuat daftar ulang tahun pegawai...</div>
+              </div>
+            </div>
+
             <div class="beranda-kepeg-grid">
               <div class="beranda-panel">
                 <div class="beranda-panel-head">
@@ -949,10 +965,10 @@
               </div>
 
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-emerald" onclick="bukaModalCapaianKipApp()">
+                <button type="button" class="btn btn-emerald auth-required-only" onclick="bukaModalCapaianKipApp()">
                   <i class="fa-solid fa-plus-circle"></i> + Add Capaian Kegiatan
                 </button>
-                <button type="button" class="btn btn-outline" onclick="bukaModalTambahAgenda()">
+                <button type="button" class="btn btn-outline auth-required-only" onclick="bukaModalTambahAgenda()">
                   <i class="fa-solid fa-calendar-plus"></i> Entri Agenda
                 </button>
                 <button type="button" class="btn btn-outline" onclick="renderCapaianTargetBulanan()">
@@ -1325,7 +1341,7 @@
                   <option value="Completed">🟢 Completed</option>
                 </select>
 
-                <button class="btn btn-emerald" onclick="bukaModalTambahAgenda()">
+                <button class="btn btn-emerald auth-required-only" onclick="bukaModalTambahAgenda()">
                   <i class="fa-solid fa-calendar-plus"></i> + Tambah Agenda
                 </button>
               </div>
@@ -1356,7 +1372,7 @@
               <i class="fa-regular fa-calendar-xmark"></i>
               <h4>Tidak ada agenda ditemukan</h4>
               <p>Coba gunakan kata kunci lain atau jadwalkan agenda baru.</p>
-              <button class="btn btn-emerald" onclick="bukaModalTambahAgenda()">+ Tambah Agenda Baru</button>
+              <button class="btn btn-emerald auth-required-only" onclick="bukaModalTambahAgenda()">+ Tambah Agenda Baru</button>
             </div>
           </div>
         </div>
@@ -1511,15 +1527,15 @@
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                 <span class="sandi-ai-badge"><i class="fa-solid fa-sparkles"></i> Powered by Gemini 3.6</span>
-                <button type="button" class="btn btn-outline" id="sandiBtnToggleMode" onclick="toggleSandiDisplayMode()"
+                <button type="button" class="btn btn-outline auth-required-only" id="sandiBtnToggleMode" onclick="toggleSandiDisplayMode()"
                   title="Beralih antara UI Terintegrasi dan Web App SANDI-AI Langsung">
                   <i class="fa-solid fa-window-restore text-blue"></i> <span>Web App Langsung</span>
                 </button>
-                <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                <a href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer" class="btn btn-outline auth-required-only">
                   <i class="fa-solid fa-hashtag text-blue"></i> Ambil Nomor Surat &nearr;
                 </a>
                 <a href="https://script.google.com/macros/s/AKfycbyKB8ntsyTNSsldyWzZZLFU34tNRojlpC50Qj_aHzSc6saRFsS_TikZ2SqIaoKpN9EjQg/exec"
-                  target="_blank" rel="noopener noreferrer" class="btn btn-outline" title="Buka Backend SANDI-AI di Tab Baru">
+                  target="_blank" rel="noopener noreferrer" class="btn btn-outline auth-required-only" title="Buka Backend SANDI-AI di Tab Baru">
                   <i class="fa-solid fa-arrow-up-right-from-square text-blue"></i> Tab Baru
                 </a>
               </div>
@@ -1552,12 +1568,20 @@
             </div>
 
             <div id="sandiNativeWorkspace">
+            <div class="guest-readonly-banner" id="sandiGuestReadonlyBanner">
+              <div>
+                <strong><i class="fa-solid fa-eye"></i> Mode Tamu (Lihat Saja):</strong> Anda dapat melihat daftar template, penandatangan, dan riwayat naskah. Untuk men-generate atau memodifikasi data, silakan masuk sebagai Admin/Pengelola.
+              </div>
+              <button type="button" class="btn btn-emerald btn-xs-compact" onclick="tampilkanLoginOverlay()">
+                <i class="fa-solid fa-right-to-bracket"></i> Masuk / Login Admin
+              </button>
+            </div>
             <!-- Sub-Tabs Navigasi Internal SANDI-AI -->
             <div class="sandi-subtabs-bar">
               <button type="button" class="sandi-tab-btn active" id="sandiTabBtnBuat" onclick="switchSandiSubView('buat')">
                 <i class="fa-solid fa-bolt"></i> Buat Naskah Dinas
               </button>
-              <a class="sandi-tab-btn sandi-tab-external" href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer">
+              <a class="sandi-tab-btn sandi-tab-external auth-required-only" href="https://script.google.com/macros/s/AKfycbwRQPxylgvbCwZKW1wAbkrlD50KygUs-eyPr8m0w8rYF9d7-6liyEW5Y7YNd68iB56F/exec" target="_blank" rel="noopener noreferrer">
                 <i class="fa-solid fa-hashtag"></i> Ambil Nomor Surat &nearr;
               </a>
               <button type="button" class="sandi-tab-btn" id="sandiTabBtnPejabat" onclick="switchSandiSubView('pejabat')">
@@ -1692,7 +1716,7 @@
                         <textarea id="sandiPokokPikiran" rows="4" placeholder="Tuliskan poin-poin inti pesan yang ingin disampaikan..." required></textarea>
                       </div>
 
-                      <button type="submit" id="sandiBtnSubmit" class="btn btn-emerald" style="width:100%; justify-content:center; padding:12px;">
+                      <button type="submit" id="sandiBtnSubmit" class="btn btn-emerald auth-required-only" style="width:100%; justify-content:center; padding:12px;">
                         <i class="fa-solid fa-bolt"></i> GENERATE DRAF DENGAN SANDI-AI
                       </button>
                     </form>
@@ -3294,7 +3318,7 @@
 
       <div class="modal-footer" style="display: flex; justify-content: space-between;">
         <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Tutup</button>
-        <button type="button" class="btn btn-emerald" id="btnDetailTanggalTambah" onclick="tambahAgendaDariTanggal()">
+        <button type="button" class="btn btn-emerald auth-required-only" id="btnDetailTanggalTambah" onclick="tambahAgendaDariTanggal()">
           <i class="fa-solid fa-plus"></i> Tambah Agenda pada Tanggal Ini
         </button>
       </div>
