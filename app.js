@@ -1695,9 +1695,13 @@ function applyGuestBerandaMode() {
   const btnUserMgmt = document.getElementById('menuBtnAdminUserMgmt');
   const btnTeamMgmt = document.getElementById('menuBtnAdminTeamMgmt');
   const btnHeroSlides = document.getElementById('menuBtnAdminHeroSlides');
+  const btnPegawaiMgmt = document.getElementById('menuBtnAdminPegawaiMgmt');
+  const btnBerandaPeg = document.getElementById('btnBerandaKelolaPegawai');
   if (btnUserMgmt) btnUserMgmt.style.display = 'none';
   if (btnTeamMgmt) btnTeamMgmt.style.display = 'none';
   if (btnHeroSlides) btnHeroSlides.style.display = 'none';
+  if (btnPegawaiMgmt) btnPegawaiMgmt.style.display = 'none';
+  if (btnBerandaPeg) btnBerandaPeg.style.display = 'none';
   updateHeroAdminButtonState();
 
   const sideBtnLogin = document.getElementById('sideBtnLogin');
@@ -2527,6 +2531,14 @@ function applyUserPermissions() {
   if (btnHeroSlides) {
     btnHeroSlides.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
+  const btnPegawaiMgmt = document.getElementById('menuBtnAdminPegawaiMgmt');
+  if (btnPegawaiMgmt) {
+    btnPegawaiMgmt.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+  const btnBerandaPeg = document.getElementById('btnBerandaKelolaPegawai');
+  if (btnBerandaPeg) {
+    btnBerandaPeg.style.display = (role === 'Admin') ? 'inline-flex' : 'none';
+  }
   updateHeroAdminButtonState();
   updateUserMenuVisibility();
 
@@ -2735,6 +2747,8 @@ function updateUserMenuVisibility() {
   const btnAdmin = document.getElementById('menuBtnAdminUserMgmt');
   const btnAdminTeam = document.getElementById('menuBtnAdminTeamMgmt');
   const btnAdminHeroSlides = document.getElementById('menuBtnAdminHeroSlides');
+  const btnAdminPegawai = document.getElementById('menuBtnAdminPegawaiMgmt');
+  const btnBerandaPeg = document.getElementById('btnBerandaKelolaPegawai');
 
   if (elName) elName.innerText = fullName;
   if (elEmail) elEmail.innerText = email;
@@ -2748,7 +2762,7 @@ function updateUserMenuVisibility() {
   }
   if (elTeam) elTeam.innerText = team;
 
-  // Manajemen User, Tim Kerja & Slideshow Beranda HANYA TAMPIL UNTUK ADMIN
+  // Manajemen User, Tim Kerja, Slideshow Beranda & Database Pegawai HANYA TAMPIL UNTUK ADMIN
   if (btnAdmin) {
     btnAdmin.style.display = (role === 'Admin') ? 'flex' : 'none';
   }
@@ -2757,6 +2771,12 @@ function updateUserMenuVisibility() {
   }
   if (btnAdminHeroSlides) {
     btnAdminHeroSlides.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+  if (btnAdminPegawai) {
+    btnAdminPegawai.style.display = (role === 'Admin') ? 'flex' : 'none';
+  }
+  if (btnBerandaPeg) {
+    btnBerandaPeg.style.display = (role === 'Admin') ? 'inline-flex' : 'none';
   }
   updateHeroAdminButtonState();
 }
@@ -4271,6 +4291,11 @@ function applyDashboardPayload(dash, options = {}) {
       renderInnovationCards();
     }
   }
+
+  if (Array.isArray(dash.pegawai) && dash.pegawai.length > 0) {
+    pegawaiDatabaseList = dash.pegawai;
+    renderBerandaKepegawaianPanel();
+  }
 }
 
 async function loadAllData() {
@@ -4290,6 +4315,7 @@ async function loadAllData() {
   await loadTeams();
   await loadNavigationHierarchy();
   await loadCalendarEvents();
+  await loadPegawaiDatabase();
   updateStatsOverview();
 }
 
@@ -4643,6 +4669,8 @@ function renderBerandaSummaryPanels() {
       </div>
     `;
   }
+
+  renderBerandaKepegawaianPanel();
 }
 
 function filterAgendaByStatus(status) {
@@ -9288,5 +9316,906 @@ async function sandiSyncDatabaseNow() {
   } else {
     showToast((res && res.message) || 'Gagal menyinkronkan database.', 'error');
     if (statusEl) statusEl.innerText = (res && res.message) || 'Gagal menyinkronkan database.';
+  }
+}
+
+// ========================================================
+// DATABASE KEPEGAWAIAN (25 PEGAWAI), NAIK PANGKAT & KGB + EXCEL
+// ========================================================
+const PEGAWAI_DB_DEMO_KEY = 'SIKODOK_PEGAWAI_DB_DEMO';
+
+const DEFAULT_PEGAWAI_DB = [
+  { no: "1", nipBps: "340057064", nip: "199109012014122001", nama: "Fenny Septiyasa, SST", kodeOrg: "92800", jabatan: "Statistisi Ahli Muda BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-09-2026", golAkhir: "III/c", tmtGol: "01-10-2026", statusPegawai: "PNS", pendSk: "D-IV Komputasi Statistik", tglIjazah: "18-10-2014", tmtCpns: "01-12-2014", mksThn: "12", mksBln: "0", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "01-09-1991", jk: "PR", agama: "[1] Islam", username: "fenny.septiyasa", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "2", nipBps: "340060609", nip: "199905122022012003", nama: "Elina Mayasari, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-03-2022", golAkhir: "III/b", tmtGol: "01-04-2026", statusPegawai: "PNS", pendSk: "D-IV Statistika", tglIjazah: "04-09-2021", tmtCpns: "01-01-2022", mksThn: "4", mksBln: "11", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "PALEMBANG", tglLahir: "12-05-1999", jk: "PR", agama: "[1] Islam", username: "elina.mayasari", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "3", nipBps: "340060979", nip: "199911112022012002", nama: "Zullyana Cempaka Shelnovta Zulkarnain, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-03-2022", golAkhir: "III/b", tmtGol: "01-04-2026", statusPegawai: "PNS", pendSk: "D-IV Statistika", tglIjazah: "04-09-2021", tmtCpns: "01-01-2022", mksThn: "4", mksBln: "11", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "BALIKPAPAN", tglLahir: "11-11-1999", jk: "PR", agama: "[1] Islam", username: "zullyana.cempaka", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "4", nipBps: "340060351", nip: "199707052021041001", nama: "Wisnu Adi Kusuma, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "18-04-2022", golAkhir: "III/b", tmtGol: "01-02-2025", statusPegawai: "PNS", pendSk: "D-IV Statistik Sosial Kependudukan", tglIjazah: "10-10-2020", tmtCpns: "01-04-2021", mksThn: "5", mksBln: "8", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Pringsewu", tglLahir: "05-07-1997", jk: "LK", agama: "[1] Islam", username: "wisnu.kusuma", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "5", nipBps: "340059784", nip: "199707222019122001", nama: "Teresia Naomi Anastasia, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "13-07-2021", golAkhir: "III/b", tmtGol: "01-06-2024", statusPegawai: "PNS", pendSk: "D-IV Statistik Sosial Kependudukan", tglIjazah: "09-08-2019", tmtCpns: "01-12-2019", mksThn: "7", mksBln: "0", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Batam", tglLahir: "22-07-1997", jk: "PR", agama: "[2] Protestan", username: "teresia.naomi", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "6", nipBps: "340062114", nip: "199911082023022001", nama: "Zakiah Rahmah, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "26-02-2024", golAkhir: "III/a", tmtGol: "01-02-2023", statusPegawai: "PNS", pendSk: "D-IV Statistika", tglIjazah: "03-09-2022", tmtCpns: "01-02-2023", mksThn: "3", mksBln: "10", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "08-11-1999", jk: "PR", agama: "[1] Islam", username: "zakiah.rahmah", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "7", nipBps: "340061711", nip: "200007012023021005", nama: "Azzam Majdi Asysyahida, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "26-02-2024", golAkhir: "III/a", tmtGol: "01-02-2023", statusPegawai: "PNS", pendSk: "D-IV Statistika", tglIjazah: "03-09-2022", tmtCpns: "01-02-2023", mksThn: "3", mksBln: "10", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Ogan Komering Ulu Timur", tglLahir: "01-07-2000", jk: "LK", agama: "[1] Islam", username: "azzammajdi", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "8", nipBps: "340019896", nip: "197910082007011013", nama: "Banles Hamka, S.IP", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "17-03-2025", golAkhir: "III/a", tmtGol: "01-04-2023", statusPegawai: "PNS", pendSk: "S-1 Sospol I. Pemerintahan", tglIjazah: "20-03-2004", tmtCpns: "01-01-2007", mksThn: "22", mksBln: "11", mkPlusThn: "3", mkPlusBln: "0", tempatLahir: "Babatan, Empat Lawang", tglLahir: "08-10-1979", jk: "LK", agama: "[1] Islam", username: "banles.hamka", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "9", nipBps: "340062532", nip: "200006082023102002", nama: "Levina Bernika, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "10-10-2024", golAkhir: "III/a", tmtGol: "01-10-2023", statusPegawai: "PNS", pendSk: "D-IV Statistika", tglIjazah: "02-09-2023", tmtCpns: "01-10-2023", mksThn: "3", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Gumawang", tglLahir: "08-06-2000", jk: "PR", agama: "[1] Islam", username: "levina.bernika", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "10", nipBps: "340059844", nip: "199903232019122002", nama: "Ayu Wulandari, S.Stat.", kodeOrg: "92800", jabatan: "Statistisi Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "21-11-2025", golAkhir: "III/a", tmtGol: "01-06-2025", statusPegawai: "PNS", pendSk: "S-1 Statistik", tglIjazah: "05-02-2024", tmtCpns: "01-12-2019", mksThn: "7", mksBln: "0", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Empat Lawang", tglLahir: "23-03-1999", jk: "PR", agama: "[1] Islam", username: "ayu.wulandari", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "11", nipBps: "340062324", nip: "200105102023102001", nama: "Alya Safadella Putri Akca, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Pranata Komputer Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "10-10-2024", golAkhir: "III/a", tmtGol: "01-10-2023", statusPegawai: "PNS", pendSk: "D-IV Komputasi Statistik", tglIjazah: "02-09-2023", tmtCpns: "01-10-2023", mksThn: "3", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Lahat", tglLahir: "10-05-2001", jk: "PR", agama: "[1] Islam", username: "alyasafadella", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "12", nipBps: "340061881", nip: "200010292023021003", nama: "M. Rijalus Sholihin, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Pranata Komputer Ahli Pertama BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "26-02-2024", golAkhir: "III/a", tmtGol: "01-02-2023", statusPegawai: "PNS", pendSk: "D-IV Komputasi Statistik", tglIjazah: "03-09-2022", tmtCpns: "01-02-2023", mksThn: "3", mksBln: "10", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "29-10-2000", jk: "LK", agama: "[1] Islam", username: "m.rijalussholihin", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "13", nipBps: "340061575", nip: "199709082022032011", nama: "Veronyca Benedikta Samosir, A.Md", kodeOrg: "92800", jabatan: "Statistisi Terampil BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "02-06-2022", golAkhir: "II/d", tmtGol: "01-04-2026", statusPegawai: "PNS", pendSk: "D III Statistika", tglIjazah: "25-07-2019", tmtCpns: "01-03-2022", mksThn: "4", mksBln: "9", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Padangsidimpuan", tglLahir: "08-09-1997", jk: "PR", agama: "[3] Katholik", username: "veronyca.benedikta", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "14", nipBps: "340061208", nip: "198805042022031003", nama: "Bambang, A.Md", kodeOrg: "92800", jabatan: "Statistisi Terampil BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "02-06-2022", golAkhir: "II/d", tmtGol: "01-05-2026", statusPegawai: "PNS", pendSk: "D III Komputer", tglIjazah: "28-07-2009", tmtCpns: "01-03-2022", mksThn: "4", mksBln: "9", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Musi Banyuasin", tglLahir: "04-05-1988", jk: "LK", agama: "[1] Islam", username: "bambang2", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "15", nipBps: "340062853", nip: "199401262024212004", nama: "Intan Purnama Indah, A.Md", kodeOrg: "92800", jabatan: "Pranata Komputer Terampil BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-03-2024", golAkhir: "VII", tmtGol: "01-03-2024", statusPegawai: "PPPK", pendSk: "D III Manajemen Informatika", tglIjazah: "01-01-2015", tmtCpns: "01-03-2024", mksThn: "2", mksBln: "9", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "26-01-1994", jk: "PR", agama: "[1] Islam", username: "intanpurnama-pppk", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "16", nipBps: "340018796", nip: "197307132006041013", nama: "Pahrul Rozi, S.Ag", kodeOrg: "92800", jabatan: "Staf BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "02-01-2023", golAkhir: "III/b", tmtGol: "01-04-2026", statusPegawai: "PNS", pendSk: "Aliyah", tglIjazah: "22-05-1992", tmtCpns: "01-04-2006", mksThn: "25", mksBln: "11", mkPlusThn: "5", mkPlusBln: "3", tempatLahir: "Karang Tanding", tglLahir: "13-07-1973", jk: "LK", agama: "[1] Islam", username: "pahrul.rozi", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "17", nipBps: "340064209", nip: "199607172025212053", nama: "Anita Mira, S. Kom", kodeOrg: "92800", jabatan: "Staf BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-10-2025", golAkhir: "IX", tmtGol: "01-10-2025", statusPegawai: "PPPK", pendSk: "S-1", tglIjazah: "08-08-2019", tmtCpns: "01-10-2025", mksThn: "1", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Empat Lawang", tglLahir: "17-07-1996", jk: "PR", agama: "[1] Islam", username: "anitamira-pppk", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "18", nipBps: "340064605", nip: "198902272025212042", nama: "Fitri Azaima, SE", kodeOrg: "92800", jabatan: "Staf BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-10-2025", golAkhir: "IX", tmtGol: "01-10-2025", statusPegawai: "PPPK", pendSk: "S-1", tglIjazah: "08-08-2014", tmtCpns: "01-10-2025", mksThn: "1", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Musi Rawas", tglLahir: "27-02-1989", jk: "PR", agama: "", username: "fitriazaima-pppk", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "19", nipBps: "340066422", nip: "200307212026032001", nama: "Nur Afifah, S.Tr.Stat.", kodeOrg: "92800", jabatan: "Staf BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-03-2026", golAkhir: "III/a", tmtGol: "01-03-2026", statusPegawai: "CPNS", pendSk: "D-IV Komputasi Statistik", tglIjazah: "13-09-2025", tmtCpns: "01-03-2026", mksThn: "0", mksBln: "9", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Pagar Alam", tglLahir: "21-07-2003", jk: "PR", agama: "[1] Islam", username: "nurafifah", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "20", nipBps: "340066056", nip: "200210112026032002", nama: "Ade Octarina Pakpahan, A.Md.Stat.", kodeOrg: "92800", jabatan: "Staf BPS Kabupaten/Kota", wilayah: "Kab. Empat Lawang", tmtJab: "01-03-2026", golAkhir: "II/c", tmtGol: "01-03-2026", statusPegawai: "CPNS", pendSk: "D III Statistika", tglIjazah: "13-09-2025", tmtCpns: "01-03-2026", mksThn: "0", mksBln: "9", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "11-10-2002", jk: "PR", agama: "[2] Protestan", username: "adeoctarinap", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "21", nipBps: "340053377", nip: "198804302009121002", nama: "Megry Fatra Humbara, S.ST, M.M.", kodeOrg: "92810", jabatan: "Kepala Subbagian Umum", wilayah: "Kab. Empat Lawang", tmtJab: "23-09-2025", golAkhir: "IV/a", tmtGol: "01-09-2026", statusPegawai: "PNS", pendSk: "S-2 Manajemen", tglIjazah: "05-05-2026", tmtCpns: "01-12-2009", mksThn: "17", mksBln: "0", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Lahat", tglLahir: "30-04-1988", jk: "LK", agama: "[1] Islam", username: "megryfx", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "22", nipBps: "340056017", nip: "198905142012122002", nama: "Nina Tennia Rahma, A.Md", kodeOrg: "92810", jabatan: "Pranata Komputer Mahir Subbagian Umum", wilayah: "Kab. Empat Lawang", tmtJab: "23-04-2024", golAkhir: "III/b", tmtGol: "01-10-2025", statusPegawai: "PNS", pendSk: "D III Statistika", tglIjazah: "19-03-2011", tmtCpns: "01-12-2012", mksThn: "14", mksBln: "0", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Padang", tglLahir: "14-05-1989", jk: "PR", agama: "[1] Islam", username: "nina.tennia", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "23", nipBps: "340063864", nip: "200110082025061001", nama: "Muhammad Husein Ilham, A.Md.", kodeOrg: "92810", jabatan: "Pranata Keuangan APBN Terampil Subbagian Umum", wilayah: "Kab. Empat Lawang", tmtJab: "08-06-2026", golAkhir: "II/c", tmtGol: "01-06-2025", statusPegawai: "PNS", pendSk: "D III Akuntansi", tglIjazah: "01-01-2023", tmtCpns: "01-06-2025", mksThn: "1", mksBln: "6", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Palembang", tglLahir: "08-10-2001", jk: "LK", agama: "[1] Islam", username: "husein.ilham", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "24", nipBps: "340064503", nip: "200307132025211002", nama: "Eko Herdianto", kodeOrg: "92810", jabatan: "Staf Subbagian Umum", wilayah: "Kab. Empat Lawang", tmtJab: "01-10-2025", golAkhir: "V", tmtGol: "01-10-2025", statusPegawai: "PPPK", pendSk: "S.M.A", tglIjazah: "08-08-2022", tmtCpns: "01-10-2025", mksThn: "1", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Musi Rawas", tglLahir: "13-07-2003", jk: "LK", agama: "", username: "ekoherdianto-pppk", tglKgbTerakhir: "", angkaKreditTerakhir: "" },
+  { no: "25", nipBps: "340065343", nip: "200108282025211010", nama: "Obi Desastra", kodeOrg: "92810", jabatan: "Staf Subbagian Umum", wilayah: "Kab. Empat Lawang", tmtJab: "01-10-2025", golAkhir: "V", tmtGol: "01-10-2025", statusPegawai: "PPPK", pendSk: "S.M.A", tglIjazah: "08-08-2022", tmtCpns: "01-10-2025", mksThn: "1", mksBln: "2", mkPlusThn: "0", mkPlusBln: "0", tempatLahir: "Empat Lawang", tglLahir: "28-08-2001", jk: "LK", agama: "", username: "obidesa", tglKgbTerakhir: "", angkaKreditTerakhir: "" }
+];
+
+let pegawaiDatabaseList = DEFAULT_PEGAWAI_DB.map(p => ({ ...p }));
+let kepegDashboardScope = 'current';
+
+function parseFlexibleIndoDate(rawVal) {
+  if (rawVal === undefined || rawVal === null) return null;
+  if (typeof rawVal === 'number' && rawVal > 20000 && rawVal < 90000) {
+    // Excel serial date
+    const utcDays = Math.floor(rawVal - 25569);
+    const dt = new Date(utcDays * 86400 * 1000);
+    return new Date(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+  }
+  const s = String(rawVal).trim();
+  if (!s) return null;
+
+  // YYYY-MM-DD
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (m) {
+    const dt = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  // DD-MM-YYYY
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (m) {
+    const dt = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  return null;
+}
+
+function formatDateObjToDMY(dt) {
+  if (!dt || isNaN(dt.getTime())) return '';
+  return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
+}
+
+function formatDateObjToYMD(dt) {
+  if (!dt || isNaN(dt.getTime())) return '';
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function formatDateObjToIndoFull(dt) {
+  if (!dt || isNaN(dt.getTime())) return '-';
+  return `${String(dt.getDate()).padStart(2, '0')} ${INDO_MONTHS[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+function addYearsToDateObj(dt, years) {
+  if (!dt || isNaN(dt.getTime())) return null;
+  const res = new Date(dt.getFullYear() + years, dt.getMonth(), dt.getDate());
+  return isNaN(res.getTime()) ? null : res;
+}
+
+async function loadPegawaiDatabase() {
+  if (isOnlineGasSession()) {
+    const res = await apiGet('getPegawaiList');
+    if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+      pegawaiDatabaseList = res.data;
+      renderBerandaKepegawaianPanel();
+      return;
+    }
+  }
+  try {
+    const raw = localStorage.getItem(PEGAWAI_DB_DEMO_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        pegawaiDatabaseList = parsed;
+      }
+    }
+  } catch (e) { }
+  renderBerandaKepegawaianPanel();
+}
+
+function setKepegDashboardScope(scope) {
+  kepegDashboardScope = ['current', 'next', 'all'].includes(scope) ? scope : 'current';
+  const curBtn = document.getElementById('btnKepegYearCurrent');
+  const nextBtn = document.getElementById('btnKepegYearNext');
+  const allBtn = document.getElementById('btnKepegYearAll');
+  const yr = new Date().getFullYear();
+  if (curBtn) {
+    curBtn.classList.toggle('active', kepegDashboardScope === 'current');
+    curBtn.innerText = `Tahun Ini (${yr})`;
+  }
+  if (nextBtn) {
+    nextBtn.classList.toggle('active', kepegDashboardScope === 'next');
+    nextBtn.innerText = `Tahun Depan (${yr + 1})`;
+  }
+  if (allBtn) {
+    allBtn.classList.toggle('active', kepegDashboardScope === 'all');
+  }
+  renderBerandaKepegawaianPanel();
+}
+
+function renderBerandaKepegawaianPanel() {
+  const pangkatEl = document.getElementById('berandaNaikPangkatList');
+  const gajiEl = document.getElementById('berandaNaikGajiList');
+  const cntPangkat = document.getElementById('cntNaikPangkat');
+  const cntGaji = document.getElementById('cntNaikGaji');
+  if (!pangkatEl || !gajiEl) return;
+
+  const currentYr = new Date().getFullYear();
+  const targetYr = kepegDashboardScope === 'next' ? (currentYr + 1) : currentYr;
+
+  const curBtn = document.getElementById('btnKepegYearCurrent');
+  const nextBtn = document.getElementById('btnKepegYearNext');
+  if (curBtn && !curBtn.dataset.labeled) {
+    curBtn.innerText = `Tahun Ini (${currentYr})`;
+    curBtn.dataset.labeled = '1';
+  }
+  if (nextBtn && !nextBtn.dataset.labeled) {
+    nextBtn.innerText = `Tahun Depan (${currentYr + 1})`;
+    nextBtn.dataset.labeled = '1';
+  }
+
+  if (!currentAuthUser) {
+    if (cntPangkat) cntPangkat.innerText = 'Login';
+    if (cntGaji) cntGaji.innerText = 'Login';
+    const lockHtml = `
+      <div class="beranda-empty-note" style="padding: 18px 10px;">
+        <i class="fa-solid fa-lock text-blue" style="font-size: 18px; margin-bottom: 6px; display: block;"></i>
+        <strong>Data Kepegawaian Dilindungi</strong>
+        <p style="margin: 4px 0 0 0; font-size: 12px; color: #607394;">Silakan masuk terlebih dahulu untuk memantau perkiraan kenaikan pangkat &amp; KGB pegawai.</p>
+      </div>
+    `;
+    pangkatEl.innerHTML = lockHtml;
+    gajiEl.innerHTML = lockHtml;
+    return;
+  }
+
+  const pangkatMatches = [];
+  const gajiMatches = [];
+
+  pegawaiDatabaseList.forEach(p => {
+    const dtGol = parseFlexibleIndoDate(p.tmtGol);
+    if (dtGol) {
+      const targetPangkat = addYearsToDateObj(dtGol, 4);
+      if (targetPangkat) {
+        const y = targetPangkat.getFullYear();
+        if (kepegDashboardScope === 'all' || y === targetYr) {
+          pangkatMatches.push({ p, baseDate: dtGol, targetDate: targetPangkat });
+        }
+      }
+    }
+
+    const dtKgb = parseFlexibleIndoDate(p.tglKgbTerakhir);
+    if (dtKgb) {
+      const targetKgb = addYearsToDateObj(dtKgb, 2);
+      if (targetKgb) {
+        const y2 = targetKgb.getFullYear();
+        if (kepegDashboardScope === 'all' || y2 === targetYr) {
+          gajiMatches.push({ p, baseDate: dtKgb, targetDate: targetKgb });
+        }
+      }
+    }
+  });
+
+  pangkatMatches.sort((a, b) => a.targetDate.getTime() - b.targetDate.getTime());
+  gajiMatches.sort((a, b) => a.targetDate.getTime() - b.targetDate.getTime());
+
+  if (cntPangkat) cntPangkat.innerText = `${pangkatMatches.length} Pegawai`;
+  if (cntGaji) cntGaji.innerText = `${gajiMatches.length} Pegawai`;
+
+  if (pangkatMatches.length === 0) {
+    pangkatEl.innerHTML = `
+      <div class="beranda-empty-note" style="padding: 18px 10px;">
+        Tidak ada pegawai dengan perkiraan naik pangkat (+4 thn dari TMT Gol.) pada ${kepegDashboardScope === 'all' ? 'daftar ini' : `tahun ${targetYr}`}.
+        ${kepegDashboardScope === 'current' ? `<div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-xs-compact" onclick="setKepegDashboardScope('next')">Cek Tahun Depan (${currentYr + 1}) &rarr;</button></div>` : ''}
+      </div>
+    `;
+  } else {
+    pangkatEl.innerHTML = pangkatMatches.map(({ p, targetDate }) => `
+      <div class="kepeg-forecast-row">
+        <div class="kepeg-forecast-left">
+          <strong>${escHtml(p.nama)}</strong>
+          <small>${escHtml(p.jabatan || '-')} &bull; Gol. ${escHtml(p.golAkhir || '-')} (${escHtml(p.statusPegawai || '-')})</small>
+          <small>TMT Gol. Terakhir: ${escHtml(p.tmtGol || '-')}</small>
+        </div>
+        <div class="kepeg-forecast-right">
+          <span class="kepeg-date-pill">${escHtml(formatDateObjToIndoFull(targetDate))}</span>
+          <span class="kepeg-ak-tag">AK: ${escHtml(p.angkaKreditTerakhir || 'Belum diisi')}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (gajiMatches.length === 0) {
+    gajiEl.innerHTML = `
+      <div class="beranda-empty-note" style="padding: 18px 10px;">
+        Belum ada perkiraan KGB (+2 thn dari KGB terakhir) untuk ${kepegDashboardScope === 'all' ? 'pegawai saat ini' : `tahun ${targetYr}`}.<br>
+        <span style="color:#64748b; font-size:11.5px;">Admin dapat mengisi <strong>Tanggal Naik Gaji Berkala Terakhir</strong> &amp; <strong>Angka Kredit</strong> di menu Database Pegawai.</span>
+      </div>
+    `;
+  } else {
+    gajiEl.innerHTML = gajiMatches.map(({ p, targetDate }) => `
+      <div class="kepeg-forecast-row">
+        <div class="kepeg-forecast-left">
+          <strong>${escHtml(p.nama)}</strong>
+          <small>${escHtml(p.jabatan || '-')} &bull; Gol. ${escHtml(p.golAkhir || '-')}</small>
+          <small>KGB Terakhir: ${escHtml(p.tglKgbTerakhir || '-')}</small>
+        </div>
+        <div class="kepeg-forecast-right">
+          <span class="kepeg-date-pill kgb">${escHtml(formatDateObjToIndoFull(targetDate))}</span>
+          <span class="kepeg-ak-tag">AK: ${escHtml(p.angkaKreditTerakhir || 'Belum diisi')}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+async function bukaModalAdminPegawaiMgmt() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Administrator yang dapat mengelola database kepegawaian.', 'error');
+    return;
+  }
+  tutupSemuaModal();
+  const menu = document.getElementById('userAccountDropdownPopover');
+  if (menu) menu.classList.remove('show');
+
+  const pill = document.getElementById('pegawaiExcelStatusPill');
+  if (pill) pill.style.display = 'none';
+
+  const modal = document.getElementById('modalAdminPegawaiMgmt');
+  if (modal) modal.style.display = 'flex';
+  renderAdminPegawaiTable();
+
+  if (isOnlineGasSession()) {
+    await loadPegawaiDatabase();
+    renderAdminPegawaiTable();
+  }
+}
+
+function toggleAddPegawaiForm() {
+  const box = document.getElementById('boxTambahPegawaiBaru');
+  if (!box) return;
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+}
+
+function renderAdminPegawaiTable() {
+  const tbody = document.getElementById('tbodyAdminPegawaiMgmt');
+  if (!tbody) return;
+  const q = ((document.getElementById('inputSearchPegawaiMgmt') || {}).value || '').toLowerCase().trim();
+
+  const filtered = pegawaiDatabaseList.filter(p => {
+    if (!q) return true;
+    return [p.nama, p.nip, p.nipBps, p.jabatan, p.golAkhir, p.statusPegawai, p.username]
+      .join(' ').toLowerCase().includes(q);
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#64748b;">Tidak ada pegawai yang sesuai pencarian.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((p, idx) => {
+    const dtGol = parseFlexibleIndoDate(p.tmtGol);
+    const pangkatDt = dtGol ? addYearsToDateObj(dtGol, 4) : null;
+    const pangkatLabel = pangkatDt ? formatDateObjToIndoFull(pangkatDt) : '-';
+    const kgbDt = parseFlexibleIndoDate(p.tglKgbTerakhir);
+    const kgbYmd = kgbDt ? formatDateObjToYMD(kgbDt) : '';
+    const nextKgbDt = kgbDt ? addYearsToDateObj(kgbDt, 2) : null;
+    const safeKey = escJs(p.nip || p.username || String(idx));
+
+    return `
+      <tr>
+        <td style="text-align:center; font-weight:700;">${escHtml(p.no || String(idx + 1))}</td>
+        <td>
+          <strong>${escHtml(p.nama)}</strong><br>
+          <small style="color:#475569;">NIP: ${escHtml(p.nip || '-')} &bull; ${escHtml(p.statusPegawai || '-')}</small><br>
+          <small style="color:#64748b;">${escHtml(p.jabatan || '-')}</small>
+        </td>
+        <td>
+          <input type="text" id="pegGol_${idx}" value="${escHtml(p.golAkhir || '')}" placeholder="Gol" style="margin-bottom:4px;">
+          <input type="text" id="pegTmtGol_${idx}" value="${escHtml(p.tmtGol || '')}" placeholder="DD-MM-YYYY">
+        </td>
+        <td>
+          <span class="kepeg-date-pill">${escHtml(pangkatLabel)}</span>
+          ${nextKgbDt ? `<div style="font-size:11px; color:#047857; font-weight:700; margin-top:4px;">KGB: ${escHtml(formatDateObjToIndoFull(nextKgbDt))}</div>` : ''}
+        </td>
+        <td>
+          <input type="date" id="pegKgb_${idx}" value="${escHtml(kgbYmd)}">
+        </td>
+        <td>
+          <input type="text" id="pegAk_${idx}" value="${escHtml(p.angkaKreditTerakhir || '')}" placeholder="Contoh: 52.50">
+        </td>
+        <td style="text-align:center; white-space:nowrap;">
+          <div style="display:flex; gap:5px; justify-content:center;">
+            <button type="button" class="btn btn-emerald btn-xs-compact" onclick="savePegawaiInlineRow('${safeKey}', ${idx})" title="Simpan Perubahan">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan
+            </button>
+            <button type="button" class="btn btn-rose btn-xs-compact" onclick="deletePegawaiRowAction('${safeKey}')" title="Hapus Pegawai">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function persistPegawaiDemoLocal(list) {
+  pegawaiDatabaseList = list;
+  try { localStorage.setItem(PEGAWAI_DB_DEMO_KEY, JSON.stringify(list)); } catch (e) { }
+  renderAdminPegawaiTable();
+  renderBerandaKepegawaianPanel();
+}
+
+async function savePegawaiInlineRow(keyId, idx) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  const target = pegawaiDatabaseList.find(p => (p.nip || p.username) === keyId) || pegawaiDatabaseList[idx];
+  if (!target) return;
+
+  const golVal = ((document.getElementById(`pegGol_${idx}`) || {}).value || '').trim();
+  const tmtGolVal = ((document.getElementById(`pegTmtGol_${idx}`) || {}).value || '').trim();
+  const kgbRaw = ((document.getElementById(`pegKgb_${idx}`) || {}).value || '').trim();
+  const akVal = ((document.getElementById(`pegAk_${idx}`) || {}).value || '').trim();
+
+  const kgbDt = parseFlexibleIndoDate(kgbRaw);
+  const kgbDmy = kgbDt ? formatDateObjToDMY(kgbDt) : '';
+
+  const updated = {
+    ...target,
+    golAkhir: golVal,
+    tmtGol: tmtGolVal,
+    tglKgbTerakhir: kgbDmy,
+    angkaKreditTerakhir: akVal
+  };
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('savePegawaiRow', { pegawai: updated });
+    if (res && res.success && Array.isArray(res.data)) {
+      pegawaiDatabaseList = res.data;
+      renderAdminPegawaiTable();
+      renderBerandaKepegawaianPanel();
+      showToast(res.message || 'Data pegawai tersimpan!', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menyimpan data pegawai.', 'error');
+    }
+  } else {
+    const next = pegawaiDatabaseList.map(p => (p.nip || p.username) === keyId ? updated : p);
+    persistPegawaiDemoLocal(next);
+    showToast(`Data ${updated.nama} tersimpan (Mode Demo)!`, 'success');
+  }
+}
+
+async function simpanTambahPegawaiBaru() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  const nama = ((document.getElementById('addPegNama') || {}).value || '').trim();
+  const nip = ((document.getElementById('addPegNip') || {}).value || '').trim();
+  if (!nama || !nip) {
+    showToast('Nama dan NIP wajib diisi!', 'warning');
+    return;
+  }
+  const kgbRaw = ((document.getElementById('addPegKgb') || {}).value || '').trim();
+  const kgbDt = parseFlexibleIndoDate(kgbRaw);
+
+  const newPeg = {
+    no: String(pegawaiDatabaseList.length + 1),
+    nipBps: ((document.getElementById('addPegNipBps') || {}).value || '').trim(),
+    nip,
+    nama,
+    kodeOrg: '92800',
+    jabatan: ((document.getElementById('addPegJabatan') || {}).value || '').trim(),
+    wilayah: 'Kab. Empat Lawang',
+    tmtJab: '',
+    golAkhir: ((document.getElementById('addPegGolAkhir') || {}).value || '').trim(),
+    tmtGol: ((document.getElementById('addPegTmtGol') || {}).value || '').trim(),
+    statusPegawai: ((document.getElementById('addPegStatus') || {}).value || 'PNS').trim(),
+    pendSk: '', tglIjazah: '', tmtCpns: '', mksThn: '0', mksBln: '0', mkPlusThn: '0', mkPlusBln: '0',
+    tempatLahir: '', tglLahir: '', jk: '', agama: '',
+    username: ((document.getElementById('addPegUsername') || {}).value || '').trim(),
+    tglKgbTerakhir: kgbDt ? formatDateObjToDMY(kgbDt) : '',
+    angkaKreditTerakhir: ((document.getElementById('addPegAk') || {}).value || '').trim()
+  };
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('savePegawaiRow', { pegawai: newPeg });
+    if (res && res.success && Array.isArray(res.data)) {
+      pegawaiDatabaseList = res.data;
+      renderAdminPegawaiTable();
+      renderBerandaKepegawaianPanel();
+      toggleAddPegawaiForm();
+      showToast(res.message || 'Pegawai baru ditambahkan!', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menambah pegawai.', 'error');
+    }
+  } else {
+    persistPegawaiDemoLocal([...pegawaiDatabaseList, newPeg]);
+    toggleAddPegawaiForm();
+    showToast('Pegawai baru ditambahkan (Mode Demo)!', 'success');
+  }
+}
+
+async function deletePegawaiRowAction(keyId) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  if (!confirm('Hapus pegawai ini dari database kepegawaian?')) return;
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('deletePegawaiRow', { nip: keyId, username: keyId });
+    if (res && res.success && Array.isArray(res.data)) {
+      pegawaiDatabaseList = res.data;
+      renderAdminPegawaiTable();
+      renderBerandaKepegawaianPanel();
+      showToast('Pegawai berhasil dihapus.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal menghapus pegawai.', 'error');
+    }
+  } else {
+    const next = pegawaiDatabaseList.filter(p => (p.nip || p.username) !== keyId);
+    persistPegawaiDemoLocal(next);
+    showToast('Pegawai dihapus (Mode Demo).', 'success');
+  }
+}
+
+async function resetPegawaiDatabaseDefault() {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+  if (!confirm('Reset database pegawai ke 25 data pegawai default terbaru? Perubahan KGB/AK yang belum tersimpan akan terganti.')) return;
+
+  if (isOnlineGasSession()) {
+    const res = await apiPost('resetPegawaiDefault', {});
+    if (res && res.success && Array.isArray(res.data)) {
+      pegawaiDatabaseList = res.data;
+      renderAdminPegawaiTable();
+      renderBerandaKepegawaianPanel();
+      showToast(res.message || 'Database pegawai direset ke 25 data default.', 'success');
+    } else {
+      showToast((res && res.message) || 'Gagal mereset database pegawai.', 'error');
+    }
+  } else {
+    localStorage.removeItem(PEGAWAI_DB_DEMO_KEY);
+    persistPegawaiDemoLocal(DEFAULT_PEGAWAI_DB.map(p => ({ ...p })));
+    showToast('Database pegawai dikembalikan ke 25 data default (Mode Demo).', 'success');
+  }
+}
+
+function downloadPegawaiExcel() {
+  if (typeof XLSX === 'undefined' || !XLSX || !XLSX.utils) {
+    showToast('Library Excel (XLSX) belum tersedia. Pastikan koneksi internet aktif.', 'error');
+    return;
+  }
+
+  const headers = [
+    'No', 'NIP BPS', 'NIP', 'Nama', 'Kode Org.', 'Jabatan', 'Wilayah',
+    'TMT Jab.', 'Gol.Akhir', 'TMT Gol.', 'Status Pegawai', 'Pend(SK)',
+    'Tgl.Ijazah', 'TMT CPNS', 'MKS(thn)', 'MKS(bln)', 'MK+ (thn)', 'MK+ (bln)',
+    'Tempat Lahir', 'Tgl.Lahir', 'JK', 'Agama', 'Username',
+    'Tanggal Naik Gaji Berkala Terakhir', 'Angka Kredit Terakhir'
+  ];
+
+  const rows = [headers];
+  pegawaiDatabaseList.forEach((p, idx) => {
+    rows.push([
+      String(p.no || idx + 1),
+      String(p.nipBps || ''),
+      String(p.nip || ''),
+      String(p.nama || ''),
+      String(p.kodeOrg || ''),
+      String(p.jabatan || ''),
+      String(p.wilayah || ''),
+      String(p.tmtJab || ''),
+      String(p.golAkhir || ''),
+      String(p.tmtGol || ''),
+      String(p.statusPegawai || ''),
+      String(p.pendSk || ''),
+      String(p.tglIjazah || ''),
+      String(p.tmtCpns || ''),
+      String(p.mksThn !== undefined ? p.mksThn : '0'),
+      String(p.mksBln !== undefined ? p.mksBln : '0'),
+      String(p.mkPlusThn !== undefined ? p.mkPlusThn : '0'),
+      String(p.mkPlusBln !== undefined ? p.mkPlusBln : '0'),
+      String(p.tempatLahir || ''),
+      String(p.tglLahir || ''),
+      String(p.jk || ''),
+      String(p.agama || ''),
+      String(p.username || ''),
+      String(p.tglKgbTerakhir || ''),
+      String(p.angkaKreditTerakhir || '')
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = headers.map((h, i) => ({ wch: i === 3 || i === 5 ? 36 : (i >= 23 ? 28 : 16) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Database_Pegawai');
+  XLSX.writeFile(wb, 'Database_Pegawai_BPS_Empat_Lawang.xlsx');
+  showToast('File Excel Database Pegawai (.xlsx) berhasil diunduh!', 'success');
+}
+
+function handleUploadPegawaiExcel(event) {
+  const input = event && event.target;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+
+  if (typeof XLSX === 'undefined' || !XLSX) {
+    showToast('Library XLSX belum dimuat. Periksa koneksi internet.', 'error');
+    input.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = async (evt) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+      const firstSheet = wb.SheetNames[0];
+      const objs = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '', raw: false });
+
+      const getVal = (row, keys) => {
+        for (const k of keys) {
+          for (const rk of Object.keys(row)) {
+            if (rk.trim().toLowerCase() === k.toLowerCase()) {
+              return String(row[rk] ?? '').trim();
+            }
+          }
+        }
+        return '';
+      };
+
+      const parsed = [];
+      objs.forEach((row, idx) => {
+        const nama = getVal(row, ['Nama', 'Nama Lengkap']);
+        const nip = getVal(row, ['NIP', 'NIP Baru']);
+        if (!nama && !nip) return;
+
+        const rawTmtGol = getVal(row, ['TMT Gol.', 'TMT Gol', 'TMT Golongan']);
+        const dtGol = parseFlexibleIndoDate(rawTmtGol);
+        const rawKgb = getVal(row, ['Tanggal Naik Gaji Berkala Terakhir', 'Tgl KGB Terakhir', 'Tanggal KGB Terakhir', 'KGB Terakhir', 'TMT KGB Terakhir']);
+        const dtKgb = parseFlexibleIndoDate(rawKgb);
+
+        parsed.push({
+          no: getVal(row, ['No']) || String(idx + 1),
+          nipBps: getVal(row, ['NIP BPS']),
+          nip,
+          nama,
+          kodeOrg: getVal(row, ['Kode Org.', 'Kode Org']) || '92800',
+          jabatan: getVal(row, ['Jabatan']),
+          wilayah: getVal(row, ['Wilayah']) || 'Kab. Empat Lawang',
+          tmtJab: getVal(row, ['TMT Jab.', 'TMT Jab']),
+          golAkhir: getVal(row, ['Gol.Akhir', 'Gol Akhir', 'Golongan']),
+          tmtGol: dtGol ? formatDateObjToDMY(dtGol) : rawTmtGol,
+          statusPegawai: getVal(row, ['Status Pegawai', 'Status']),
+          pendSk: getVal(row, ['Pend(SK)', 'Pendidikan']),
+          tglIjazah: getVal(row, ['Tgl.Ijazah', 'Tgl Ijazah']),
+          tmtCpns: getVal(row, ['TMT CPNS']),
+          mksThn: getVal(row, ['MKS(thn)', 'MKS Thn']) || '0',
+          mksBln: getVal(row, ['MKS(bln)', 'MKS Bln']) || '0',
+          mkPlusThn: getVal(row, ['MK+ (thn)', 'MK+ Thn']) || '0',
+          mkPlusBln: getVal(row, ['MK+ (bln)', 'MK+ Bln']) || '0',
+          tempatLahir: getVal(row, ['Tempat Lahir']),
+          tglLahir: getVal(row, ['Tgl.Lahir', 'Tgl Lahir']),
+          jk: getVal(row, ['JK', 'Jenis Kelamin']),
+          agama: getVal(row, ['Agama']),
+          username: getVal(row, ['Username']),
+          tglKgbTerakhir: dtKgb ? formatDateObjToDMY(dtKgb) : rawKgb,
+          angkaKreditTerakhir: getVal(row, ['Angka Kredit Terakhir', 'Angka Kredit', 'AK'])
+        });
+      });
+
+      if (parsed.length === 0) {
+        showToast('Tidak ada baris pegawai valid di file Excel tersebut.', 'warning');
+        input.value = '';
+        return;
+      }
+
+      const pill = document.getElementById('pegawaiExcelStatusPill');
+      if (pill) {
+        pill.style.display = 'block';
+        pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah ${parsed.length} data pegawai ke database...`;
+      }
+
+      if (isOnlineGasSession()) {
+        const res = await apiPost('batchImportPegawai', { pegawaiList: parsed, mode: 'upsert' });
+        if (res && res.success && Array.isArray(res.data)) {
+          pegawaiDatabaseList = res.data;
+          renderAdminPegawaiTable();
+          renderBerandaKepegawaianPanel();
+          if (pill) pill.innerHTML = `<i class="fa-solid fa-circle-check text-emerald"></i> Berhasil memperbarui <strong>${parsed.length} data pegawai</strong> (termasuk KGB &amp; Angka Kredit)!`;
+          showToast(res.message || 'Upload Excel Pegawai berhasil!', 'success');
+        } else {
+          if (pill) pill.style.display = 'none';
+          showToast((res && res.message) || 'Gagal mengimpor Excel pegawai.', 'error');
+        }
+      } else {
+        const mapByNip = {};
+        const merged = pegawaiDatabaseList.map((p, i) => {
+          if (p.nip) mapByNip[p.nip] = i;
+          return { ...p };
+        });
+        parsed.forEach(item => {
+          if (item.nip && mapByNip[item.nip] !== undefined) {
+            merged[mapByNip[item.nip]] = { ...merged[mapByNip[item.nip]], ...item };
+          } else {
+            merged.push(item);
+          }
+        });
+        persistPegawaiDemoLocal(merged);
+        if (pill) pill.innerHTML = `<i class="fa-solid fa-circle-check text-emerald"></i> Berhasil memperbarui ${parsed.length} pegawai (Mode Demo)!`;
+        showToast(`Berhasil mengimpor ${parsed.length} pegawai (Mode Demo)!`, 'success');
+      }
+    } catch (err) {
+      showToast('Gagal membaca file Excel: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ========================================================
+// UPLOAD TEMPLATE EXCEL DIREKTORI LINK (1 SHEET = 1 TIM)
+// ========================================================
+let stagedLinkExcelItems = [];
+
+function bukaModalUploadLinkExcel() {
+  if (!isSharedAgendaCreator()) {
+    showToast('Hanya Admin, Kepala, atau Ketua Tim yang dapat mengupload template link.', 'error');
+    return;
+  }
+  tutupSemuaModal();
+  stagedLinkExcelItems = [];
+  const statusEl = document.getElementById('linkExcelPreviewStatus');
+  const listEl = document.getElementById('linkExcelPreviewList');
+  const confirmBtn = document.getElementById('btnConfirmUploadLinkExcel');
+  const fileIn = document.getElementById('inputUploadLinkExcel');
+  if (statusEl) statusEl.style.display = 'none';
+  if (listEl) listEl.innerHTML = '';
+  if (confirmBtn) confirmBtn.style.display = 'none';
+  if (fileIn) fileIn.value = '';
+
+  const modal = document.getElementById('modalUploadLinkExcel');
+  if (modal) modal.style.display = 'flex';
+}
+
+function toSafeExcelSheetName(teamName) {
+  return String(teamName || 'Tim').replace(/[:\\/?*\[\]]/g, '-').substring(0, 31);
+}
+
+function resolveMainTabFromSheetName(sheetName) {
+  const clean = String(sheetName || '').trim();
+  const low = clean.toLowerCase();
+  if (low === 'zi-rb' || low === 'zi_rb' || low === 'zi rb' || low === 'zi/rb') return 'ZI/RB';
+  const allMainTabs = Object.keys(hierarchyData && Object.keys(hierarchyData).length > 0 ? hierarchyData : STANDARD_TAB_HIERARCHY);
+  const exact = allMainTabs.find(t => t.toLowerCase() === low || toSafeExcelSheetName(t).toLowerCase() === low);
+  return exact || clean;
+}
+
+function downloadDirektoriLinkExcelTemplate() {
+  if (typeof XLSX === 'undefined' || !XLSX || !XLSX.utils) {
+    showToast('Library Excel (XLSX) belum dimuat. Pastikan koneksi internet aktif.', 'error');
+    return;
+  }
+
+  const hier = (hierarchyData && Object.keys(hierarchyData).length > 0)
+    ? hierarchyData
+    : STANDARD_TAB_HIERARCHY;
+  const wb = XLSX.utils.book_new();
+
+  // Sheet Panduan
+  const guideRows = [
+    ['PANDUAN PENGISIAN TEMPLATE EXCEL DIREKTORI LINK SIKODOK ALAI'],
+    ['1. Setiap Sheet (tab di bawah) mewakili 1 Tim / Kategori Utama (Kepala, Umum, Sosial, dst.).'],
+    ['2. Di dalam masing-masing Sheet sudah disiapkan kolom "Sub-Tab" sesuai sub-tab tim tersebut.'],
+    ['3. Isi baris tautan pada kolom: Sub-Tab | Nama Aplikasi / Link | URL | Deskripsi | Akses | Username | Password.'],
+    ['4. Catatan: Untuk Tim ZI/RB, nama Sheet adalah "ZI-RB" (Excel tidak mengizinkan tanda "/"), sistem otomatis memetakannya kembali menjadi "ZI/RB".'],
+    ['5. Baris dengan Nama Aplikasi atau URL kosong akan dilewati otomatis saat upload.']
+  ];
+  const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
+  wsGuide['!cols'] = [{ wch: 95 }];
+  XLSX.utils.book_append_sheet(wb, wsGuide, '_Panduan');
+
+  const headers = ['Sub-Tab', 'Nama Aplikasi / Link', 'URL', 'Deskripsi', 'Akses', 'Username (Opsional)', 'Password (Opsional)'];
+
+  Object.keys(hier).forEach(mainTab => {
+    const subTabs = Array.isArray(hier[mainTab]) && hier[mainTab].length > 0 ? hier[mainTab] : [mainTab];
+    const sheetRows = [headers];
+
+    subTabs.forEach(sub => {
+      const cacheKey = `${mainTab}::${sub}`;
+      const existingLinks = portalLinksCache && Array.isArray(portalLinksCache[cacheKey]) ? portalLinksCache[cacheKey] : [];
+      if (existingLinks.length > 0) {
+        existingLinks.forEach(lnk => {
+          sheetRows.push([
+            sub,
+            lnk.name || '',
+            lnk.url || '',
+            lnk.description || '',
+            lnk.access || 'Umum',
+            lnk.username || '',
+            lnk.password || ''
+          ]);
+        });
+      } else {
+        sheetRows.push([sub, '', '', '', 'Umum', '', '']);
+      }
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+    ws['!cols'] = [{ wch: 28 }, { wch: 28 }, { wch: 36 }, { wch: 34 }, { wch: 16 }, { wch: 20 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, ws, toSafeExcelSheetName(mainTab));
+  });
+
+  XLSX.writeFile(wb, 'Template_Direktori_Link_MultiSheet_SIKODOK.xlsx');
+  showToast('Template Excel Multi-Sheet (1 Sheet = 1 Tim) berhasil diunduh!', 'success');
+}
+
+function handleUploadLinkExcelSelected(event) {
+  const input = event && event.target;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+
+  if (typeof XLSX === 'undefined' || !XLSX) {
+    showToast('Library XLSX belum dimuat. Periksa koneksi internet.', 'error');
+    input.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+      const collected = [];
+      const teamCounts = {};
+      const subTabSet = new Set();
+
+      const getVal = (row, keys) => {
+        for (const k of keys) {
+          for (const rk of Object.keys(row)) {
+            if (rk.trim().toLowerCase() === k.toLowerCase()) {
+              return String(row[rk] ?? '').trim();
+            }
+          }
+        }
+        return '';
+      };
+
+      wb.SheetNames.forEach(sheetName => {
+        const sLow = sheetName.trim().toLowerCase();
+        if (sLow === '_panduan' || sLow === 'panduan' || sLow === 'petunjuk') return;
+
+        const mainTab = resolveMainTabFromSheetName(sheetName);
+        const objs = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '', raw: false });
+        objs.forEach(row => {
+          const subTab = getVal(row, ['Sub-Tab', 'Sub Tab', 'SubTab']) || mainTab;
+          const linkName = getVal(row, ['Nama Aplikasi / Link', 'Nama Aplikasi', 'Nama Link', 'Nama']);
+          let url = getVal(row, ['URL', 'Link', 'Alamat URL']);
+          if (!linkName || !url) return;
+          if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+
+          collected.push({
+            mainTab,
+            subTab,
+            linkName,
+            url,
+            description: getVal(row, ['Deskripsi', 'Keterangan']),
+            access: getVal(row, ['Akses', 'Hak Akses']) || 'Umum',
+            username: getVal(row, ['Username (Opsional)', 'Username']),
+            password: getVal(row, ['Password (Opsional)', 'Password'])
+          });
+          teamCounts[mainTab] = (teamCounts[mainTab] || 0) + 1;
+          subTabSet.add(`${mainTab}::${subTab}`);
+        });
+      });
+
+      stagedLinkExcelItems = collected;
+      const statusEl = document.getElementById('linkExcelPreviewStatus');
+      const listEl = document.getElementById('linkExcelPreviewList');
+      const confirmBtn = document.getElementById('btnConfirmUploadLinkExcel');
+
+      if (collected.length === 0) {
+        if (statusEl) {
+          statusEl.style.display = 'block';
+          statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber"></i> Tidak ditemukan baris link yang terisi lengkap (pastikan kolom <strong>Nama Aplikasi / Link</strong> dan <strong>URL</strong> terisi).';
+        }
+        if (listEl) listEl.innerHTML = '';
+        if (confirmBtn) confirmBtn.style.display = 'none';
+        return;
+      }
+
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald"></i> Siap diunggah: <strong>${Object.keys(teamCounts).length} Sheet Tim</strong> &bull; <strong>${subTabSet.size} Sub-Tab</strong> &bull; <strong>${collected.length} Link</strong>.`;
+      }
+      if (confirmBtn) confirmBtn.style.display = 'inline-flex';
+      if (listEl) {
+        const previewRows = collected.slice(0, 12).map(it => `
+          <tr>
+            <td><strong>${escHtml(it.mainTab)}</strong></td>
+            <td>${escHtml(it.subTab)}</td>
+            <td>${escHtml(it.linkName)}</td>
+            <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(it.url)}</td>
+          </tr>
+        `).join('');
+        listEl.innerHTML = `
+          <div class="sandi-history-wrap">
+            <table class="sandi-history-table">
+              <thead><tr><th>Sheet (Tim)</th><th>Sub-Tab</th><th>Nama Aplikasi</th><th>URL</th></tr></thead>
+              <tbody>${previewRows}</tbody>
+            </table>
+          </div>
+          ${collected.length > 12 ? `<p style="font-size:11.5px; color:#64748b; margin-top:6px;">Menampilkan 12 dari ${collected.length} link terdeteksi.</p>` : ''}
+        `;
+      }
+    } catch (err) {
+      showToast('Gagal membaca file Excel link: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function konfirmasiUploadLinkExcel() {
+  if (!stagedLinkExcelItems || stagedLinkExcelItems.length === 0) {
+    showToast('Belum ada data link Excel yang siap diunggah.', 'warning');
+    return;
+  }
+  const modeRadio = document.querySelector('input[name="linkExcelImportMode"]:checked');
+  const mode = modeRadio ? modeRadio.value : 'merge';
+  const btn = document.getElementById('btnConfirmUploadLinkExcel');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan link...';
+  }
+
+  try {
+    if (isOnlineGasSession()) {
+      const res = await apiPost('batchImportPortalLinks', { items: stagedLinkExcelItems, mode });
+      if (res && res.success) {
+        if (res.hierarchy) {
+          hierarchyData = sortHierarchyObjByStandardOrder(res.hierarchy);
+        }
+        portalLinksCache = {};
+        renderPortalCategoryPills();
+        populatePanelDropdowns();
+        syncSidebarDirectoryLinks();
+        await renderPortalLinksGrid();
+        tutupSemuaModal();
+        showToast(res.message || 'Seluruh link berhasil diimpor dari Excel!', 'success');
+      } else {
+        showToast((res && res.message) || 'Gagal mengimpor link dari Excel.', 'error');
+      }
+    } else {
+      stagedLinkExcelItems.forEach(it => {
+        if (!hierarchyData[it.mainTab]) hierarchyData[it.mainTab] = [];
+        if (!hierarchyData[it.mainTab].includes(it.subTab)) hierarchyData[it.mainTab].push(it.subTab);
+        const key = `${it.mainTab}::${it.subTab}`;
+        if (mode === 'replace') portalLinksCache[key] = [];
+        if (!Array.isArray(portalLinksCache[key])) portalLinksCache[key] = [];
+        const existingIdx = portalLinksCache[key].findIndex(l => (l.name || '').toLowerCase() === it.linkName.toLowerCase());
+        const obj = {
+          name: it.linkName, url: it.url, description: it.description,
+          access: it.access, username: it.username, password: it.password,
+          hasCredentials: Boolean(it.username || it.password)
+        };
+        if (existingIdx >= 0) portalLinksCache[key][existingIdx] = obj;
+        else portalLinksCache[key].push(obj);
+      });
+      renderPortalCategoryPills();
+      populatePanelDropdowns();
+      syncSidebarDirectoryLinks();
+      await renderPortalLinksGrid();
+      tutupSemuaModal();
+      showToast(`Berhasil mengimpor ${stagedLinkExcelItems.length} link (Mode Demo)!`, 'success');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Proses &amp; Simpan Semua Link ke Sistem';
+    }
   }
 }

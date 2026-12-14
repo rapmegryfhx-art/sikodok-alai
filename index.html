@@ -399,6 +399,15 @@
                 </div>
               </button>
 
+              <button type="button" class="account-menu-item item-admin" id="menuBtnAdminPegawaiMgmt"
+                onclick="bukaModalAdminPegawaiMgmt()" title="Kelola Database Pegawai, Tanggal KGB Terakhir &amp; Angka Kredit">
+                <i class="fa-solid fa-id-card-clip text-emerald"></i>
+                <div>
+                  <strong>Database Pegawai (KGB &amp; AK)</strong>
+                  <small>Upload/Download Excel, edit KGB terakhir &amp; angka kredit</small>
+                </div>
+              </button>
+
               <button type="button" class="account-menu-item" onclick="bukaModalBantuan()">
                 <i class="fa-solid fa-circle-question text-emerald"></i>
                 <div>
@@ -870,6 +879,57 @@
               </div>
             </div>
           </section>
+
+          <!-- PEMANTAUAN KEPEGAWAIAN: PERKIRAAN NAIK PANGKAT (+4 THN) & KGB (+2 THN) -->
+          <section class="beranda-kepegawaian-section" id="berandaKepegawaianSection">
+            <div class="beranda-kepeg-top">
+              <div>
+                <h3 class="beranda-kepeg-title">
+                  <i class="fa-solid fa-user-clock text-blue"></i>
+                  <span>Pemantauan Kepegawaian: Perkiraan Kenaikan Pangkat &amp; KGB</span>
+                </h3>
+                <p class="beranda-kepeg-sub">
+                  Kenaikan pangkat dihitung <strong>+4 tahun</strong> dari TMT Golongan terakhir &bull; Kenaikan Gaji Berkala (KGB) dihitung <strong>+2 tahun</strong> dari Tanggal KGB terakhir.
+                </p>
+              </div>
+              <div class="beranda-kepeg-controls">
+                <div class="view-mode-toggle-group" role="group" aria-label="Filter Tahun Perkiraan Kepegawaian">
+                  <button type="button" class="btn-view-mode active" id="btnKepegYearCurrent"
+                    onclick="setKepegDashboardScope('current')">Tahun Ini</button>
+                  <button type="button" class="btn-view-mode" id="btnKepegYearNext"
+                    onclick="setKepegDashboardScope('next')">Tahun Depan</button>
+                  <button type="button" class="btn-view-mode" id="btnKepegYearAll"
+                    onclick="setKepegDashboardScope('all')">Semua</button>
+                </div>
+                <button type="button" id="btnBerandaKelolaPegawai" class="btn btn-emerald btn-xs-compact"
+                  style="display: none;" onclick="bukaModalAdminPegawaiMgmt()">
+                  <i class="fa-solid fa-file-pen"></i> Kelola / Upload Data Pegawai
+                </button>
+              </div>
+            </div>
+
+            <div class="beranda-kepeg-grid">
+              <div class="beranda-panel">
+                <div class="beranda-panel-head">
+                  <span><i class="fa-solid fa-award"></i> Perkiraan Naik Pangkat (+4 Thn TMT Gol.)</span>
+                  <span class="beranda-kepeg-badge" id="cntNaikPangkat">0 Pegawai</span>
+                </div>
+                <div class="beranda-panel-body beranda-kepeg-list" id="berandaNaikPangkatList">
+                  <div class="beranda-empty-note">Memuat perkiraan kenaikan pangkat...</div>
+                </div>
+              </div>
+
+              <div class="beranda-panel">
+                <div class="beranda-panel-head">
+                  <span><i class="fa-solid fa-money-check-dollar"></i> Perkiraan Naik Gaji Berkala (+2 Thn KGB)</span>
+                  <span class="beranda-kepeg-badge" id="cntNaikGaji">0 Pegawai</span>
+                </div>
+                <div class="beranda-panel-body beranda-kepeg-list" id="berandaNaikGajiList">
+                  <div class="beranda-empty-note">Memuat perkiraan KGB...</div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
         <!-- VIEW: CAPAIAN TARGET BULANAN & MONITORING BUKTI DUKUNG -->
@@ -1338,6 +1398,11 @@
                   onclick="bukaModalTambahLinkCepat()" title="Tambah tautan aplikasi baru ke sub-kategori aktif">
                   <i class="fa-solid fa-plus-circle"></i>
                   <span>+ Tambah Link</span>
+                </button>
+                <button class="btn btn-outline admin-ketua-only" id="btnTopUploadLinkExcel"
+                  onclick="bukaModalUploadLinkExcel()" title="Download Template &amp; Upload Excel Multi-Sheet (1 Sheet = 1 Tim)">
+                  <i class="fa-solid fa-file-excel text-emerald"></i>
+                  <span>Upload / Template Excel</span>
                 </button>
                 <button class="btn btn-amber admin-ketua-only" id="btnTopKelolaPanel" onclick="bukaModalKelolaPanel()"
                   title="Kelola Kategori & Sub-Tab">
@@ -3418,6 +3483,206 @@
           <i class="fa-solid fa-rotate-left"></i> Kembalikan ke Maskot Bawaan
         </button>
         <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Selesai &amp; Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: DATABASE PEGAWAI (ADMIN ONLY - KGB, ANGKA KREDIT, EXCEL)
+       ======================================================== -->
+  <div class="modal-overlay" id="modalAdminPegawaiMgmt">
+    <div class="modal-card" style="max-width: 1120px; width: 96vw;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-id-card-clip text-emerald"></i></div>
+          <div>
+            <h3>Kelola Database Kepegawaian (KGB &amp; Angka Kredit)</h3>
+            <p>Edit langsung Tanggal Naik Gaji Berkala (KGB) terakhir &amp; Angka Kredit, atau Download / Upload via Excel.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        <div class="peg-mgmt-toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-emerald btn-xs-compact" onclick="downloadPegawaiExcel()">
+              <i class="fa-solid fa-file-arrow-down"></i> Download Excel Pegawai (.xlsx)
+            </button>
+            <label class="btn btn-primary btn-xs-compact" style="cursor:pointer; margin:0;">
+              <input type="file" id="inputUploadPegawaiExcel" accept=".xlsx,.xls,.csv" style="display:none;"
+                onchange="handleUploadPegawaiExcel(event)">
+              <i class="fa-solid fa-file-arrow-up"></i> Upload Excel Pegawai
+            </label>
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="toggleAddPegawaiForm()">
+              <i class="fa-solid fa-user-plus text-blue"></i> + Tambah Pegawai
+            </button>
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="resetPegawaiDatabaseDefault()"
+              style="color:#dc2626; border-color:#fecaca;">
+              <i class="fa-solid fa-rotate-left"></i> Reset 25 Data Awal
+            </button>
+          </div>
+          <div class="portal-search-box" style="min-width: 240px;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="inputSearchPegawaiMgmt" placeholder="Cari nama, NIP, jabatan, golongan..."
+              oninput="renderAdminPegawaiTable()">
+          </div>
+        </div>
+
+        <div id="pegawaiExcelStatusPill" class="hero-slide-progress-pill" style="display:none; margin-bottom: 12px;"></div>
+
+        <!-- Form Tambah Pegawai Baru (Collapsible) -->
+        <div id="boxTambahPegawaiBaru" class="peg-add-box" style="display: none;">
+          <h4 style="margin:0 0 10px 0; font-size:13.5px; color:#073b8f;">
+            <i class="fa-solid fa-user-plus"></i> Tambah Data Pegawai Baru
+          </h4>
+          <div class="form-row-2" style="margin-bottom:8px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegNama">Nama Lengkap &amp; Gelar *</label>
+              <input type="text" id="addPegNama" placeholder="Contoh: Budi Santoso, S.ST">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegNip">NIP (18 Digit) *</label>
+              <input type="text" id="addPegNip" placeholder="199501012020011001">
+            </div>
+          </div>
+          <div class="sandi-row-3" style="margin-bottom:8px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegNipBps">NIP BPS</label>
+              <input type="text" id="addPegNipBps" placeholder="3400xxxxx">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegJabatan">Jabatan</label>
+              <input type="text" id="addPegJabatan" placeholder="Statistisi Ahli Pertama">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegUsername">Username</label>
+              <input type="text" id="addPegUsername" placeholder="budi.santoso">
+            </div>
+          </div>
+          <div class="sandi-row-3" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegGolAkhir">Gol. Akhir</label>
+              <input type="text" id="addPegGolAkhir" placeholder="III/a">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegTmtGol">TMT Gol. (DD-MM-YYYY)</label>
+              <input type="text" id="addPegTmtGol" placeholder="01-04-2024">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegStatus">Status Pegawai</label>
+              <input type="text" id="addPegStatus" value="PNS">
+            </div>
+          </div>
+          <div class="form-row-2" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegKgb">Tanggal Naik Gaji Berkala Terakhir (DD-MM-YYYY)</label>
+              <input type="date" id="addPegKgb">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="addPegAk">Angka Kredit Terakhir</label>
+              <input type="text" id="addPegAk" placeholder="Contoh: 50.25">
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="toggleAddPegawaiForm()">Batal</button>
+            <button type="button" class="btn btn-emerald btn-xs-compact" onclick="simpanTambahPegawaiBaru()">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Pegawai Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="sandi-history-wrap" style="margin-top: 10px;">
+          <table class="sandi-history-table peg-mgmt-table">
+            <thead>
+              <tr>
+                <th style="width:40px;">No</th>
+                <th>Nama Pegawai / NIP / Jabatan</th>
+                <th style="width:150px;">Gol. &amp; TMT Gol.</th>
+                <th style="width:155px;">Naik Pangkat (+4 Thn)</th>
+                <th style="width:175px;">Tgl. KGB Terakhir</th>
+                <th style="width:130px;">Angka Kredit Terakhir</th>
+                <th style="width:135px; text-align:center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyAdminPegawaiMgmt">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-emerald" onclick="tutupSemuaModal()">Selesai &amp; Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: UPLOAD TEMPLATE EXCEL DIREKTORI LINK (1 SHEET = 1 TIM)
+       ======================================================== -->
+  <div class="modal-overlay" id="modalUploadLinkExcel">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-file-excel text-emerald"></i></div>
+          <div>
+            <h3>Upload &amp; Template Excel Direktori Link</h3>
+            <p>1 Sheet Excel = 1 Tim (Kepala, Umum, Sosial, dst.), dan kolom <strong>Sub-Tab</strong> berada di dalam masing-masing Sheet.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 72vh; overflow-y: auto;">
+        <div class="sandi-guide-callout">
+          <strong><i class="fa-solid fa-circle-info"></i> Cara Menggunakan Template Excel Multi-Sheet:</strong>
+          <ol>
+            <li>Klik <strong>Download Template Excel Link (.xlsx)</strong> di bawah &mdash; file otomatis berisi 13 Sheet Tim beserta seluruh Sub-Tab di dalamnya.</li>
+            <li>Isi baris tautan di masing-masing Sheet Tim (kolom: <code>Sub-Tab</code>, <code>Nama Aplikasi / Link</code>, <code>URL</code>, <code>Deskripsi</code>, <code>Akses</code>, <code>Username</code>, <code>Password</code>).</li>
+            <li>Pilih mode import lalu unggah file Excel kembali di bawah ini.</li>
+          </ol>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+          <button type="button" class="btn btn-emerald" onclick="downloadDirektoriLinkExcelTemplate()">
+            <i class="fa-solid fa-file-arrow-down"></i> Download Template Excel Link (.xlsx)
+          </button>
+          <span style="font-size:12px; color:#475569; font-weight:600;">Berisi seluruh Sheet Tim &amp; daftar Sub-Tab standar.</span>
+        </div>
+
+        <div class="hero-slide-upload-box">
+          <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:12.5px; font-weight:700; color:#1e3a5f;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="radio" name="linkExcelImportMode" value="merge" checked> Tambah / Perbarui (Pertahankan link yang ada)
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="radio" name="linkExcelImportMode" value="replace"> Timpa Link pada Sub-Tab yang ada di Excel
+            </label>
+          </div>
+
+          <label class="hero-slide-dropzone" for="inputUploadLinkExcel">
+            <input type="file" id="inputUploadLinkExcel" accept=".xlsx,.xls" style="display:none;"
+              onchange="handleUploadLinkExcelSelected(event)">
+            <div class="hero-slide-dropzone-icon"><i class="fa-solid fa-file-excel"></i></div>
+            <div class="hero-slide-dropzone-text">
+              <strong>Klik untuk Pilih File Excel Direktori Link (.xlsx / .xls)</strong>
+              <span>Sistem membaca setiap Sheet sebagai Tim dan kolom Sub-Tab di dalam tiap Sheet</span>
+            </div>
+          </label>
+
+          <div id="linkExcelPreviewStatus" class="hero-slide-progress-pill" style="display:none;"></div>
+        </div>
+
+        <div id="linkExcelPreviewList" style="margin-top: 12px;"></div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Tutup</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmUploadLinkExcel" style="display:none;"
+          onclick="konfirmasiUploadLinkExcel()">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Proses &amp; Simpan Semua Link ke Sistem
+        </button>
       </div>
     </div>
   </div>
