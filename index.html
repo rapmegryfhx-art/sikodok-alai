@@ -171,6 +171,18 @@
 
       <!-- SUB MENU NAVIGATION (DINAMIS SESUAI MODUL) -->
       <nav class="sidebar-menu" id="sidebarMenuContainer">
+        <!-- Sub Menu Tool Dokumentasi -->
+        <div id="subMenuDokumentasiGroup" style="display: none; flex-direction: column; gap: 6px;">
+          <button class="nav-item active" onclick="reloadBurikModuleIframe()">
+            <i class="fa-solid fa-camera-retro text-cyan"></i>
+            <span>SIKODOK BURIK</span>
+          </button>
+          <a class="nav-item" href="https://script.google.com/macros/s/AKfycbzEBkO6gmmWAB8wyfFHpNSX0xERapE8YGqD3MNPEHvAJxqRBXw0c70Bx0ZMN-j2KUycWg/exec" target="_blank" rel="noopener noreferrer">
+            <i class="fa-solid fa-arrow-up-right-from-square text-gold"></i>
+            <span>Buka Tab Baru</span>
+          </a>
+        </div>
+
         <!-- Sub Menu Agenda (Default) -->
         <div id="subMenuAgendaGroup" style="display: flex; flex-direction: column; gap: 6px;">
           <button class="nav-item active" id="subBtnDashboardJadwal" onclick="switchAgendaSubView('dashboard')">
@@ -299,25 +311,27 @@
         </div>
       </div>
 
-      <!-- TOP GLOBAL NAVBAR (4 MENU UTAMA DI ATAS & USER PROFILE) -->
+      <!-- TOP GLOBAL NAVBAR (5 MENU UTAMA DI ATAS & USER PROFILE) -->
       <header class="top-global-navbar">
         <div class="top-nav-brand">
           <button type="button" class="sidebar-header-toggle-btn" id="btnHeaderSidebarToggle" onclick="toggleSidebarAutoHide()"
             title="Buka/Tutup & Atur Mode Auto-Hide Menu Kiri">
             <i class="fa-solid fa-bars"></i>
           </button>
-          <div class="top-breadcrumb-tag" id="topNavBreadcrumb">
-            <i class="fa-solid fa-calendar-days text-gold"></i>
-            <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>
-          </div>
         </div>
 
-        <!-- 4 MENU UTAMA DI ATAS -->
+        <!-- 5 MENU UTAMA DI ATAS (URUTAN STANDAR) -->
         <nav class="top-main-nav-group">
+          <button class="top-main-menu-btn" id="topBtnDokumentasi" onclick="switchMainModule('dokumentasi')"
+            title="Tool Dokumentasi — Aplikasi SIKODOK BURIK">
+            <i class="fa-solid fa-camera-retro text-cyan"></i>
+            <span>Tool Dokumentasi</span>
+          </button>
+
           <button class="top-main-menu-btn active" id="topBtnAgenda" onclick="switchMainModule('agenda')"
             title="Modul Agenda Kegiatan Satker">
             <i class="fa-solid fa-calendar-days text-emerald"></i>
-            <span>Agenda Kegiatan</span>
+            <span>Agenda</span>
           </button>
 
           <button class="top-main-menu-btn" id="topBtnDirektori" onclick="switchMainModule('direktori')"
@@ -326,16 +340,16 @@
             <span>Direktori Link</span>
           </button>
 
-          <button class="top-main-menu-btn" id="topBtnSandiAi" onclick="switchMainModule('sandi')"
-            title="SANDI-AI — Sistem Automasi Naskah Dinas Innovatif">
-            <i class="fa-solid fa-shield-halved text-cyan"></i>
-            <span>SANDI-AI</span>
-          </button>
-
           <button class="top-main-menu-btn" id="topBtnInnovationPool" onclick="switchMainModule('innovation')"
             title="Galeri Link Inovasi Pegawai BPS Empat Lawang">
             <i class="fa-solid fa-lightbulb text-amber"></i>
             <span>Innovation Pool</span>
+          </button>
+
+          <button class="top-main-menu-btn" id="topBtnSandiAi" onclick="switchMainModule('sandi')"
+            title="SANDI-AI — Sistem Automasi Naskah Dinas Innovatif">
+            <i class="fa-solid fa-shield-halved text-cyan"></i>
+            <span>Sandi AI</span>
           </button>
         </nav>
 
@@ -405,6 +419,15 @@
                 <div>
                   <strong>Database Pegawai (KGB &amp; AK)</strong>
                   <small>Upload/Download Excel, edit KGB terakhir &amp; angka kredit</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item auth-required-only" id="menuBtnChangePassword"
+                onclick="bukaModalUbahPassword()" title="Ubah kata sandi akun Anda">
+                <i class="fa-solid fa-key text-blue"></i>
+                <div>
+                  <strong>Ubah Password</strong>
+                  <small>Ganti kata sandi login akun Anda</small>
                 </div>
               </button>
 
@@ -724,8 +747,22 @@
             </div>
           </header>
 
-          <!-- 4 HERO QUICK-ACTION FEATURE CARDS -->
+          <!-- 5 HERO QUICK-ACTION FEATURE CARDS -->
           <section class="hero-action-cards" style="margin-bottom: 18px;">
+            <div class="action-card card-burik" onclick="switchMainModule('dokumentasi')" title="Buka Tool Dokumentasi (SIKODOK BURIK)">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper action-icon-teal">
+                  <i class="fa-solid fa-camera-retro"></i>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title">Tool Dokumentasi</h3>
+                  <p class="action-card-desc">Dokumentasi foto lapangan &amp; stamp GPS (SIKODOK BURIK)</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
+              </div>
+            </div>
+
             <div class="action-card card-agenda" onclick="switchMainModule('agenda')" title="Buka Jadwal Kegiatan">
               <div class="action-card-glow"></div>
               <div class="action-card-content">
@@ -755,21 +792,6 @@
               </div>
             </div>
 
-            <div class="action-card card-sandiai" onclick="switchMainModule('sandi')"
-              title="Buka Sistem Automasi Naskah Dinas SANDI-AI">
-              <div class="action-card-glow"></div>
-              <div class="action-card-content">
-                <div class="action-icon-wrapper action-icon-orange">
-                  <i class="fa-solid fa-robot"></i>
-                </div>
-                <div class="action-card-info">
-                  <h3 class="action-card-title">SANDI AI</h3>
-                  <p class="action-card-desc">Asisten cerdas naskah dinas &amp; kinerja Anda</p>
-                </div>
-                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
-              </div>
-            </div>
-
             <div class="action-card card-innovation" onclick="switchMainModule('innovation')"
               title="Buka Galeri Innovation Pool">
               <div class="action-card-glow"></div>
@@ -780,6 +802,21 @@
                 <div class="action-card-info">
                   <h3 class="action-card-title">Innovation Pool</h3>
                   <p class="action-card-desc">Inovasi pegawai untuk pelayanan lebih baik</p>
+                </div>
+                <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
+              </div>
+            </div>
+
+            <div class="action-card card-sandiai" onclick="switchMainModule('sandi')"
+              title="Buka Sistem Automasi Naskah Dinas SANDI-AI">
+              <div class="action-card-glow"></div>
+              <div class="action-card-content">
+                <div class="action-icon-wrapper action-icon-orange">
+                  <i class="fa-solid fa-robot"></i>
+                </div>
+                <div class="action-card-info">
+                  <h3 class="action-card-title">SANDI AI</h3>
+                  <p class="action-card-desc">Asisten cerdas naskah dinas &amp; kinerja Anda</p>
                 </div>
                 <div class="action-btn-circle"><i class="fa-solid fa-chevron-right"></i></div>
               </div>
@@ -1952,6 +1989,62 @@
           </div>
         </div>
 
+        <!-- VIEW 6: TOOL DOKUMENTASI (SIKODOK BURIK) -->
+        <div class="view-panel" id="viewToolDokumentasi">
+          <div class="agenda-header-banner" style="margin-bottom: 16px;">
+            <div class="agenda-header-left">
+              <div class="agenda-header-icon" style="background: #e0f2fe; border-color: #bae6fd; color: #0369a1;">
+                <i class="fa-solid fa-camera-retro"></i>
+              </div>
+              <div>
+                <h2 class="agenda-header-title">Tool Dokumentasi &mdash; Aplikasi SIKODOK BURIK</h2>
+                <p class="agenda-header-subtitle">Sistem Kompilasi Dokumentasi Bukti Riwayat Kegiatan (Stamp GPS, Logo BPS, &amp; Simpan Otomatis ke Google Drive).</p>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline" onclick="reloadBurikModuleIframe()">
+                <i class="fa-solid fa-rotate"></i> Muat Ulang Tool
+              </button>
+              <a href="https://script.google.com/macros/s/AKfycbzEBkO6gmmWAB8wyfFHpNSX0xERapE8YGqD3MNPEHvAJxqRBXw0c70Bx0ZMN-j2KUycWg/exec"
+                target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka SIKODOK BURIK di Tab Baru &nearr;
+              </a>
+            </div>
+          </div>
+
+          <div class="burik-workspace-grid">
+            <div class="burik-iframe-card">
+              <div class="burik-iframe-head">
+                <div style="font-size: 13px; font-weight: 800;">
+                  <i class="fa-solid fa-camera"></i> SIKODOK BURIK Live App (BPS Kabupaten Empat Lawang)
+                </div>
+                <span style="font-size: 11px; background: rgba(255,255,255,0.18); padding: 3px 10px; border-radius: 999px;">Foto &amp; Watermark GPS</span>
+              </div>
+              <iframe id="burikMainIframe" class="burik-iframe-el"
+                src="about:blank"
+                allow="camera; geolocation; clipboard-read; clipboard-write"
+                title="SIKODOK BURIK - Tool Dokumentasi"></iframe>
+            </div>
+
+            <div class="burik-side-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h4 style="margin:0; font-size:14.5px; color:#073b8f;"><i class="fa-solid fa-images text-emerald"></i> Hasil Foto Terbaru SIKODOK BURIK</h4>
+                <button type="button" class="btn btn-outline btn-xs-compact auth-required-only" onclick="loadBurikPhotosGallery()">
+                  <i class="fa-solid fa-arrows-rotate"></i> Segarkan
+                </button>
+              </div>
+              <p style="margin:0; font-size:12px; color:#64748b;">
+                Foto yang diunggah melalui SIKODOK BURIK tersimpan di Google Drive. Anda dapat menyalin linknya atau membuka menu <strong>Agenda &rarr; Input Dokumentasi</strong> untuk menautkan langsung ke agenda terkait.
+              </p>
+              <div id="burikModulePhotoList" class="burik-photo-list">
+                <div class="beranda-empty-note" style="padding:18px 10px;">
+                  Klik <strong>Segarkan</strong> untuk memuat daftar foto terbaru dari Google Sheets SIKODOK BURIK (setelah login).
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <!-- ========================================================
@@ -1990,14 +2083,15 @@
         <div class="modal-title-wrap">
           <div class="modal-icon bg-emerald-subtle"><i class="fa-solid fa-calendar-plus text-emerald"></i></div>
           <div>
-            <h3>Tambah Agenda Baru</h3>
-            <p>Jadwalkan kegiatan tim atau logbook harian individu.</p>
+            <h3 id="modalAgendaTitle">Tambah Agenda Baru</h3>
+            <p id="modalAgendaSubtitle">Jadwalkan kegiatan tim atau logbook harian individu.</p>
           </div>
         </div>
         <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
       </div>
 
       <form id="formAgenda" onsubmit="simpanAgenda(event)">
+        <input type="hidden" id="agendaEditId" value="">
         <div class="form-body">
           <div class="form-group">
             <label>Nama Pekerjaan / Agenda *</label>
@@ -2105,6 +2199,14 @@
             <input type="url" id="agendaBuktiUrl"
               placeholder="https://drive.google.com/file/... atau tautan bukti hasil kerja">
             <small class="helper-text">Masukkan tautan Google Drive atau link dokumen hasil pekerjaan.</small>
+          </div>
+
+          <!-- Input Link Foto Dokumentasi (SIKODOK BURIK) -->
+          <div class="form-group">
+            <label><i class="fa-solid fa-camera-retro text-blue"></i> Link Foto Dokumentasi (SIKODOK BURIK)</label>
+            <input type="url" id="agendaDokumentasiUrl"
+              placeholder="https://drive.google.com/file/d/... (diisi otomatis dari Tool Dokumentasi SIKODOK BURIK)">
+            <small class="helper-text">Opsional saat entri, atau gunakan tombol <strong>Input Dokumentasi</strong> pada agenda setelah dibuat.</small>
           </div>
         </div>
 
@@ -2339,7 +2441,7 @@
   <!-- MODAL: MANAJEMEN USER (ADMIN ONLY) -->
   <!-- ========================================== -->
   <div class="modal-overlay" id="modalUserMgmt">
-    <div class="modal-card modal-large">
+    <div class="modal-card modal-large" style="max-width: 1140px; width: 96vw;">
       <div class="modal-header">
         <div class="modal-title-wrap">
           <div class="modal-icon bg-amber-subtle"><i class="fa-solid fa-users-gear text-amber"></i></div>
@@ -2377,8 +2479,9 @@
                 <th>Email Google</th>
                 <th>Role Akses</th>
                 <th>Tim</th>
+                <th>Password</th>
                 <th>Status</th>
-                <th style="width: 80px; text-align: center;">Aksi</th>
+                <th style="width: 115px; text-align: center;">Aksi</th>
               </tr>
             </thead>
             <tbody id="tbodyUsersList">
@@ -2398,7 +2501,15 @@
             </div>
             <div class="form-group">
               <label>Kata Sandi Awal *</label>
-              <input type="password" id="newPassword" placeholder="Minimal 6 karakter" required>
+              <div class="password-input-row">
+                <input type="password" id="newPassword" placeholder="Minimal 6 karakter" required>
+                <button type="button" class="btn-eye-inline" onclick="togglePasswordVisibility('newPassword', this)" title="Lihat / Sembunyikan Password">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+                <button type="button" class="btn-eye-inline" onclick="generateRandomUserPass('newPassword')" title="Buat Password Acak">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -3707,6 +3818,230 @@
           onclick="konfirmasiUploadLinkExcel()">
           <i class="fa-solid fa-cloud-arrow-up"></i> Proses &amp; Simpan Semua Link ke Sistem
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT AKUN PENGGUNA (KHUSUS ADMIN) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalEditUser">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-user-pen text-blue"></i></div>
+          <div>
+            <h3>Edit Akun Pengguna</h3>
+            <p id="editUserSubtitle">Perbarui data, role, tim, atau buat password baru.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <form id="formEditUser" onsubmit="simpanEditUser(event)">
+        <input type="hidden" id="editUserId" value="">
+        <input type="hidden" id="editUserOriginalUsername" value="">
+        <div class="form-body">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Username Login *</label>
+              <input type="text" id="editUserUsername" required>
+            </div>
+            <div class="form-group">
+              <label>Nama Lengkap &amp; Gelar *</label>
+              <input type="text" id="editUserFullName" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Email Google *</label>
+            <input type="email" id="editUserEmail" required>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Role Akses *</label>
+              <select id="editUserRole" required>
+                <option value="Kepala">Kepala</option>
+                <option value="Ketua Tim">Ketua Tim</option>
+                <option value="Anggota Tim">Anggota Tim</option>
+                <option value="Admin">Administrator</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tim Kerja *</label>
+              <select id="editUserTeam" required>
+                <option value="Semua Tim">Semua Tim</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Status Akun *</label>
+              <select id="editUserStatus" required>
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Buat / Ubah Password Baru (Opsional, kosongkan jika tetap)</label>
+            <div class="password-input-row">
+              <input type="password" id="editUserPassword" placeholder="Minimal 6 karakter untuk mengganti sandi">
+              <button type="button" class="btn-eye-inline" onclick="togglePasswordVisibility('editUserPassword', this)" title="Lihat / Sembunyikan Password">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+              <button type="button" class="btn-eye-inline" onclick="generateRandomUserPass('editUserPassword')" title="Buat Password Acak">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+              </button>
+            </div>
+            <small class="helper-text">Password akun Admin maupun user lain hanya bisa diubah &amp; dilihat oleh Admin.</small>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+          <button type="submit" class="btn btn-emerald" id="btnSimpanEditUser">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan User
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: UBAH PASSWORD MANDIRI (SEMUA USER) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalChangePassword">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-key text-blue"></i></div>
+          <div>
+            <h3>Ubah Password Akun</h3>
+            <p id="changePasswordUserSub">Perbarui kata sandi untuk akun Anda sendiri.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <form id="formChangePassword" onsubmit="simpanUbahPasswordMandiri(event)">
+        <div class="form-body">
+          <div class="form-group">
+            <label>Password Lama *</label>
+            <div class="password-input-row">
+              <input type="password" id="cpOldPassword" placeholder="Masukkan kata sandi saat ini" required>
+              <button type="button" class="btn-eye-inline" onclick="togglePasswordVisibility('cpOldPassword', this)" title="Lihat / Sembunyikan">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Password Baru * (Minimal 6 karakter)</label>
+            <div class="password-input-row">
+              <input type="password" id="cpNewPassword" placeholder="Minimal 6 karakter" required minlength="6">
+              <button type="button" class="btn-eye-inline" onclick="togglePasswordVisibility('cpNewPassword', this)" title="Lihat / Sembunyikan">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Konfirmasi Password Baru *</label>
+            <div class="password-input-row">
+              <input type="password" id="cpConfirmPassword" placeholder="Ulangi password baru" required minlength="6">
+              <button type="button" class="btn-eye-inline" onclick="togglePasswordVisibility('cpConfirmPassword', this)" title="Lihat / Sembunyikan">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Batal</button>
+          <button type="submit" class="btn btn-emerald" id="btnSubmitChangePassword">
+            <i class="fa-solid fa-shield-check"></i> Simpan Password Baru
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: INPUT DOKUMENTASI AGENDA (SIKODOK BURIK) -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modalAgendaDokumentasi">
+    <div class="modal-card" style="max-width: 1120px; width: 96vw;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-icon bg-blue-subtle"><i class="fa-solid fa-camera-retro text-blue"></i></div>
+          <div>
+            <h3>Input Dokumentasi Kegiatan (SIKODOK BURIK)</h3>
+            <p id="dokModalAgendaMeta">Unggah foto dengan stamp GPS lalu simpan tautan foto ke agenda.</p>
+          </div>
+        </div>
+        <button class="btn-close-modal" onclick="tutupSemuaModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
+        <input type="hidden" id="dokAgendaTaskId" value="">
+        <div class="dok-modal-grid">
+          <div class="burik-iframe-card" style="min-height: 540px;">
+            <div class="burik-iframe-head">
+              <span style="font-size: 12.5px; font-weight: 800;"><i class="fa-solid fa-camera"></i> SIKODOK BURIK Live Uploader</span>
+              <div style="display:flex; gap:6px;">
+                <a id="dokOpenBurikTabBtn" href="https://script.google.com/macros/s/AKfycbzEBkO6gmmWAB8wyfFHpNSX0xERapE8YGqD3MNPEHvAJxqRBXw0c70Bx0ZMN-j2KUycWg/exec" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs-compact" style="background:#fff;">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Tab Baru
+                </a>
+              </div>
+            </div>
+            <iframe id="dokBurikModalIframe" class="burik-iframe-el" style="min-height: 490px;"
+              src="about:blank"
+              allow="camera; geolocation; clipboard-read; clipboard-write"
+              title="SIKODOK BURIK Input Dokumentasi"></iframe>
+          </div>
+
+          <div class="burik-side-card">
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12px; color:#1e3a8a;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                <strong><i class="fa-solid fa-circle-info"></i> Cara Menyimpan Link Foto ke Agenda:</strong>
+                <span id="dokAutoSyncStatusBadge" class="dok-autosync-badge"><i class="fa-solid fa-bolt"></i> Auto-Sync Siap</span>
+              </div>
+              <ol style="margin:4px 0 0 18px; padding:0; line-height:1.45;">
+                <li>Unggah &amp; klik <strong>SIMPAN DATA SIKODOK BURIK</strong> di sebelah kiri — tautan foto akan <strong>terisi &amp; tersimpan otomatis</strong> ke agenda, ATAU</li>
+                <li>Klik tombol <strong>Ambil Foto Terbaru</strong> / <strong>Pilih</strong> di bawah untuk menautkan foto dari daftar.</li>
+              </ol>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="dokFotoUrlInput"><i class="fa-solid fa-link text-emerald"></i> Link Foto Dokumentasi Tersimpan pada Agenda</label>
+              <div class="password-input-row">
+                <input type="url" id="dokFotoUrlInput" placeholder="https://drive.google.com/file/d/...">
+                <button type="button" class="btn btn-emerald btn-xs-compact" id="btnSimpanDokUrlAgenda" onclick="simpanDokumentasiAgendaManual()">
+                  <i class="fa-solid fa-floppy-disk"></i> Simpan Link
+                </button>
+              </div>
+              <div id="dokCurrentLinkPreview" style="margin-top:6px; font-size:12px;"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+              <strong style="font-size:12.5px; color:#073b8f;"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Foto SIKODOK BURIK Terbaru</strong>
+              <button type="button" class="btn btn-primary btn-xs-compact" onclick="fetchBurikPhotosForAgendaModal()">
+                <i class="fa-solid fa-arrows-rotate"></i> Ambil Foto Terbaru
+              </button>
+            </div>
+
+            <div id="dokModalBurikPhotosList" class="burik-photo-list" style="max-height: 250px;">
+              <div class="beranda-empty-note" style="padding:14px 10px;">
+                Memuat foto dari SIKODOK BURIK...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline" onclick="tutupSemuaModal()">Tutup</button>
       </div>
     </div>
   </div>

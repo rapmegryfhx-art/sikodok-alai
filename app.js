@@ -735,9 +735,63 @@ const SAMPLE_LINKS = {
   ]
 };
 
+const SIKODOK_BURIK_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzEBkO6gmmWAB8wyfFHpNSX0xERapE8YGqD3MNPEHvAJxqRBXw0c70Bx0ZMN-j2KUycWg/exec";
+
 function isPrivateSifat(sifat) {
   const s = String(sifat || '').trim().toLowerCase();
   return s === 'privat' || s === 'pribadi';
+}
+
+function matchesAgendaEmailOrCreator(ev, user) {
+  if (!ev || !user) return false;
+  const props = ev.extendedProps || {};
+  const reqUser = String(user.username || '').trim().toLowerCase();
+  const reqEmail = String(user.email || '').trim().toLowerCase();
+  const creator = String(props.createdBy || '').trim().toLowerCase();
+  const creatorEmail = String(props.createdByEmail || '').trim().toLowerCase();
+  const picRaw = String(props.pic || '').trim().toLowerCase();
+
+  if (reqEmail) {
+    if (creatorEmail && creatorEmail === reqEmail) return true;
+    if (creator && creator === reqEmail) return true;
+    if (picRaw && picRaw.split(/[\s,;]+/).includes(reqEmail)) return true;
+  }
+  if (reqUser && creator && creator === reqUser) {
+    return true;
+  }
+  return false;
+}
+
+function canEditAgendaContent(ev) {
+  if (!ev || !currentAuthUser) return false;
+  const props = ev.extendedProps || {};
+  const role = currentAuthUser.role || 'Anggota Tim';
+
+  // Admin bisa mengedit seluruh agenda
+  if (role === 'Admin') return true;
+
+  const isOwnerOrEmail = matchesAgendaEmailOrCreator(ev, currentAuthUser);
+  if (isPrivateSifat(props.sifat)) {
+    return isOwnerOrEmail;
+  }
+  if (role === 'Kepala') return true;
+  if (role === 'Ketua Tim') {
+    const userTeam = String(currentAuthUser.team || '').trim();
+    const eventTeam = String(props.team || 'Semua Tim').trim();
+    return eventTeam === userTeam || eventTeam === 'Semua Tim' || eventTeam === 'Umum' || isOwnerOrEmail;
+  }
+  // Anggota Tim hanya bisa mengedit agenda sesuai email pengisi/PIC agenda
+  return isOwnerOrEmail;
+}
+
+function canSubmitAgendaDokumentasi(ev) {
+  if (!ev || !currentAuthUser) return false;
+  if (currentAuthUser.role === 'Admin') return true;
+  const props = ev.extendedProps || {};
+  if (isPrivateSifat(props.sifat)) {
+    return matchesAgendaEmailOrCreator(ev, currentAuthUser);
+  }
+  return true;
 }
 
 function isSharedAgendaCreator() {
@@ -2636,6 +2690,7 @@ function switchMainModule(moduleName) {
   const sideBeranda = document.getElementById('sideBtnBeranda');
   if (sideBeranda) sideBeranda.classList.remove('active');
 
+  const bDok = document.getElementById('topBtnDokumentasi');
   const bAgenda = document.getElementById('topBtnAgenda');
   const bDirektori = document.getElementById('topBtnDirektori');
   const bSandi = document.getElementById('topBtnSandiAi');
@@ -2645,6 +2700,7 @@ function switchMainModule(moduleName) {
   const moduleTitle = document.getElementById('sidebarActiveModuleName');
   const subMenuBadge = document.getElementById('sidebarSubMenuBadge');
 
+  const subDokGroup = document.getElementById('subMenuDokumentasiGroup');
   const subAgendaGroup = document.getElementById('subMenuAgendaGroup');
   const subLinkGroup = document.getElementById('subMenuLinkGroup');
   const subInovGroup = document.getElementById('subMenuInnovationGroup');
@@ -2652,12 +2708,27 @@ function switchMainModule(moduleName) {
 
   // Hide all view panels
   document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+  if (subDokGroup) subDokGroup.style.display = 'none';
   if (subAgendaGroup) subAgendaGroup.style.display = 'none';
   if (subLinkGroup) subLinkGroup.style.display = 'none';
   if (subInovGroup) subInovGroup.style.display = 'none';
   if (subSandiGroup) subSandiGroup.style.display = 'none';
 
-  if (moduleName === 'agenda') {
+  if (moduleName === 'dokumentasi') {
+    if (bDok) bDok.classList.add('active');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-camera-retro text-cyan"></i> <span>Tool Dokumentasi &gt; <b>Aplikasi SIKODOK BURIK</b></span>';
+    if (moduleTitle) moduleTitle.innerText = 'Tool Dokumentasi';
+    if (subMenuBadge) subMenuBadge.innerText = 'SIKODOK BURIK';
+    if (subDokGroup) subDokGroup.style.display = 'flex';
+
+    const view = document.getElementById('viewToolDokumentasi');
+    if (view) view.classList.add('active');
+    const iframe = document.getElementById('burikMainIframe');
+    if (iframe && (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('script.google.com'))) {
+      iframe.src = SIKODOK_BURIK_WEBAPP_URL;
+    }
+    if (currentAuthUser) loadBurikPhotosGallery();
+  } else if (moduleName === 'agenda') {
     if (bAgenda) bAgenda.classList.add('active');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-calendar-days text-gold"></i> <span>Modul Agenda Kegiatan &gt; <b>Dashboard Agenda Kegiatan</b></span>';
     if (moduleTitle) moduleTitle.innerText = 'Agenda Kegiatan';
@@ -3160,9 +3231,12 @@ function renderCapaianTargetBulanan() {
                 <i class="fa-solid fa-pen-to-square"></i> Isi/Edit
               </button>
             ` : ''}
-            <div style="display: flex; gap: 4px;">
+            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
               <button type="button" class="btn btn-outline" style="flex:1; padding: 4px 6px; font-size: 11px; justify-content: center;" onclick="salinRowKipApp('${jsId}')" title="Salin format isian KIPApp">
                 <i class="fa-regular fa-copy"></i>
+              </button>
+              <button type="button" class="btn btn-outline auth-required-only" style="flex:1; padding: 4px 6px; font-size: 11px; justify-content: center; color:#0369a1; border-color:#bae6fd;" onclick="bukaModalDokumentasiAgenda('${jsId}')" title="Input Dokumentasi Foto SIKODOK BURIK">
+                <i class="fa-solid fa-camera-retro"></i>
               </button>
               <button type="button" class="btn btn-outline" style="flex:1; padding: 4px 6px; font-size: 11px; justify-content: center;" onclick="bukaDetailAgenda('${jsId}')" title="Lihat Detail Agenda">
                 <i class="fa-solid fa-eye"></i>
@@ -5383,20 +5457,29 @@ function bukaDetailTanggal(dateStr) {
       else if (st === 'In Progress') statusBadge = '<span class="status-pill status-progress">Berjalan</span>';
       else statusBadge = '<span class="status-pill status-pending">Pending</span>';
 
+      const jsEvId = escJs(ev.id);
+      const canEditEv = canEditAgendaContent(ev);
+      const canDokEv = canSubmitAgendaDokumentasi(ev);
+      const hasDok = Boolean(props.dokumentasiUrl && isSafeHttpUrl(props.dokumentasiUrl));
       html += `
-        <div class="today-agenda-item" style="border: 1px solid #e2e8f0; padding: 12px 14px; border-radius: 8px; background: #ffffff;" onclick="bukaDetailAgenda('${ev.id}')">
+        <div class="today-agenda-item" style="border: 1px solid #e2e8f0; padding: 12px 14px; border-radius: 8px; background: #ffffff;" onclick="bukaDetailAgenda('${jsEvId}')">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <span class="badge-tag bg-emerald-subtle text-emerald" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${team}</span>
-              <span class="badge-tag bg-blue-subtle text-blue" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${cat}</span>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <span class="badge-tag bg-emerald-subtle text-emerald" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${escHtml(team)}</span>
+              <span class="badge-tag bg-blue-subtle text-blue" style="font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">${escHtml(cat)}</span>
               ${isPrivat ? '<span style="background:#fef9c3; color:#854d0e; font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700;"><i class="fa-solid fa-lock"></i> Pribadi</span>' : ''}
+              ${hasDok ? `<a href="${escHtml(props.dokumentasiUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="background:#e0f2fe; color:#0369a1; font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700; text-decoration:none;"><i class="fa-solid fa-camera"></i> Foto Dokumentasi</a>` : ''}
             </div>
             <div>${statusBadge}</div>
           </div>
-          <div style="font-size: 13.5px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">${ev.title}</div>
-          <div style="font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between;">
-            <span><i class="fa-solid fa-user-tie"></i> PIC: ${pic}</span>
-            <span style="color: #2563eb; font-weight: 700;">Lihat Detail &rarr;</span>
+          <div style="font-size: 13.5px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">${escHtml(ev.title)}</div>
+          <div style="font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <span><i class="fa-solid fa-user-tie"></i> PIC: ${escHtml(pic)}</span>
+            <div style="display:flex; gap:6px; align-items:center;" onclick="event.stopPropagation();">
+              ${canEditEv ? `<button type="button" class="btn btn-outline btn-xs-compact" onclick="bukaModalEditAgenda('${jsEvId}')"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
+              ${canDokEv ? `<button type="button" class="btn btn-primary btn-xs-compact" onclick="bukaModalDokumentasiAgenda('${jsEvId}')"><i class="fa-solid fa-camera-retro"></i> Input Dokumentasi</button>` : ''}
+              <button type="button" class="btn btn-outline btn-xs-compact" onclick="bukaDetailAgenda('${jsEvId}')">Detail &rarr;</button>
+            </div>
           </div>
         </div>
       `;
@@ -5780,12 +5863,15 @@ function renderDaftarAgenda() {
     else if (st === 'Completed') { chipClass = 'completed'; icon = '🟢'; }
 
     const canManage = canManageAgendaEvent(ev);
+    const canEditAny = canEditAgendaContent(ev);
+    const canDok = canSubmitAgendaDokumentasi(ev);
     const sifatBadge = isPrivat
       ? '<span style="color:#dc2626; font-size:11px; font-weight:700;"><i class="fa-solid fa-lock"></i> Agenda Harian Pribadi</span>'
       : '<span style="color:#059669; font-size:11px; font-weight:600;"><i class="fa-solid fa-globe"></i> Agenda Publik / Tim Kerja</span>';
 
     const safeTitle = escHtml(ev.title);
-    const safeBukti = props.buktiUrl ? escHtml(props.buktiUrl) : '';
+    const safeBukti = (props.buktiUrl && isSafeHttpUrl(props.buktiUrl)) ? escHtml(props.buktiUrl) : '';
+    const safeDok = (props.dokumentasiUrl && isSafeHttpUrl(props.dokumentasiUrl)) ? escHtml(props.dokumentasiUrl) : '';
     const safeTeam = escHtml(props.team || 'Umum');
     const safePic = escHtml(props.pic || props.createdBy || '-');
     const jsId = String(ev.id).replace(/'/g, "\\'");
@@ -5796,6 +5882,7 @@ function renderDaftarAgenda() {
         <td>
           <strong style="color: var(--text-primary); cursor: pointer;" onclick="bukaDetailAgenda('${jsId}')">${safeTitle}</strong>
           ${safeBukti ? `<a href="${safeBukti}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; font-size:11px; color:#2563eb;" title="Buka Bukti Pekerjaan"><i class="fa-solid fa-paperclip"></i> Bukti</a>` : ''}
+          ${safeDok ? `<a href="${safeDok}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; font-size:11px; color:#059669; font-weight:700;" title="Buka Foto Dokumentasi SIKODOK BURIK"><i class="fa-solid fa-camera"></i> Foto Dok</a>` : ''}
         </td>
         <td>
           <span class="meta-tag" style="background:#f1f5f9; border: 1px solid #e2e8f0; color:#334155; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700;">${safeTeam}</span>
@@ -5809,12 +5896,22 @@ function renderDaftarAgenda() {
           </span>
         </td>
         <td style="text-align: center;">
-          <div style="display: flex; gap: 6px; justify-content: center;">
-            <button class="btn btn-outline" style="padding: 5px 8px; font-size: 12px;" onclick="bukaDetailAgenda('${jsId}')" title="${canManage ? 'Detail & Ubah Status' : 'Lihat Detail'}">
-              <i class="fa-solid ${canManage ? 'fa-pen-to-square' : 'fa-eye'}"></i>
+          <div style="display: flex; gap: 5px; justify-content: center; flex-wrap: nowrap;">
+            ${canDok ? `
+              <button class="btn btn-outline" style="padding: 5px 7px; font-size: 11.5px; color:#0369a1; border-color:#bae6fd;" onclick="bukaModalDokumentasiAgenda('${jsId}')" title="Input Dokumentasi Foto (SIKODOK BURIK)">
+                <i class="fa-solid fa-camera-retro"></i>
+              </button>
+            ` : ''}
+            ${canEditAny ? `
+              <button class="btn btn-outline" style="padding: 5px 7px; font-size: 11.5px; color:#073b8f; border-color:#bfdbfe;" onclick="bukaModalEditAgenda('${jsId}')" title="Edit Data Agenda">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+            ` : ''}
+            <button class="btn btn-outline" style="padding: 5px 7px; font-size: 11.5px;" onclick="bukaDetailAgenda('${jsId}')" title="${canManage ? 'Detail & Ubah Status' : 'Lihat Detail'}">
+              <i class="fa-solid fa-eye"></i>
             </button>
             ${canManage ? `
-              <button class="btn btn-rose" style="padding: 5px 8px; font-size: 12px;" onclick="bukaModalKonfirmasiHapusAgenda('${jsId}')" title="Hapus Agenda">
+              <button class="btn btn-rose" style="padding: 5px 7px; font-size: 11.5px;" onclick="bukaModalKonfirmasiHapusAgenda('${jsId}')" title="Hapus Agenda">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             ` : ''}
@@ -6345,8 +6442,20 @@ function syncAgendaDateRange() {
 }
 
 function bukaModalTambahAgenda(prefilledDate) {
-  if (!requireAuthenticatedUser('Menambah Agenda Baru (Khusus Admin/Pengelola)')) return;
+  if (!requireAuthenticatedUser('Menambah Agenda Baru')) return;
   tutupSemuaModal();
+  const editIdEl = document.getElementById('agendaEditId');
+  const titleHead = document.getElementById('modalAgendaTitle');
+  const subHead = document.getElementById('modalAgendaSubtitle');
+  const btnSub = document.getElementById('btnSimpanAgendaSubmit');
+  if (editIdEl) editIdEl.value = '';
+  if (titleHead) titleHead.innerText = 'Tambah Agenda Baru';
+  if (subHead) subHead.innerText = 'Jadwalkan kegiatan tim atau logbook harian individu.';
+  if (btnSub) btnSub.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Agenda';
+
+  const formEl = document.getElementById('formAgenda');
+  if (formEl) formEl.reset();
+
   const baseDate = prefilledDate || getTodayDateStr();
   const sInput = document.getElementById('agendaStartDate');
   const eInput = document.getElementById('agendaEndDate');
@@ -6415,7 +6524,9 @@ function buildLocalAgendaEvent(formObj, taskId, creator) {
       team: formObj.team,
       sifat: formObj.sifat,
       createdBy: creator,
+      createdByEmail: (currentAuthUser && currentAuthUser.email) ? String(currentAuthUser.email).trim().toLowerCase() : '',
       buktiUrl: formObj.buktiUrl || '',
+      dokumentasiUrl: formObj.dokumentasiUrl || '',
       startDate: formObj.startDate,
       endDate: formObj.endDate,
       rencanaKinerja: formObj.rencanaKinerja || '',
@@ -6444,8 +6555,73 @@ function appendAgendaEventsDedup(newEvents) {
   });
 }
 
+function bukaModalEditAgenda(taskId) {
+  if (!requireAuthenticatedUser('Mengedit Agenda')) return;
+  const ev = calendarEventsData.find(e => String(e.id) === String(taskId));
+  if (!ev) return;
+  if (!canEditAgendaContent(ev)) {
+    showToast('Hanya Admin, Ketua Tim terkait, atau Anggota Tim sesuai email pengisi agenda yang dapat mengedit agenda ini.', 'error');
+    return;
+  }
+
+  tutupSemuaModal();
+  const props = ev.extendedProps || {};
+  const editIdEl = document.getElementById('agendaEditId');
+  const titleHead = document.getElementById('modalAgendaTitle');
+  const subHead = document.getElementById('modalAgendaSubtitle');
+  const btnSub = document.getElementById('btnSimpanAgendaSubmit');
+  if (editIdEl) editIdEl.value = String(ev.id);
+  if (titleHead) titleHead.innerText = 'Edit Agenda Pekerjaan';
+  if (subHead) subHead.innerText = 'Perbarui judul, jadwal, tim, status, tautan bukti, atau link dokumentasi foto.';
+  if (btnSub) btnSub.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Agenda';
+
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v || '';
+  };
+  setVal('agendaTaskName', props.rawTitle || ev.title || '');
+  setVal('agendaStartDate', props.startDate || ev.start || getTodayDateStr());
+  const eInput = document.getElementById('agendaEndDate');
+  if (eInput) {
+    eInput.min = props.startDate || ev.start || '';
+    eInput.value = props.endDate || ev.end || props.startDate || ev.start || getTodayDateStr();
+  }
+  setVal('agendaCategory', props.category || 'Kegiatan Umum');
+  setVal('agendaStatus', props.status || 'Pending');
+  setVal('agendaRepeat', props.repeat || 'none');
+  setVal('agendaEmail', props.pic || props.createdBy || '');
+  setVal('agendaBuktiUrl', props.buktiUrl || '');
+  setVal('agendaDokumentasiUrl', props.dokumentasiUrl || '');
+
+  const isPriv = isPrivateSifat(props.sifat);
+  const canPrivRole = isSharedAgendaCreator();
+  const wrapPublik = document.getElementById('optSifatPublikWrap');
+  const radioPublik = document.querySelector('input[name="agendaSifatOption"][value="Publik"]');
+  const radioPribadi = document.querySelector('input[name="agendaSifatOption"][value="Pribadi"]');
+  const roleHint = document.getElementById('agendaSifatRoleHint');
+  const teamSelect = document.getElementById('agendaTeam');
+
+  if (wrapPublik) wrapPublik.style.display = isPriv ? (canPrivRole ? 'flex' : 'none') : 'flex';
+  if (radioPublik) {
+    radioPublik.disabled = !canPrivRole && isPriv;
+    radioPublik.checked = !isPriv;
+  }
+  if (radioPribadi) radioPribadi.checked = isPriv;
+  if (roleHint) roleHint.style.display = (!canPrivRole && isPriv) ? 'block' : 'none';
+  if (teamSelect) {
+    teamSelect.disabled = isPriv && !canPrivRole;
+    if (!selectOptionMatchingTeam(teamSelect, props.team || 'Semua Tim')) {
+      teamSelect.value = 'Semua Tim';
+    }
+  }
+
+  document.getElementById('modalAgenda').style.display = 'flex';
+}
+
 async function simpanAgenda(e) {
   e.preventDefault();
+  const editId = ((document.getElementById('agendaEditId') || {}).value || '').trim();
+  const isEditMode = Boolean(editId);
   const btn = document.getElementById('btnSimpanAgendaSubmit');
   if (btn && btn.disabled) return;
   if (btn) {
@@ -6457,7 +6633,7 @@ async function simpanAgenda(e) {
   const sifatOption = document.querySelector('input[name="agendaSifatOption"]:checked');
   let sifatVal = sifatOption ? sifatOption.value : "Pribadi";
 
-  if (!canCreateShared && !isPrivateSifat(sifatVal)) {
+  if (!isEditMode && !canCreateShared && !isPrivateSifat(sifatVal)) {
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Agenda';
@@ -6466,7 +6642,7 @@ async function simpanAgenda(e) {
     return;
   }
 
-  if (!canCreateShared) {
+  if (!isEditMode && !canCreateShared) {
     sifatVal = "Pribadi";
   }
 
@@ -6475,6 +6651,7 @@ async function simpanAgenda(e) {
   if (endDateVal < startDateVal) endDateVal = startDateVal;
 
   const formObj = {
+    taskId: editId || undefined,
     taskName: document.getElementById('agendaTaskName').value,
     emailRecipient: document.getElementById('agendaEmail').value,
     startDate: startDateVal,
@@ -6483,17 +6660,39 @@ async function simpanAgenda(e) {
     category: document.getElementById('agendaCategory').value,
     status: document.getElementById('agendaStatus').value,
     repeat: document.getElementById('agendaRepeat').value,
-    team: canCreateShared ? document.getElementById('agendaTeam').value : (currentAuthUser ? currentAuthUser.team : 'Semua Tim'),
+    team: (isEditMode || canCreateShared) ? document.getElementById('agendaTeam').value : (currentAuthUser ? currentAuthUser.team : 'Semua Tim'),
     sifat: sifatVal,
     isPrivate: isPrivateSifat(sifatVal),
-    buktiUrl: document.getElementById('agendaBuktiUrl').value.trim()
+    buktiUrl: document.getElementById('agendaBuktiUrl').value.trim(),
+    dokumentasiUrl: ((document.getElementById('agendaDokumentasiUrl') || {}).value || '').trim()
   };
 
   let success = false;
   let message = "";
 
   try {
-    if (isOnlineGasSession()) {
+    if (isEditMode) {
+      if (isOnlineGasSession()) {
+        const res = await apiPost('updateAgenda', formObj);
+        if (res && res.success) {
+          success = true;
+          message = res.message || "Agenda berhasil diperbarui!";
+          if (res.event) {
+            calendarEventsData = calendarEventsData.map(ev => String(ev.id) === String(editId) ? res.event : ev);
+          } else {
+            applyEditedAgendaLocal(editId, formObj);
+          }
+          refreshAgendaViews();
+        } else {
+          message = (res && res.message) ? res.message : "Gagal memperbarui agenda.";
+        }
+      } else {
+        applyEditedAgendaLocal(editId, formObj);
+        refreshAgendaViews();
+        success = true;
+        message = "Agenda berhasil diperbarui (Mode Demo)!";
+      }
+    } else if (isOnlineGasSession()) {
       const res = await apiPost('addAgenda', formObj);
       if (res && res.success) {
         success = true;
@@ -6513,17 +6712,14 @@ async function simpanAgenda(e) {
 
         refreshAgendaViews();
         if (getValidGoogleAccessToken()) {
-          // Login via Google SSO: sinkron otomatis agenda baru (Pribadi maupun Publik) ke Google Calendar akun ini dengan penanda sikodokId anti-duplikat
           syncEventToUserGoogleCalendar(formObj, createdTaskId).catch(() => { });
         } else if (!isPrivateSifat(formObj.sifat) && currentAuthToken !== OFFLINE_TOKEN) {
-          // Login via username/password: fallback sinkron agenda bersama lewat backend GAS di latar belakang
           apiPost('syncAgendaToGoogleCalendar', formObj).catch(() => { });
         }
       } else {
         message = (res && res.message) ? res.message : "Gagal menyimpan ke server.";
       }
     } else {
-      // Mode offline lokal
       const newId = "TASK-" + Date.now();
       const creator = currentAuthUser ? currentAuthUser.username : "guest";
       appendAgendaEventsDedup([buildLocalAgendaEvent(formObj, newId, creator)]);
@@ -6545,7 +6741,42 @@ async function simpanAgenda(e) {
   if (success) {
     tutupSemuaModal();
     document.getElementById('formAgenda').reset();
+    const editIdEl = document.getElementById('agendaEditId');
+    if (editIdEl) editIdEl.value = '';
   }
+}
+
+function applyEditedAgendaLocal(taskId, formObj) {
+  const statusVal = formObj.status || 'Pending';
+  const bgColor = statusVal === "Completed" ? "#059669" : (statusVal === "In Progress" ? "#D97706" : "#DC2626");
+  const repeatLabel = formObj.repeat === "monthly" ? "Rutin Bulanan" : (formObj.repeat === "weekly" ? "Rutin Mingguan" : "Sekali saja");
+  calendarEventsData = calendarEventsData.map(ev => {
+    if (String(ev.id) !== String(taskId)) return ev;
+    const prevProps = ev.extendedProps || {};
+    return {
+      ...ev,
+      title: formObj.taskName,
+      start: formObj.startDate,
+      end: formObj.endDate,
+      backgroundColor: bgColor,
+      extendedProps: {
+        ...prevProps,
+        rawTitle: formObj.taskName,
+        pic: formObj.emailRecipient || prevProps.pic || '',
+        category: formObj.category || prevProps.category,
+        status: statusVal,
+        progres: getDefaultProgresByStatus(statusVal),
+        repeat: formObj.repeat || 'none',
+        repeatLabel,
+        team: formObj.team || prevProps.team,
+        sifat: formObj.sifat || prevProps.sifat,
+        buktiUrl: formObj.buktiUrl !== undefined ? formObj.buktiUrl : (prevProps.buktiUrl || ''),
+        dokumentasiUrl: formObj.dokumentasiUrl !== undefined ? formObj.dokumentasiUrl : (prevProps.dokumentasiUrl || ''),
+        startDate: formObj.startDate,
+        endDate: formObj.endDate
+      }
+    };
+  });
 }
 
 // ========================================================
@@ -6562,14 +6793,17 @@ function bukaDetailAgenda(id) {
   const container = document.getElementById('detailAgendaContent');
 
   const canManage = canManageAgendaEvent(ev);
+  const canEditAny = canEditAgendaContent(ev);
+  const canDok = canSubmitAgendaDokumentasi(ev);
+  const jsEvId = escJs(ev.id);
   const sifatChip = isPrivat
     ? '<span style="background:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-lock"></i> Agenda Harian Pribadi</span>'
     : '<span style="background:#d1fae5; color:#059669; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:800;"><i class="fa-solid fa-globe"></i> Agenda Publik / Tim Kerja</span>';
 
   container.innerHTML = `
-    <div style="background: #f8fafc; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light); margin-bottom: 20px;">
+    <div style="background: #f8fafc; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light); margin-bottom: 16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <div><strong>ID:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${ev.id}</code></div>
+        <div><strong>ID:</strong> <code style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${escHtml(ev.id)}</code></div>
         <div>${sifatChip}</div>
       </div>
 
@@ -6580,7 +6814,7 @@ function bukaDetailAgenda(id) {
       <div style="margin-bottom: 8px;"><strong>PIC / Pembuat:</strong> ${escHtml(props.pic || props.createdBy || '-')}</div>
       <div style="margin-bottom: 8px;"><strong>Status Saat Ini:</strong> <strong>${escHtml(currentStatus)}</strong></div>
       
-      ${props.buktiUrl ? `
+      ${(props.buktiUrl && isSafeHttpUrl(props.buktiUrl)) ? `
         <div style="margin-top: 10px; padding: 8px 12px; background: #eff6ff; border-radius: 6px; border: 1px solid #bfdbfe;">
           <strong>Bukti Pekerjaan:</strong> 
           <a href="${escHtml(props.buktiUrl)}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; font-weight: 700; margin-left: 6px;">
@@ -6588,7 +6822,31 @@ function bukaDetailAgenda(id) {
           </a>
         </div>
       ` : ''}
+
+      ${(props.dokumentasiUrl && isSafeHttpUrl(props.dokumentasiUrl)) ? `
+        <div style="margin-top: 10px; padding: 8px 12px; background: #ecfdf5; border-radius: 6px; border: 1px solid #a7f3d0;">
+          <strong>Foto Dokumentasi (SIKODOK BURIK):</strong> 
+          <a href="${escHtml(props.dokumentasiUrl)}" target="_blank" rel="noopener noreferrer" style="color: #047857; font-weight: 700; margin-left: 6px;">
+            <i class="fa-solid fa-camera-retro"></i> Buka Foto Dokumentasi
+          </a>
+        </div>
+      ` : ''}
     </div>
+
+    ${(canEditAny || canDok) ? `
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+        ${canEditAny ? `
+          <button type="button" class="btn btn-outline" style="flex:1; justify-content:center; border-color:#bfdbfe; color:#073b8f;" onclick="bukaModalEditAgenda('${jsEvId}')">
+            <i class="fa-solid fa-pen-to-square"></i> Edit Agenda
+          </button>
+        ` : ''}
+        ${canDok ? `
+          <button type="button" class="btn btn-primary" style="flex:1; justify-content:center;" onclick="bukaModalDokumentasiAgenda('${jsEvId}')">
+            <i class="fa-solid fa-camera-retro"></i> Input Dokumentasi (SIKODOK BURIK)
+          </button>
+        ` : ''}
+      </div>
+    ` : ''}
 
     ${canManage ? `
       <div class="form-group">
@@ -6600,13 +6858,21 @@ function bukaDetailAgenda(id) {
         </select>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 24px;">
-        <button type="button" class="btn btn-rose" style="flex: 1; justify-content: center;" onclick="bukaModalKonfirmasiHapusAgenda('${String(ev.id).replace(/'/g, "\\'")}')">
+      <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button type="button" class="btn btn-rose" style="flex: 1; justify-content: center;" onclick="bukaModalKonfirmasiHapusAgenda('${jsEvId}')">
           <i class="fa-solid fa-trash-can"></i> Hapus
         </button>
-        <button type="button" class="btn btn-emerald" style="flex: 2; justify-content: center;" onclick="simpanPerubahanStatus('${String(ev.id).replace(/'/g, "\\'")}')">
+        <button type="button" class="btn btn-emerald" style="flex: 2; justify-content: center;" onclick="simpanPerubahanStatus('${jsEvId}')">
           <i class="fa-solid fa-floppy-disk"></i> Simpan Status Baru
         </button>
+      </div>
+    ` : (canEditAny ? `
+      <div class="alert-box-info" style="margin-bottom: 0;">
+        <i class="fa-solid fa-circle-info"></i>
+        <div>
+          <strong>Hak Edit &amp; Dokumentasi Aktif</strong>
+          <p>Anda dapat mengedit detail agenda dan mengisi foto dokumentasi SIKODOK BURIK di atas. Perubahan status akhir/hapus agenda tetap dikelola Admin/Ketua Tim.</p>
+        </div>
       </div>
     ` : `
       <div class="alert-box-info" style="margin-bottom: 0;">
@@ -6616,7 +6882,7 @@ function bukaDetailAgenda(id) {
           <p>${currentAuthUser ? 'Agenda bersama hanya dapat diubah atau dihapus oleh Admin atau Ketua Tim terkait.' : 'Mode Tamu (Lihat Saja): Hanya Admin atau pengelola yang dapat mengubah atau menghapus agenda.'}</p>
         </div>
       </div>
-    `}
+    `)}
   `;
 
   tutupSemuaModal();
@@ -6969,7 +7235,7 @@ function switchUserTab(tabId, evt) {
 async function muatDaftarUser() {
   const tbody = document.getElementById('tbodyUsersList');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar user...</td></tr>';
 
   let list = [];
   if (isOnlineGasSession()) {
@@ -6988,18 +7254,22 @@ async function muatDaftarUser() {
   if (countBadge) countBadge.innerText = list.length;
 
   let html = '';
-  list.forEach(u => {
+  list.forEach((u, idx) => {
     const displayName = u.fullName || u.name || u.username;
     const displayEmail = u.email || '-';
     const displayTeam = u.team || 'Semua Tim';
-    const targetKey = (u.id || u.username || '').replace(/'/g, "\\'");
-    const escapedUsername = (u.username || '').replace(/'/g, "\\'");
+    const targetKey = escJs(u.id || u.username || '');
+    const escapedUsername = escJs(u.username || '');
+    const storedPass = u.adminPasswordView
+      || u.password
+      || (isOnlineGasSession() ? '(Edit untuk atur sandi)' : (u.username === 'admin' ? 'admin1611' : 'bps1611'));
     let roleClass = 'admin';
     if (u.role === 'Kepala') roleClass = 'kepala';
     else if (u.role === 'Ketua Tim') roleClass = 'ketua';
     else if (u.role === 'Anggota Tim' || u.role === 'Pegawai') roleClass = 'anggota';
 
     const isSelf = currentAuthUser && currentAuthUser.username === u.username;
+    const statusOk = (u.status || 'Aktif') === 'Aktif';
 
     html += `
       <tr>
@@ -7008,13 +7278,26 @@ async function muatDaftarUser() {
         <td style="font-size: 12px; color: #0369a1;">${escHtml(displayEmail)}</td>
         <td><span class="role-badge-pill ${roleClass}">${escHtml(u.role)}</span></td>
         <td>${escHtml(displayTeam)}</td>
-        <td><span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> ${escHtml(u.status || 'Aktif')}</span></td>
-        <td style="text-align:center;">
-          ${!isSelf && u.username !== 'admin' ? `
-            <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${targetKey}', '${escapedUsername}')" title="Hapus User">
-              <i class="fa-solid fa-trash-can"></i>
+        <td>
+          <div class="user-pass-cell">
+            <span id="userPassMask_${idx}" data-revealed="0" data-pass="${escHtml(storedPass)}">••••••</span>
+            <button type="button" class="btn-eye-inline" style="padding:2px 6px; font-size:11px;" onclick="toggleUserRowPasswordReveal(${idx}, this)" title="Lihat / Sembunyikan Password">
+              <i class="fa-solid fa-eye"></i>
             </button>
-          ` : '<span style="font-size:11px; color:#94a3b8;">Protected</span>'}
+          </div>
+        </td>
+        <td><span style="color:${statusOk ? '#059669' : '#dc2626'}; font-weight:700;"><i class="fa-solid ${statusOk ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${escHtml(u.status || 'Aktif')}</span></td>
+        <td style="text-align:center;">
+          <div style="display:flex; gap:5px; justify-content:center;">
+            <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:11px; color:#073b8f; border-color:#bfdbfe;" onclick="bukaModalEditUser('${targetKey}')" title="Edit Akun &amp; Password">
+              <i class="fa-solid fa-pen"></i> Edit
+            </button>
+            ${!isSelf && u.username !== 'admin' ? `
+              <button type="button" class="btn btn-rose" style="padding:4px 8px; font-size:11px;" onclick="hapusUserAksi('${targetKey}', '${escapedUsername}')" title="Hapus User">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            ` : ''}
+          </div>
         </td>
       </tr>
     `;
@@ -8571,6 +8854,7 @@ function showToast(message, type = 'success') {
 }
 
 function tutupSemuaModal() {
+  stopBurikAutoSyncPolling();
   document.querySelectorAll('.modal-overlay').forEach(el => el.style.display = 'none');
 }
 
@@ -10328,7 +10612,7 @@ async function konfirmasiUploadLinkExcel() {
       stagedLinkExcelItems.forEach(it => {
         if (!hierarchyData[it.mainTab]) hierarchyData[it.mainTab] = [];
         if (!hierarchyData[it.mainTab].includes(it.subTab)) hierarchyData[it.mainTab].push(it.subTab);
-        const key = `${it.mainTab}::${it.subTab}`;
+        const key = `${it.mainTab}_${it.subTab}`;
         if (mode === 'replace') portalLinksCache[key] = [];
         if (!Array.isArray(portalLinksCache[key])) portalLinksCache[key] = [];
         const existingIdx = portalLinksCache[key].findIndex(l => (l.name || '').toLowerCase() === it.linkName.toLowerCase());
@@ -10352,5 +10636,562 @@ async function konfirmasiUploadLinkExcel() {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Proses &amp; Simpan Semua Link ke Sistem';
     }
+  }
+}
+
+// ========================================================
+// 1. TOOL DOKUMENTASI (SIKODOK BURIK) & INPUT DOKUMENTASI AGENDA
+// ========================================================
+function reloadBurikModuleIframe() {
+  const iframe = document.getElementById('burikMainIframe');
+  if (iframe) {
+    iframe.src = SIKODOK_BURIK_WEBAPP_URL + '?t=' + Date.now();
+  }
+}
+
+async function loadBurikPhotosGallery() {
+  const container = document.getElementById('burikModulePhotoList');
+  if (!container) return;
+  if (!currentAuthUser) {
+    container.innerHTML = '<div class="beranda-empty-note" style="padding:16px 10px;">Masuk terlebih dahulu untuk melihat daftar link foto tersimpan.</div>';
+    return;
+  }
+  container.innerHTML = '<div class="beranda-empty-note" style="padding:16px 10px;"><i class="fa-solid fa-spinner fa-spin"></i> Mengambil daftar foto dari SIKODOK BURIK...</div>';
+
+  if (isOnlineGasSession()) {
+    const res = await apiGet('getBurikDokumentasi');
+    if (res && res.success && Array.isArray(res.data)) {
+      if (res.data.length === 0) {
+        container.innerHTML = '<div class="beranda-empty-note" style="padding:16px 10px;">Belum ada foto tersimpan di Sheet Dokumentasi SIKODOK BURIK.</div>';
+        return;
+      }
+      container.innerHTML = res.data.slice(0, 20).map(item => `
+        <div class="burik-photo-row">
+          <div style="min-width:0; flex:1;">
+            <strong style="display:block; font-size:12.5px; color:#073b8f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(item.namaKegiatan || item.namaFoto || 'Dokumentasi')}</strong>
+            <small style="display:block; font-size:11px; color:#64748b;">${escHtml(item.tanggal || '-')} ${item.tempat ? '&bull; ' + escHtml(item.tempat) : ''}</small>
+          </div>
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            <a href="${escHtml(item.linkFoto)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs-compact" title="Buka Foto"><i class="fa-solid fa-eye"></i></a>
+            <button type="button" class="btn btn-outline btn-xs-compact" onclick="salinTeks('${escJs(item.linkFoto)}')" title="Salin Link"><i class="fa-regular fa-copy"></i></button>
+          </div>
+        </div>
+      `).join('');
+      return;
+    }
+  }
+  container.innerHTML = '<div class="beranda-empty-note" style="padding:16px 10px;">Gunakan tombol <strong>Buka SIKODOK BURIK</strong> atau input dokumentasi langsung pada Agenda.</div>';
+}
+
+let burikAutoPollTimer = null;
+let burikBaselineLinksSet = new Set();
+let burikAutoSavingInFlight = false;
+
+function toIsoDateOnlySafe(rawVal) {
+  if (!rawVal) return getTodayDateStr();
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+    const y = rawVal.getFullYear();
+    const m = String(rawVal.getMonth() + 1).padStart(2, '0');
+    const d = String(rawVal.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const s = String(rawVal).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dmy) return `${dmy[3]}-${String(dmy[2]).padStart(2, '0')}-${String(dmy[1]).padStart(2, '0')}`;
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return getTodayDateStr();
+}
+
+function stopBurikAutoSyncPolling() {
+  if (burikAutoPollTimer) {
+    clearInterval(burikAutoPollTimer);
+    burikAutoPollTimer = null;
+  }
+  burikAutoSavingInFlight = false;
+}
+
+function updateDokAutoSyncBadge(text, active) {
+  const b = document.getElementById('dokAutoSyncStatusBadge');
+  if (!b) return;
+  b.innerHTML = `<i class="fa-solid ${active ? 'fa-arrows-rotate fa-spin' : 'fa-bolt'}"></i> ${escHtml(text)}`;
+}
+
+function startBurikAutoSyncPolling(taskId, ev) {
+  stopBurikAutoSyncPolling();
+  if (!isOnlineGasSession()) return;
+  const props = (ev && ev.extendedProps) || {};
+  const agendaTitle = String(props.rawTitle || (ev && ev.title) || '').trim().toLowerCase();
+  const agendaDate = toIsoDateOnlySafe(props.startDate || (ev && ev.start));
+
+  burikAutoPollTimer = setInterval(async () => {
+    const modalDok = document.getElementById('modalAgendaDokumentasi');
+    if (!modalDok || modalDok.style.display !== 'flex') {
+      stopBurikAutoSyncPolling();
+      return;
+    }
+    const activeTaskId = ((document.getElementById('dokAgendaTaskId') || {}).value || '').trim();
+    if (!activeTaskId || String(activeTaskId) !== String(taskId) || burikAutoSavingInFlight) return;
+
+    try {
+      const res = await apiGet('getBurikDokumentasi', { query: '' });
+      if (!res || !res.success || !Array.isArray(res.data) || res.data.length === 0) return;
+
+      // Cari foto baru yang muncul setelah modal dokumentasi dibuka
+      const newItems = res.data.filter(it => it && it.linkFoto && !burikBaselineLinksSet.has(String(it.linkFoto).trim()));
+      if (newItems.length === 0) return;
+
+      // Prioritaskan foto dengan nama kegiatan / tanggal yang sesuai, atau foto terbaru
+      const preferred = newItems.find(it =>
+        (agendaTitle && String(it.namaKegiatan || '').toLowerCase().includes(agendaTitle)) ||
+        (agendaDate && String(it.tanggal || '').includes(agendaDate))
+      ) || newItems[0];
+
+      newItems.forEach(it => burikBaselineLinksSet.add(String(it.linkFoto).trim()));
+      const newUrl = String(preferred.linkFoto || '').trim();
+      if (newUrl && isSafeHttpUrl(newUrl)) {
+        burikAutoSavingInFlight = true;
+        updateDokAutoSyncBadge('Menyimpan Link Otomatis...', true);
+        await pilihDanSimpanFotoBurik(newUrl);
+        updateDokAutoSyncBadge('Tersimpan Otomatis', false);
+        await fetchBurikPhotosForAgendaModal();
+        burikAutoSavingInFlight = false;
+      }
+    } catch (errPoll) {
+      burikAutoSavingInFlight = false;
+    }
+  }, 4500);
+}
+
+function bukaModalDokumentasiAgenda(taskId) {
+  if (!requireAuthenticatedUser('Input Dokumentasi Kegiatan')) return;
+  const ev = calendarEventsData.find(e => String(e.id) === String(taskId));
+  if (!ev) return;
+  if (!canSubmitAgendaDokumentasi(ev)) {
+    showToast('Agenda Pribadi hanya dapat diisi dokumentasinya oleh pembuatnya.', 'error');
+    return;
+  }
+
+  tutupSemuaModal();
+  const props = ev.extendedProps || {};
+  const agendaDateIso = toIsoDateOnlySafe(props.startDate || ev.start);
+  const agendaTitleStr = String(props.rawTitle || ev.title || '');
+  document.getElementById('dokAgendaTaskId').value = String(ev.id);
+  const metaEl = document.getElementById('dokModalAgendaMeta');
+  if (metaEl) {
+    metaEl.innerText = `${agendaTitleStr} (${formatAgendaDateRange(ev)} · ${props.team || 'Satker'})`;
+  }
+
+  const curUrl = (props.dokumentasiUrl && isSafeHttpUrl(props.dokumentasiUrl)) ? props.dokumentasiUrl : '';
+  const urlInp = document.getElementById('dokFotoUrlInput');
+  if (urlInp) urlInp.value = curUrl;
+  renderDokLinkPreviewNote(curUrl);
+  updateDokAutoSyncBadge('Auto-Sync Aktif', false);
+
+  const qs = new URLSearchParams({
+    agendaId: String(ev.id),
+    namaKegiatan: agendaTitleStr,
+    tanggal: agendaDateIso,
+    date: agendaDateIso
+  }).toString();
+  const burikUrl = `${SIKODOK_BURIK_WEBAPP_URL}?${qs}`;
+  const iframe = document.getElementById('dokBurikModalIframe');
+  const tabBtn = document.getElementById('dokOpenBurikTabBtn');
+  if (iframe) {
+    iframe.onload = function() {
+      try {
+        if (iframe.contentWindow) {
+          iframe.contentWindow.postMessage({
+            type: 'SIKODOK_BURIK_PREFILL',
+            agendaId: String(ev.id),
+            namaKegiatan: agendaTitleStr,
+            tanggal: agendaDateIso
+          }, '*');
+        }
+      } catch (eFrame) {}
+    };
+    iframe.src = burikUrl;
+  }
+  if (tabBtn) tabBtn.href = burikUrl;
+
+  document.getElementById('modalAgendaDokumentasi').style.display = 'flex';
+  burikBaselineLinksSet = new Set();
+  fetchBurikPhotosForAgendaModal({ captureBaseline: true });
+  startBurikAutoSyncPolling(String(ev.id), ev);
+}
+
+function renderDokLinkPreviewNote(urlVal) {
+  const prev = document.getElementById('dokCurrentLinkPreview');
+  if (!prev) return;
+  if (urlVal && isSafeHttpUrl(urlVal)) {
+    prev.innerHTML = `<span style="color:#059669; font-weight:700;"><i class="fa-solid fa-circle-check"></i> Tautan aktif:</span> <a href="${escHtml(urlVal)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; font-weight:700;">Buka Foto Dokumentasi &nearr;</a>`;
+  } else {
+    prev.innerHTML = `<span style="color:#64748b;">Belum ada foto dokumentasi tertaut pada agenda ini.</span>`;
+  }
+}
+
+async function fetchBurikPhotosForAgendaModal(opts = {}) {
+  const box = document.getElementById('dokModalBurikPhotosList');
+  if (!box) return;
+  const taskId = ((document.getElementById('dokAgendaTaskId') || {}).value || '').trim();
+  const ev = calendarEventsData.find(e => String(e.id) === String(taskId));
+  const titleHint = ev ? String((ev.extendedProps && ev.extendedProps.rawTitle) || ev.title || '').trim() : '';
+
+  box.innerHTML = '<div class="beranda-empty-note" style="padding:14px 10px;"><i class="fa-solid fa-spinner fa-spin"></i> Mengambil daftar foto terbaru...</div>';
+
+  if (isOnlineGasSession()) {
+    let res = await apiGet('getBurikDokumentasi', { query: '' });
+    if (res && res.success && Array.isArray(res.data)) {
+      if (opts && opts.captureBaseline) {
+        res.data.forEach(it => {
+          if (it && it.linkFoto) burikBaselineLinksSet.add(String(it.linkFoto).trim());
+        });
+      }
+      if (res.data.length === 0) {
+        box.innerHTML = '<div class="beranda-empty-note" style="padding:14px 10px;">Belum ada foto di SIKODOK BURIK. Unggah foto di panel sebelah kiri lalu klik <strong>Ambil Foto Terbaru</strong>.</div>';
+        return;
+      }
+      const lowerHint = titleHint.toLowerCase();
+      const sorted = [...res.data].sort((a, b) => {
+        const aMatch = lowerHint && String(a.namaKegiatan || '').toLowerCase().includes(lowerHint) ? 0 : 1;
+        const bMatch = lowerHint && String(b.namaKegiatan || '').toLowerCase().includes(lowerHint) ? 0 : 1;
+        return aMatch - bMatch;
+      });
+      box.innerHTML = sorted.slice(0, 15).map(it => `
+        <div class="burik-photo-row">
+          <div style="min-width:0; flex:1;">
+            <strong style="display:block; font-size:12px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(it.namaKegiatan || it.namaFoto || 'Foto')}</strong>
+            <small style="display:block; font-size:10.5px; color:#64748b;">${escHtml(it.tanggal || '-')} ${it.namaFoto ? '&bull; ' + escHtml(it.namaFoto) : ''}</small>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <a href="${escHtml(it.linkFoto)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs-compact" title="Lihat Foto"><i class="fa-solid fa-eye"></i></a>
+            <button type="button" class="btn btn-emerald btn-xs-compact" onclick="pilihDanSimpanFotoBurik('${escJs(it.linkFoto)}')" title="Simpan ke Agenda">
+              <i class="fa-solid fa-check"></i> Pilih
+            </button>
+          </div>
+        </div>
+      `).join('');
+      return;
+    }
+  }
+  box.innerHTML = '<div class="beranda-empty-note" style="padding:14px 10px;">Unggah foto di kiri (link akan terisi otomatis) atau tempel Link Drive di kolom atas lalu klik <strong>Simpan Link</strong>.</div>';
+}
+
+async function pilihDanSimpanFotoBurik(photoUrl) {
+  const inp = document.getElementById('dokFotoUrlInput');
+  if (inp) inp.value = photoUrl;
+  await simpanDokumentasiAgendaManual();
+}
+
+async function simpanDokumentasiAgendaManual() {
+  const taskId = ((document.getElementById('dokAgendaTaskId') || {}).value || '').trim();
+  const urlVal = ((document.getElementById('dokFotoUrlInput') || {}).value || '').trim();
+  if (!taskId) return;
+  if (!urlVal || !isSafeHttpUrl(urlVal)) {
+    showToast('Masukkan tautan foto Google Drive yang valid (diawali https://).', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnSimpanDokUrlAgenda');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  }
+
+  let success = false;
+  let message = '';
+  try {
+    if (isOnlineGasSession()) {
+      const res = await apiPost('updateDokumentasiUrl', { taskId, dokumentasiUrl: urlVal });
+      if (res && res.success) {
+        success = true;
+        message = res.message || 'Link foto dokumentasi berhasil disimpan ke agenda!';
+        if (res.event) {
+          calendarEventsData = calendarEventsData.map(ev => String(ev.id) === String(taskId) ? res.event : ev);
+        }
+      } else {
+        message = (res && res.message) || 'Gagal menyimpan link foto dokumentasi.';
+      }
+    } else {
+      success = true;
+      message = 'Link foto dokumentasi ditautkan ke agenda (Mode Demo)!';
+    }
+
+    if (success) {
+      calendarEventsData.forEach(ev => {
+        if (String(ev.id) === String(taskId)) {
+          if (!ev.extendedProps) ev.extendedProps = {};
+          ev.extendedProps.dokumentasiUrl = urlVal;
+          if (!ev.extendedProps.buktiUrl) ev.extendedProps.buktiUrl = urlVal;
+        }
+      });
+      renderDokLinkPreviewNote(urlVal);
+      refreshAgendaViews();
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Link';
+    }
+  }
+  showToast(message, success ? 'success' : 'error');
+}
+
+// Auto-capture hasil submit dari iframe SIKODOK BURIK (postMessage)
+window.addEventListener('message', (event) => {
+  const d = event && event.data;
+  if (!d || d.type !== 'SIKODOK_BURIK_SAVED') return;
+  const url = String(d.latestUrl || '').trim();
+  if (!url || !isSafeHttpUrl(url)) return;
+
+  burikBaselineLinksSet.add(url);
+  const modalDok = document.getElementById('modalAgendaDokumentasi');
+  if (modalDok && modalDok.style.display === 'flex') {
+    const inp = document.getElementById('dokFotoUrlInput');
+    if (inp) inp.value = url;
+    updateDokAutoSyncBadge('Tersimpan Otomatis', false);
+    simpanDokumentasiAgendaManual();
+  } else {
+    showToast('Foto SIKODOK BURIK berhasil diunggah! Link disiapkan.', 'success');
+    loadBurikPhotosGallery();
+  }
+});
+
+// ========================================================
+// 2. MANAJEMEN USER (EDIT AKUN ADMIN, LIHAT PASSWORD, & UBAH PASSWORD MANDIRI)
+// ========================================================
+function generateRandomUserPass(inputId) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let out = 'Bps';
+  for (let i = 0; i < 6; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+  const el = document.getElementById(inputId);
+  if (el) {
+    el.value = out;
+    el.type = 'text';
+  }
+}
+
+function toggleUserRowPasswordReveal(idx, btn) {
+  const span = document.getElementById(`userPassMask_${idx}`);
+  if (!span) return;
+  const revealed = span.getAttribute('data-revealed') === '1';
+  const raw = span.getAttribute('data-pass') || '-';
+  if (revealed) {
+    span.innerText = '••••••';
+    span.setAttribute('data-revealed', '0');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-eye"></i>';
+  } else {
+    span.innerText = raw || '(tidak diset)';
+    span.setAttribute('data-revealed', '1');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+  }
+}
+
+function bukaModalEditUser(userKey) {
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') {
+    showToast('Hanya Administrator yang dapat mengedit akun pengguna.', 'error');
+    return;
+  }
+  const u = usersListData.find(it => String(it.id || '') === String(userKey) || String(it.username || '') === String(userKey));
+  if (!u) {
+    showToast('Data user tidak ditemukan.', 'warning');
+    return;
+  }
+
+  tutupSemuaModal();
+  const teamSel = document.getElementById('editUserTeam');
+  if (teamSel) {
+    const teamOpts = ['Semua Tim', ...teamsListData.map(t => t.name)];
+    const uniqueOpts = Array.from(new Set(teamOpts.filter(Boolean)));
+    teamSel.innerHTML = uniqueOpts.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join('');
+  }
+
+  const isSelf = String(u.id || '') === String(currentAuthUser.id || '') || String(u.username).toLowerCase() === String(currentAuthUser.username).toLowerCase();
+  document.getElementById('editUserId').value = u.id || u.username || '';
+  document.getElementById('editUserOriginalUsername').value = u.username || '';
+  document.getElementById('editUserUsername').value = u.username || '';
+  document.getElementById('editUserFullName').value = u.fullName || u.name || '';
+  document.getElementById('editUserEmail').value = u.email || '';
+  document.getElementById('editUserRole').value = u.role || 'Anggota Tim';
+  document.getElementById('editUserRole').disabled = isSelf;
+  document.getElementById('editUserStatus').value = u.status || 'Aktif';
+  document.getElementById('editUserStatus').disabled = isSelf;
+  if (teamSel && !selectOptionMatchingTeam(teamSel, u.team || 'Semua Tim')) {
+    teamSel.value = 'Semua Tim';
+  }
+  const passInp = document.getElementById('editUserPassword');
+  if (passInp) {
+    passInp.value = '';
+    passInp.type = 'password';
+  }
+  const sub = document.getElementById('editUserSubtitle');
+  if (sub) {
+    sub.innerText = isSelf
+      ? `Mengedit akun Administrator aktif (${u.username}).`
+      : `Perbarui profil, peran, tim, atau password baru untuk ${u.username}.`;
+  }
+  document.getElementById('modalEditUser').style.display = 'flex';
+}
+
+async function simpanEditUser(e) {
+  e.preventDefault();
+  if (!currentAuthUser || currentAuthUser.role !== 'Admin') return;
+
+  const userId = document.getElementById('editUserId').value.trim();
+  const originalUsername = document.getElementById('editUserOriginalUsername').value.trim();
+  const username = document.getElementById('editUserUsername').value.trim();
+  const fullName = document.getElementById('editUserFullName').value.trim();
+  const email = document.getElementById('editUserEmail').value.trim();
+  const role = document.getElementById('editUserRole').value;
+  const team = document.getElementById('editUserTeam').value;
+  const status = document.getElementById('editUserStatus').value;
+  const newPassword = (document.getElementById('editUserPassword').value || '').trim();
+
+  if (newPassword && newPassword.length < 6) {
+    showToast('Password baru minimal 6 karakter.', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnSimpanEditUser');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  let success = false;
+  let message = '';
+  try {
+    if (isOnlineGasSession()) {
+      const payload = { userId, originalUsername, username, fullName, name: fullName, email, role, team, status };
+      if (newPassword) payload.newPassword = newPassword;
+      const res = await apiPost('updateUser', payload);
+      if (res && res.success) {
+        success = true;
+        message = res.message || 'Akun berhasil diperbarui!';
+        if (Array.isArray(res.data)) usersListData = res.data;
+        if (String(originalUsername).toLowerCase() === String(currentAuthUser.username).toLowerCase()) {
+          currentAuthUser.username = username;
+          currentAuthUser.fullName = fullName;
+          currentAuthUser.name = fullName;
+          currentAuthUser.email = email;
+          currentAuthUser.team = team;
+          try {
+            localStorage.setItem(AUTH_USER_KEY, JSON.stringify(currentAuthUser));
+          } catch (eLs) { }
+          applyUserPermissions();
+        }
+        await muatDaftarUser();
+      } else {
+        message = (res && res.message) || 'Gagal memperbarui akun.';
+      }
+    } else {
+      usersListData = usersListData.map(it => {
+        if (String(it.id || '') !== String(userId) && String(it.username || '') !== String(originalUsername)) return it;
+        return {
+          ...it,
+          username,
+          fullName,
+          name: fullName,
+          email,
+          role,
+          team,
+          status,
+          adminPasswordView: newPassword || it.adminPasswordView || (it.username === 'admin' ? 'admin1611' : 'bps1611')
+        };
+      });
+      if (String(originalUsername).toLowerCase() === String(currentAuthUser.username).toLowerCase()) {
+        currentAuthUser.username = username;
+        currentAuthUser.fullName = fullName;
+        currentAuthUser.email = email;
+        currentAuthUser.team = team;
+        applyUserPermissions();
+      }
+      await muatDaftarUser();
+      success = true;
+      message = `Akun '${fullName}' berhasil diperbarui (Mode Demo)!`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan User';
+    }
+  }
+
+  showToast(message, success ? 'success' : 'error');
+  if (success) {
+    tutupSemuaModal();
+    document.getElementById('modalUserMgmt').style.display = 'flex';
+    switchUserTab('tabDaftarUser');
+  }
+}
+
+function bukaModalUbahPassword() {
+  if (!requireAuthenticatedUser('Mengubah Password Akun')) return;
+  tutupSemuaModal();
+  const form = document.getElementById('formChangePassword');
+  if (form) form.reset();
+  const sub = document.getElementById('changePasswordUserSub');
+  if (sub) {
+    sub.innerText = `Akun aktif: ${currentAuthUser.fullName || currentAuthUser.username} (@${currentAuthUser.username})`;
+  }
+  document.getElementById('modalChangePassword').style.display = 'flex';
+}
+
+async function simpanUbahPasswordMandiri(e) {
+  e.preventDefault();
+  if (!requireAuthenticatedUser('Mengubah Password Akun')) return;
+
+  const oldPassword = (document.getElementById('cpOldPassword').value || '');
+  const newPassword = (document.getElementById('cpNewPassword').value || '');
+  const confirmPassword = (document.getElementById('cpConfirmPassword').value || '');
+
+  if (newPassword.length < 6) {
+    showToast('Password baru minimal 6 karakter.', 'warning');
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    showToast('Konfirmasi password baru tidak sama.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitChangePassword');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  let success = false;
+  let message = '';
+  try {
+    if (isOnlineGasSession()) {
+      const res = await apiPost('changePassword', { oldPassword, newPassword });
+      if (res && res.success) {
+        success = true;
+        message = res.message || 'Password Anda berhasil diperbarui!';
+      } else {
+        message = (res && res.message) || 'Gagal mengubah password.';
+      }
+    } else {
+      success = true;
+      message = 'Password Anda berhasil diperbarui (Mode Demo)!';
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-shield-check"></i> Simpan Password Baru';
+    }
+  }
+
+  showToast(message, success ? 'success' : 'error');
+  if (success) {
+    document.getElementById('formChangePassword').reset();
+    tutupSemuaModal();
   }
 }
