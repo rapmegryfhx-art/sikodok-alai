@@ -1075,7 +1075,9 @@
                 <div class="search-filter-bar" style="flex-wrap: wrap;">
                   <div class="input-search-group">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input type="text" id="inputSearchCapaian" placeholder="Cari kegiatan, rencana kinerja, pegawai..."
+                    <input type="search" id="inputSearchCapaian" name="sikodok_search_capaian" autocomplete="off"
+                      autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                      placeholder="Cari kegiatan, rencana kinerja, pegawai..."
                       oninput="debouncedRenderCapaian()">
                   </div>
 
@@ -1350,7 +1352,9 @@
               <div class="search-filter-bar">
                 <div class="input-search-group">
                   <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                  <input type="text" id="inputSearchAgenda" placeholder="Cari nama agenda, PIC, tim..."
+                  <input type="search" id="inputSearchAgenda" name="sikodok_search_agenda" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                    placeholder="Cari nama agenda, PIC, tim..."
                     oninput="debouncedRenderDaftarAgenda()">
                 </div>
 
@@ -1428,8 +1432,12 @@
               <div class="category-header-actions">
                 <div class="portal-search-box">
                   <i class="fa-solid fa-magnifying-glass"></i>
-                  <input type="text" id="inputSearchLink" placeholder="Cari nama aplikasi atau link..."
-                    oninput="debouncedFilterPortalCards()">
+                  <input type="search" id="inputSearchLink" name="sikodok_search_link" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                    placeholder="Cari nama aplikasi atau link..."
+                    oninput="syncPortalSearchClearBtn(); debouncedFilterPortalCards()">
+                  <button type="button" class="btn-clear-search" id="btnClearPortalSearch"
+                    onclick="clearPortalSearchFilter()" title="Hapus pencarian" style="display: none;">&times;</button>
                 </div>
 
                 <!-- View Mode Toggle: Thumbnail / List -->
@@ -1501,7 +1509,9 @@
               <div class="category-header-actions">
                 <div class="portal-search-box">
                   <i class="fa-solid fa-magnifying-glass"></i>
-                  <input type="text" id="inputSearchInnovation" placeholder="Cari nama inovasi atau penggagas..."
+                  <input type="search" id="inputSearchInnovation" name="sikodok_search_innovation" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                    placeholder="Cari nama inovasi atau penggagas..."
                     oninput="debouncedFilterInnovationCards()">
                 </div>
 
@@ -1939,7 +1949,8 @@
                 <div class="sandi-card-body">
                   <div class="form-row-2" style="margin-bottom: 12px;">
                     <div class="form-group" style="margin-bottom: 0;">
-                      <input type="text" id="sandiHistorySearchInput"
+                      <input type="search" id="sandiHistorySearchInput" name="sikodok_search_sandi" autocomplete="off"
+                        autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
                         placeholder="Cari jenis surat, nomor, perihal, tujuan, penandatangan, atau ID..."
                         oninput="sandiRenderHistoryTable()">
                     </div>
@@ -2704,7 +2715,7 @@
 
       <!-- TAB 1: TAMBAH LINK -->
       <div class="panel-tab-content active" id="tabTambahLink">
-        <form id="formTambahLink" onsubmit="simpanLinkAplikasi(event)">
+        <form id="formTambahLink" autocomplete="off" onsubmit="simpanLinkAplikasi(event)">
           <div class="form-row-2">
             <div class="form-group">
               <label>Kategori / Tab Utama *</label>
@@ -2739,11 +2750,11 @@
             </div>
             <div class="form-group">
               <label>Username (Opsional)</label>
-              <input type="text" id="linkUsername" placeholder="User login">
+              <input type="text" id="linkUsername" name="portal_link_user_opt" autocomplete="off" data-lpignore="true" placeholder="User login">
             </div>
             <div class="form-group">
               <label>Password (Opsional)</label>
-              <input type="text" id="linkPassword" placeholder="Kata sandi">
+              <input type="text" id="linkPassword" name="portal_link_pass_opt" autocomplete="off" data-lpignore="true" placeholder="Kata sandi">
             </div>
           </div>
 
@@ -3659,7 +3670,9 @@
           </div>
           <div class="portal-search-box" style="min-width: 240px;">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="inputSearchPegawaiMgmt" placeholder="Cari nama, NIP, jabatan, golongan..."
+            <input type="search" id="inputSearchPegawaiMgmt" name="sikodok_search_pegawai" autocomplete="off"
+              autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+              placeholder="Cari nama, NIP, jabatan, golongan..."
               oninput="renderAdminPegawaiTable()">
           </div>
         </div>

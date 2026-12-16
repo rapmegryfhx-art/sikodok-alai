@@ -1467,9 +1467,55 @@ async function resetHeroSlidesAction() {
   }
 }
 
+const SEARCH_FIELD_IDS = [
+  'inputSearchLink',
+  'inputSearchCapaian',
+  'inputSearchAgenda',
+  'inputSearchInnovation',
+  'sandiHistorySearchInput',
+  'inputSearchPegawaiMgmt'
+];
+
+function scrubChromeSearchAutofill() {
+  SEARCH_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.dataset.userTyped !== '1' && el.value) {
+      el.value = '';
+    }
+  });
+  syncPortalSearchClearBtn();
+}
+
+function initSearchAutofillProtection() {
+  SEARCH_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.autofillGuardBound === '1') return;
+    el.dataset.autofillGuardBound = '1';
+    el.addEventListener('keydown', () => { el.dataset.userTyped = '1'; });
+    el.addEventListener('paste', () => { el.dataset.userTyped = '1'; });
+    el.addEventListener('input', (evt) => {
+      if (evt && evt.inputType) {
+        el.dataset.userTyped = '1';
+      } else if (el.dataset.userTyped !== '1' && el.value) {
+        // Browser autofill sering memicu event input tanpa inputType
+        el.value = '';
+        if (id === 'inputSearchLink') {
+          syncPortalSearchClearBtn();
+          loadLinksForActiveSubTab();
+        }
+      }
+    });
+  });
+  scrubChromeSearchAutofill();
+  setTimeout(scrubChromeSearchAutofill, 350);
+  setTimeout(scrubChromeSearchAutofill, 1200);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSidebarAutoHide();
   initHeroMascotSlideshow();
+  initSearchAutofillProtection();
   checkAuthSession();
 
   // Setup Keyboard Shortcut ESC untuk tutup modal (hanya jika sudah login)
@@ -2748,6 +2794,7 @@ function switchMainModule(moduleName) {
     const tabCount = Object.keys(hierarchyData || {}).length;
     if (subMenuBadge) subMenuBadge.innerText = `${tabCount} Kelompok`;
     if (subLinkGroup) subLinkGroup.style.display = 'flex';
+    scrubChromeSearchAutofill();
     syncSidebarDirectoryLinks();
     updateViewModeToggleUI('link');
 
@@ -6075,6 +6122,26 @@ async function loadLinksForActiveSubTab() {
   renderPortalCards(links);
 }
 
+function syncPortalSearchClearBtn() {
+  const searchInput = document.getElementById('inputSearchLink');
+  const clearBtn = document.getElementById('btnClearPortalSearch');
+  if (clearBtn && searchInput) {
+    clearBtn.style.display = String(searchInput.value || '').trim() ? 'inline-flex' : 'none';
+  }
+}
+
+function clearPortalSearchFilter(skipReload) {
+  const searchInput = document.getElementById('inputSearchLink');
+  if (searchInput) {
+    searchInput.value = '';
+    searchInput.dataset.userTyped = '';
+  }
+  syncPortalSearchClearBtn();
+  if (!skipReload) {
+    loadLinksForActiveSubTab();
+  }
+}
+
 function renderPortalCards(links) {
   const container = document.getElementById('portalGridContainer');
   if (!container) return;
@@ -6084,8 +6151,14 @@ function renderPortalCards(links) {
   container.className = isListMode ? 'portal-list-container' : 'portal-grid-container';
 
   const searchInput = document.getElementById('inputSearchLink');
+  if (searchInput && searchInput.dataset.userTyped !== '1' && searchInput.value) {
+    // Lindungi dari autofill username/browser saat pindah tab
+    searchInput.value = '';
+  }
+  syncPortalSearchClearBtn();
   const search = (searchInput ? searchInput.value : '').toLowerCase().trim();
 
+  const totalInSubTab = Array.isArray(links) ? links.length : 0;
   let filtered = links || [];
   if (search) {
     filtered = filtered.filter(l =>
@@ -6104,14 +6177,27 @@ function renderPortalCards(links) {
 
   if (!filtered || filtered.length === 0) {
     container.className = 'portal-grid-container';
-    container.innerHTML = `
-      <div class="empty-state" style="grid-column: 1 / -1;">
-        <i class="fa-regular fa-folder-open"></i>
-        <h4>Belum ada link di ${escHtml(currentActiveSubTab || 'kategori ini')}</h4>
-        <p>${canModify ? 'Klik tombol di bawah untuk mendaftarkan tautan aplikasi kerja.' : 'Belum ada aplikasi yang didaftarkan oleh Admin / Ketua Tim.'}</p>
-        ${canModify ? '<button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()">+ Tambah Link Sekarang</button>' : ''}
-      </div>
-    `;
+    if (search && totalInSubTab > 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <h4>Tidak ada link yang cocok dengan filter "${escHtml(searchInput ? searchInput.value : search)}"</h4>
+          <p>Sebenarnya terdapat <strong>${totalInSubTab}</strong> link tersimpan di <strong>${escHtml(currentActiveSubTab || 'kategori ini')}</strong>, tetapi tersembunyi karena kata kunci pencarian.</p>
+          <button type="button" class="btn btn-primary" onclick="clearPortalSearchFilter()">
+            <i class="fa-solid fa-rotate-left"></i> Reset Pencarian &amp; Tampilkan Semua Link
+          </button>
+        </div>
+      `;
+    } else {
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <i class="fa-regular fa-folder-open"></i>
+          <h4>Belum ada link di ${escHtml(currentActiveSubTab || 'kategori ini')}</h4>
+          <p>${canModify ? 'Klik tombol di bawah untuk mendaftarkan tautan aplikasi kerja.' : 'Belum ada aplikasi yang didaftarkan oleh Admin / Ketua Tim.'}</p>
+          ${canModify ? '<button class="btn btn-emerald" onclick="bukaModalTambahLinkCepat()">+ Tambah Link Sekarang</button>' : ''}
+        </div>
+      `;
+    }
     return;
   }
 
@@ -7843,6 +7929,10 @@ function updateDelSubTabDropdownOptions() {
 
 async function simpanLinkAplikasi(e) {
   e.preventDefault();
+  const formEl = document.getElementById('formTambahLink');
+  const submitBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+  if (submitBtn && submitBtn.disabled) return;
+
   const formObj = {
     targetMainTab: document.getElementById('linkTargetMainTab').value,
     targetSubTab: document.getElementById('linkTargetSubTab').value,
@@ -7854,32 +7944,52 @@ async function simpanLinkAplikasi(e) {
     password: document.getElementById('linkPassword').value
   };
 
-  if (isOnlineGasSession()) {
-    const res = await apiPost('addLink', formObj);
-    if (res && res.success) {
-      showToast(res.message || 'Link berhasil disimpan!', 'success');
-      tutupSemuaModal();
-      document.getElementById('formTambahLink').reset();
-      delete portalLinksCache[`${formObj.targetMainTab}_${formObj.targetSubTab}`];
-      await loadLinksForActiveSubTab();
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+
+  try {
+    if (isOnlineGasSession()) {
+      const res = await apiPost('addLink', formObj);
+      if (res && res.success) {
+        showToast(res.message || 'Link berhasil disimpan!', 'success');
+        tutupSemuaModal();
+        if (formEl) formEl.reset();
+        clearPortalSearchFilter(true);
+        delete portalLinksCache[`${formObj.targetMainTab}_${formObj.targetSubTab}`];
+        if (formObj.targetMainTab) currentActiveMainTab = formObj.targetMainTab;
+        if (formObj.targetSubTab) currentActiveSubTab = formObj.targetSubTab;
+        renderPortalCategoryPills();
+      } else {
+        showToast((res && res.message) || 'Gagal menyimpan link.', 'error');
+      }
     } else {
-      showToast((res && res.message) || 'Gagal menyimpan link.', 'error');
+      const key = `${formObj.targetMainTab}_${formObj.targetSubTab}`;
+      if (!SAMPLE_LINKS[key]) SAMPLE_LINKS[key] = [];
+      SAMPLE_LINKS[key].push({
+        name: formObj.linkName,
+        url: formObj.url,
+        description: formObj.description,
+        access: formObj.allowedEmails || 'Umum',
+        hasUsername: Boolean(formObj.username),
+        hasPassword: Boolean(formObj.password),
+        hasCredentials: Boolean(formObj.username || formObj.password)
+      });
+      tutupSemuaModal();
+      if (formEl) formEl.reset();
+      clearPortalSearchFilter(true);
+      delete portalLinksCache[key];
+      if (formObj.targetMainTab) currentActiveMainTab = formObj.targetMainTab;
+      if (formObj.targetSubTab) currentActiveSubTab = formObj.targetSubTab;
+      renderPortalCategoryPills();
+      showToast('Link berhasil disimpan!', 'success');
     }
-  } else {
-    const key = `${formObj.targetMainTab}_${formObj.targetSubTab}`;
-    if (!SAMPLE_LINKS[key]) SAMPLE_LINKS[key] = [];
-    SAMPLE_LINKS[key].push({
-      name: formObj.linkName,
-      url: formObj.url,
-      description: formObj.description,
-      access: formObj.allowedEmails || 'Umum',
-      hasUsername: Boolean(formObj.username),
-      hasPassword: Boolean(formObj.password),
-      hasCredentials: Boolean(formObj.username || formObj.password)
-    });
-    tutupSemuaModal();
-    renderPortalCards(SAMPLE_LINKS[key]);
-    showToast('Link berhasil disimpan!', 'success');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Link Aplikasi';
+    }
   }
 }
 
