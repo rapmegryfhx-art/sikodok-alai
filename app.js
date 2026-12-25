@@ -2731,10 +2731,14 @@ function switchMainModule(moduleName) {
     sessionStorage.setItem('SIKODOK_ACTIVE_SUBVIEW', 'dashboard');
   }
 
-  // Update Top Nav Buttons & Sidebar Beranda
+  // Update Top Nav Buttons & Sidebar Beranda/Buku Saku
   document.querySelectorAll('.top-main-menu-btn').forEach(btn => btn.classList.remove('active'));
   const sideBeranda = document.getElementById('sideBtnBeranda');
   if (sideBeranda) sideBeranda.classList.remove('active');
+  const sideBukuSaku = document.getElementById('sideBtnBukuSaku');
+  if (sideBukuSaku) sideBukuSaku.classList.remove('active');
+  const accPop = document.getElementById('userAccountDropdownPopover');
+  if (accPop) accPop.classList.remove('show');
 
   const bDok = document.getElementById('topBtnDokumentasi');
   const bAgenda = document.getElementById('topBtnAgenda');
@@ -2832,6 +2836,19 @@ function switchMainModule(moduleName) {
     const view = document.getElementById('viewBeranda');
     if (view) view.classList.add('active');
     updateStatsOverview();
+  } else if (moduleName === 'bukusaku') {
+    if (sideBukuSaku) sideBukuSaku.classList.add('active');
+    if (moduleTitle) moduleTitle.innerText = 'Buku Saku Digital';
+    if (subMenuBadge) subMenuBadge.innerText = 'Panduan & SOP';
+    document.querySelectorAll('#subMenuAgendaGroup .nav-item').forEach(b => b.classList.remove('active'));
+    if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
+
+    const view = document.getElementById('viewBukuSaku');
+    if (view) view.classList.add('active');
+    const bsIframe = document.getElementById('bukuSakuMainIframe');
+    if (bsIframe && (!bsIframe.src || bsIframe.src === 'about:blank' || !bsIframe.src.includes('buku-saku.html'))) {
+      bsIframe.src = 'buku-saku.html';
+    }
   }
 }
 

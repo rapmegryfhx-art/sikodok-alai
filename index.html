@@ -256,6 +256,10 @@
         </div>
 
         <!-- Utility Menu -->
+        <button class="nav-item" id="sideBtnBukuSaku" onclick="switchMainModule('bukusaku')">
+          <i class="fa-solid fa-book-open text-gold"></i>
+          <span>Buku Saku Digital</span>
+        </button>
         <button class="nav-item" onclick="bukaModalBantuan()">
           <i class="fa-solid fa-circle-question"></i>
           <span>Bantuan</span>
@@ -428,6 +432,14 @@
                 <div>
                   <strong>Ubah Password</strong>
                   <small>Ganti kata sandi login akun Anda</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item" onclick="switchMainModule('bukusaku')">
+                <i class="fa-solid fa-book-open text-blue"></i>
+                <div>
+                  <strong>Buku Saku Digital</strong>
+                  <small>Panduan visual interaktif &amp; unduh PDF</small>
                 </div>
               </button>
 
@@ -909,9 +921,9 @@
                   <i class="fa-solid fa-lightbulb text-amber"></i>
                   <span>Innovation Pool</span>
                 </button>
-                <button type="button" onclick="bukaModalBantuan()">
+                <button type="button" onclick="switchMainModule('bukusaku')" title="Buka Buku Saku Digital SIKODOK ALAI">
                   <i class="fa-solid fa-book-open text-blue"></i>
-                  <span>Panduan Pengguna</span>
+                  <span>Buku Saku Digital</span>
                 </button>
               </div>
             </div>
@@ -2056,6 +2068,38 @@
           </div>
         </div>
 
+        <!-- VIEW 7: BUKU SAKU DIGITAL & SOP PENGGUNAAN -->
+        <div class="view-panel" id="viewBukuSaku">
+          <div class="agenda-header-banner" style="margin-bottom: 16px;">
+            <div class="agenda-header-left">
+              <div class="agenda-header-icon" style="background: #eff6ff; border-color: #bfdbfe; color: #073b8f;">
+                <i class="fa-solid fa-book-open"></i>
+              </div>
+              <div>
+                <h2 class="agenda-header-title">Buku Saku Digital &amp; SOP Penggunaan SIKODOK ALAI</h2>
+                <p class="agenda-header-subtitle">Panduan visual interaktif per modul, pembagian hak akses (RBAC), solusi kendala umum, serta dokumen resmi siap unduh.</p>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <a href="buku-saku.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Layar Penuh &nearr;
+              </a>
+              <a href="docs/Buku_Saku_Digital_SIKODOK_ALAI.pdf" download class="btn btn-emerald">
+                <i class="fa-solid fa-file-pdf"></i> Unduh Buku Saku (PDF)
+              </a>
+              <a href="docs/SOP_Penggunaan_SIKODOK_ALAI.pdf" download class="btn btn-outline">
+                <i class="fa-solid fa-file-lines"></i> Unduh SOP (PDF)
+              </a>
+            </div>
+          </div>
+
+          <div class="buku-saku-frame-card">
+            <iframe id="bukuSakuMainIframe" class="buku-saku-iframe-el"
+              src="about:blank"
+              title="Buku Saku Digital SIKODOK ALAI"></iframe>
+          </div>
+        </div>
+
       </div>
 
       <!-- ========================================================
@@ -3174,19 +3218,32 @@
       </div>
 
       <div class="modal-body">
+        <div class="bantuan-guide-banner">
+          <div>
+            <strong><i class="fa-solid fa-book-open"></i> Buku Saku Digital &amp; SOP Resmi Tersedia</strong>
+            <small>Pelajari panduan langkah demi langkah lengkap beserta tangkapan layar aplikasi terbaru.</small>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-xs-compact" onclick="tutupSemuaModal(); switchMainModule('bukusaku');">
+              <i class="fa-solid fa-book-open"></i> Buka Buku Saku Digital
+            </button>
+            <a href="docs/Buku_Saku_Digital_SIKODOK_ALAI.pdf" download class="btn btn-emerald btn-xs-compact">
+              <i class="fa-solid fa-download"></i> PDF Buku Saku
+            </a>
+            <a href="docs/SOP_Penggunaan_SIKODOK_ALAI.pdf" download class="btn btn-outline btn-xs-compact">
+              <i class="fa-solid fa-file-pdf"></i> PDF SOP
+            </a>
+          </div>
+        </div>
+
         <div style="font-size: 13.5px; line-height: 1.6; color: #334155;">
           <h4 style="color: #01281a; margin-bottom: 6px;"><i class="fa-solid fa-user-shield text-gold"></i> Pembagian
             Struktur Pengguna (RBAC)</h4>
           <ul style="padding-left: 20px; margin-bottom: 14px;">
-            <li><strong>Admin</strong>: Akses penuh sistem (manajemen user, kelola direktori link &amp; kredensial,
-              serta
-              agenda bersama). <em>Tidak</em> dapat membaca agenda harian pribadi milik pegawai lain.</li>
-            <li><strong>Ketua Tim</strong>: Dapat mengelola direktori link &amp; kredensial, serta membuat/mengelola
-              agenda bersama (Publik/Tim), namun <em>tidak bisa</em> manajemen user maupun melihat agenda pribadi
-              pegawai lain.</li>
-            <li><strong>Anggota Tim / Pegawai</strong>: Akses baca (<em>read-only</em>) direktori link tanpa melihat
-              username/password aplikasi, serta hanya dapat membuat dan mengelola Agenda Harian Pribadi milik sendiri.
-            </li>
+            <li><strong>Admin</strong>: Akses penuh sistem (manajemen user &amp; password, edit akun Admin, database pegawai KGB/AK, hero slideshow, direktori link &amp; kredensial, serta tambah/edit/hapus semua agenda).</li>
+            <li><strong>Kepala</strong>: Akses pimpinan eksekutif untuk memantau Beranda &amp; Kepegawaian, mengelola agenda bersama, Capaian Target, Transfer KIPApp, Innovation Pool, dan SANDI-AI.</li>
+            <li><strong>Ketua Tim</strong>: Mengelola direktori link &amp; kredensial, mengelola serta mengedit agenda timnya/Umum/buatannya, Capaian KIPApp, dan SANDI-AI.</li>
+            <li><strong>Anggota Tim / Pegawai</strong>: Akses baca direktori link tanpa password aplikasi, membuat Agenda Pribadi, mengedit agenda sesuai email pengisi/PIC, mengisi foto dokumentasi SIKODOK BURIK pada agenda bersama, dan memakai SANDI-AI.</li>
           </ul>
 
           <h4 style="color: #01281a; margin-bottom: 6px;"><i class="fa-solid fa-lock text-rose"></i> Agenda Harian

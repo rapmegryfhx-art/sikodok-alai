@@ -31,7 +31,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!buku-saku|docs/|assets/|app\\.js|style\\.css).*)",
       "destination": "/index.html"
     }
   ]
