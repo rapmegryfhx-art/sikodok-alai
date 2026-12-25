@@ -2731,14 +2731,22 @@ function switchMainModule(moduleName) {
     sessionStorage.setItem('SIKODOK_ACTIVE_SUBVIEW', 'dashboard');
   }
 
-  // Update Top Nav Buttons & Sidebar Beranda/Buku Saku
+  // Update Top Nav Buttons & Sidebar Beranda/Buku Saku/Video
   document.querySelectorAll('.top-main-menu-btn').forEach(btn => btn.classList.remove('active'));
   const sideBeranda = document.getElementById('sideBtnBeranda');
   if (sideBeranda) sideBeranda.classList.remove('active');
   const sideBukuSaku = document.getElementById('sideBtnBukuSaku');
   if (sideBukuSaku) sideBukuSaku.classList.remove('active');
+  const sideVideoPanduan = document.getElementById('sideBtnVideoPanduan');
+  if (sideVideoPanduan) sideVideoPanduan.classList.remove('active');
   const accPop = document.getElementById('userAccountDropdownPopover');
   if (accPop) accPop.classList.remove('show');
+  if (moduleName !== 'bukusaku') {
+    const vp = document.getElementById('videoPanduanPlayer');
+    if (vp && !vp.paused) {
+      try { vp.pause(); } catch (e) {}
+    }
+  }
 
   const bDok = document.getElementById('topBtnDokumentasi');
   const bAgenda = document.getElementById('topBtnAgenda');
@@ -2837,18 +2845,14 @@ function switchMainModule(moduleName) {
     if (view) view.classList.add('active');
     updateStatsOverview();
   } else if (moduleName === 'bukusaku') {
-    if (sideBukuSaku) sideBukuSaku.classList.add('active');
-    if (moduleTitle) moduleTitle.innerText = 'Buku Saku Digital';
-    if (subMenuBadge) subMenuBadge.innerText = 'Panduan & SOP';
+    if (moduleTitle) moduleTitle.innerText = 'Pusat Panduan & Video';
+    if (subMenuBadge) subMenuBadge.innerText = 'Buku, Video & SOP';
     document.querySelectorAll('#subMenuAgendaGroup .nav-item').forEach(b => b.classList.remove('active'));
     if (subAgendaGroup) subAgendaGroup.style.display = 'flex';
 
     const view = document.getElementById('viewBukuSaku');
     if (view) view.classList.add('active');
-    const bsIframe = document.getElementById('bukuSakuMainIframe');
-    if (bsIframe && (!bsIframe.src || bsIframe.src === 'about:blank' || !bsIframe.src.includes('buku-saku.html'))) {
-      bsIframe.src = 'buku-saku.html';
-    }
+    switchPanduanSubMode(currentPanduanSubMode || 'buku');
   }
 }
 
@@ -4341,6 +4345,58 @@ function renderNotificationList() {
   });
 
   container.innerHTML = html;
+}
+
+let currentPanduanSubMode = 'buku';
+
+function bukaBukuSakuDigital(mode) {
+  currentPanduanSubMode = (mode === 'video') ? 'video' : 'buku';
+  switchMainModule('bukusaku');
+}
+
+function switchPanduanSubMode(mode) {
+  const isVideo = (mode === 'video');
+  currentPanduanSubMode = isVideo ? 'video' : 'buku';
+
+  const bukuPanel = document.getElementById('bukuSakuModePanel');
+  const videoPanel = document.getElementById('videoPanduanModePanel');
+  const btnBuku = document.getElementById('btnModeBukuSaku');
+  const btnVideo = document.getElementById('btnModeVideoPanduan');
+  const sideBuku = document.getElementById('sideBtnBukuSaku');
+  const sideVideo = document.getElementById('sideBtnVideoPanduan');
+  const bsIframe = document.getElementById('bukuSakuMainIframe');
+  const vidPlayer = document.getElementById('videoPanduanPlayer');
+
+  if (btnBuku) btnBuku.classList.toggle('active', !isVideo);
+  if (btnVideo) btnVideo.classList.toggle('active', isVideo);
+  if (sideBuku) sideBuku.classList.toggle('active', currentActiveModule === 'bukusaku' && !isVideo);
+  if (sideVideo) sideVideo.classList.toggle('active', currentActiveModule === 'bukusaku' && isVideo);
+
+  if (bukuPanel) bukuPanel.style.display = isVideo ? 'none' : 'block';
+  if (videoPanel) videoPanel.style.display = isVideo ? 'block' : 'none';
+
+  if (isVideo) {
+    if (vidPlayer && !vidPlayer.getAttribute('src')) {
+      vidPlayer.setAttribute('src', 'docs/Video_Panduan_SIKODOK_ALAI.mp4');
+    }
+  } else {
+    if (vidPlayer && !vidPlayer.paused) {
+      try { vidPlayer.pause(); } catch (e) {}
+    }
+    if (bsIframe && (!bsIframe.src || bsIframe.src === 'about:blank' || !bsIframe.src.includes('buku-saku.html'))) {
+      bsIframe.src = 'buku-saku.html';
+    }
+  }
+}
+
+function seekVideoPanduan(seconds) {
+  const vidPlayer = document.getElementById('videoPanduanPlayer');
+  if (!vidPlayer) return;
+  try {
+    vidPlayer.currentTime = Number(seconds) || 0;
+    const p = vidPlayer.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (e) {}
 }
 
 function bukaModalBantuan() {

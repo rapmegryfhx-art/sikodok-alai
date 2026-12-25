@@ -256,9 +256,13 @@
         </div>
 
         <!-- Utility Menu -->
-        <button class="nav-item" id="sideBtnBukuSaku" onclick="switchMainModule('bukusaku')">
+        <button class="nav-item" id="sideBtnBukuSaku" onclick="bukaBukuSakuDigital('buku')">
           <i class="fa-solid fa-book-open text-gold"></i>
           <span>Buku Saku Digital</span>
+        </button>
+        <button class="nav-item" id="sideBtnVideoPanduan" onclick="bukaBukuSakuDigital('video')">
+          <i class="fa-solid fa-circle-play text-cyan"></i>
+          <span>Video Panduan</span>
         </button>
         <button class="nav-item" onclick="bukaModalBantuan()">
           <i class="fa-solid fa-circle-question"></i>
@@ -435,11 +439,19 @@
                 </div>
               </button>
 
-              <button type="button" class="account-menu-item" onclick="switchMainModule('bukusaku')">
+              <button type="button" class="account-menu-item" onclick="bukaBukuSakuDigital('buku')">
                 <i class="fa-solid fa-book-open text-blue"></i>
                 <div>
                   <strong>Buku Saku Digital</strong>
                   <small>Panduan visual interaktif &amp; unduh PDF</small>
+                </div>
+              </button>
+
+              <button type="button" class="account-menu-item" onclick="bukaBukuSakuDigital('video')">
+                <i class="fa-solid fa-circle-play text-cyan"></i>
+                <div>
+                  <strong>Video Panduan (AI Voice)</strong>
+                  <small>Tutorial video singkat bersuara AI (±3 menit)</small>
                 </div>
               </button>
 
@@ -921,9 +933,13 @@
                   <i class="fa-solid fa-lightbulb text-amber"></i>
                   <span>Innovation Pool</span>
                 </button>
-                <button type="button" onclick="switchMainModule('bukusaku')" title="Buka Buku Saku Digital SIKODOK ALAI">
+                <button type="button" onclick="bukaBukuSakuDigital('buku')" title="Buka Buku Saku Digital SIKODOK ALAI">
                   <i class="fa-solid fa-book-open text-blue"></i>
                   <span>Buku Saku Digital</span>
+                </button>
+                <button type="button" class="beranda-quick-wide" onclick="bukaBukuSakuDigital('video')" title="Tonton Video Panduan Singkat (Suara AI)">
+                  <i class="fa-solid fa-circle-play text-rose"></i>
+                  <span>Tonton Video Panduan Singkat (Suara AI)</span>
                 </button>
               </div>
             </div>
@@ -2068,35 +2084,79 @@
           </div>
         </div>
 
-        <!-- VIEW 7: BUKU SAKU DIGITAL & SOP PENGGUNAAN -->
+        <!-- VIEW 7: BUKU SAKU DIGITAL, VIDEO PANDUAN & SOP PENGGUNAAN -->
         <div class="view-panel" id="viewBukuSaku">
-          <div class="agenda-header-banner" style="margin-bottom: 16px;">
+          <div class="agenda-header-banner" style="margin-bottom: 14px;">
             <div class="agenda-header-left">
               <div class="agenda-header-icon" style="background: #eff6ff; border-color: #bfdbfe; color: #073b8f;">
                 <i class="fa-solid fa-book-open"></i>
               </div>
               <div>
-                <h2 class="agenda-header-title">Buku Saku Digital &amp; SOP Penggunaan SIKODOK ALAI</h2>
-                <p class="agenda-header-subtitle">Panduan visual interaktif per modul, pembagian hak akses (RBAC), solusi kendala umum, serta dokumen resmi siap unduh.</p>
+                <h2 class="agenda-header-title">Pusat Panduan SIKODOK ALAI (Buku Saku, Video &amp; SOP)</h2>
+                <p class="agenda-header-subtitle">Pilih bacaan Buku Saku Digital interaktif, tonton Video Panduan bersuara AI, atau unduh dokumen PDF resmi.</p>
               </div>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <a href="buku-saku.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Layar Penuh &nearr;
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Buku Saku Tab Baru &nearr;
               </a>
               <a href="docs/Buku_Saku_Digital_SIKODOK_ALAI.pdf" download class="btn btn-emerald">
-                <i class="fa-solid fa-file-pdf"></i> Unduh Buku Saku (PDF)
+                <i class="fa-solid fa-file-pdf"></i> PDF Buku Saku
               </a>
               <a href="docs/SOP_Penggunaan_SIKODOK_ALAI.pdf" download class="btn btn-outline">
-                <i class="fa-solid fa-file-lines"></i> Unduh SOP (PDF)
+                <i class="fa-solid fa-file-lines"></i> PDF SOP
+              </a>
+              <a href="docs/Video_Panduan_SIKODOK_ALAI.mp4" download class="btn btn-outline">
+                <i class="fa-solid fa-film"></i> Unduh Video (.mp4)
               </a>
             </div>
           </div>
 
-          <div class="buku-saku-frame-card">
+          <div class="panduan-mode-switcher">
+            <button type="button" class="panduan-tab-btn active" id="btnModeBukuSaku" onclick="switchPanduanSubMode('buku')">
+              <i class="fa-solid fa-book-open"></i> Buku Saku Digital Interaktif
+            </button>
+            <button type="button" class="panduan-tab-btn" id="btnModeVideoPanduan" onclick="switchPanduanSubMode('video')">
+              <i class="fa-solid fa-circle-play"></i> Video Panduan Singkat (Suara AI &bull; 03:12)
+            </button>
+          </div>
+
+          <div id="bukuSakuModePanel" class="buku-saku-frame-card">
             <iframe id="bukuSakuMainIframe" class="buku-saku-iframe-el"
               src="about:blank"
               title="Buku Saku Digital SIKODOK ALAI"></iframe>
+          </div>
+
+          <div id="videoPanduanModePanel" class="video-panduan-card" style="display: none;">
+            <div class="video-panduan-head">
+              <div>
+                <strong><i class="fa-solid fa-clapperboard"></i> Video Panduan Penggunaan SIKODOK ALAI (HD 720p &bull; Narasi Suara AI)</strong>
+                <small>Klik tombol bab di bawah pemutar untuk melompat langsung ke bagian fitur yang ingin dipelajari.</small>
+              </div>
+              <a href="docs/Video_Panduan_SIKODOK_ALAI.mp4" download class="btn btn-gold btn-xs-compact" style="background:#f59e0b; color:#0f172a; font-weight:800;">
+                <i class="fa-solid fa-download"></i> Download MP4
+              </a>
+            </div>
+            <div class="video-player-wrap">
+              <video id="videoPanduanPlayer" class="video-panduan-el" controls playsinline preload="metadata"
+                poster="assets/hero_mascot_blue.jpg"
+                src="docs/Video_Panduan_SIKODOK_ALAI.mp4">
+                Browser Anda tidak mendukung pemutaran video HTML5. Silakan unduh melalui tombol Download MP4 di atas.
+              </video>
+            </div>
+            <div class="video-chapters-bar">
+              <span class="video-chapters-label"><i class="fa-solid fa-list-ol"></i> Loncat ke Bab:</span>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(0)">00:00 Pembuka</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(16)">00:16 Login &amp; Password</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(38)">00:38 Beranda &amp; 5 Menu</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(58)">00:58 Naik Pangkat/KGB</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(76)">01:16 Tool Dokumentasi</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(96)">01:36 Agenda &amp; BURIK</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(124)">02:04 Capaian KIPApp</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(140)">02:20 Direktori Link</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(158)">02:38 Inovasi &amp; SANDI-AI</button>
+              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(178)">02:58 Buku Saku &amp; Admin</button>
+            </div>
           </div>
         </div>
 
@@ -3224,8 +3284,11 @@
             <small>Pelajari panduan langkah demi langkah lengkap beserta tangkapan layar aplikasi terbaru.</small>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-xs-compact" onclick="tutupSemuaModal(); switchMainModule('bukusaku');">
+            <button type="button" class="btn btn-primary btn-xs-compact" onclick="tutupSemuaModal(); bukaBukuSakuDigital('buku');">
               <i class="fa-solid fa-book-open"></i> Buka Buku Saku Digital
+            </button>
+            <button type="button" class="btn btn-rose btn-xs-compact" onclick="tutupSemuaModal(); bukaBukuSakuDigital('video');">
+              <i class="fa-solid fa-circle-play"></i> Tonton Video Panduan
             </button>
             <a href="docs/Buku_Saku_Digital_SIKODOK_ALAI.pdf" download class="btn btn-emerald btn-xs-compact">
               <i class="fa-solid fa-download"></i> PDF Buku Saku

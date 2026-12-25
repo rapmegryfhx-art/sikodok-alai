@@ -7054,6 +7054,131 @@ body.is-guest-mode .guest-readonly-banner {
   font-size: 12px;
 }
 
+.beranda-quick-grid button.beranda-quick-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #fff1f2 0%, #eff6ff 100%);
+  border-color: #fecdd3;
+}
+
+.panduan-mode-switcher {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.panduan-tab-btn {
+  border: 1px solid #cbdcf0;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 11px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+
+.panduan-tab-btn:hover {
+  background: #f0f7ff;
+  border-color: #60a5fa;
+}
+
+.panduan-tab-btn.active {
+  background: linear-gradient(135deg, #052f78 0%, #0a74e0 100%);
+  color: #ffffff;
+  border-color: #0753b5;
+  box-shadow: 0 6px 14px rgba(7, 83, 181, 0.22);
+}
+
+.video-panduan-card {
+  background: #ffffff;
+  border: 1px solid #cfe2f8;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(12, 75, 139, 0.08);
+}
+
+.video-panduan-head {
+  background: linear-gradient(90deg, #052f78 0%, #0753b5 60%, #0a74e0 100%);
+  color: #ffffff;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid #f59e0b;
+}
+
+.video-panduan-head strong {
+  display: block;
+  font-size: 14px;
+}
+
+.video-panduan-head small {
+  display: block;
+  font-size: 11.5px;
+  color: #dbeafe;
+}
+
+.video-player-wrap {
+  background: #0f172a;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+
+.video-panduan-el {
+  width: 100%;
+  max-width: 1020px;
+  max-height: 64vh;
+  border-radius: 10px;
+  background: #000000;
+  outline: none;
+}
+
+.video-chapters-bar {
+  padding: 12px 16px;
+  background: #f8fbff;
+  border-top: 1px solid #dbe7f5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.video-chapters-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #073b8f;
+  margin-right: 4px;
+}
+
+.video-chap-btn {
+  border: 1px solid #cbdcf0;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.video-chap-btn:hover {
+  background: #0a74e0;
+  color: #ffffff;
+  border-color: #0a74e0;
+}
+
 
 
 
