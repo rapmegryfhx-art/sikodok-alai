@@ -2106,9 +2106,12 @@
               <a href="docs/SOP_Penggunaan_SIKODOK_ALAI.pdf" download class="btn btn-outline">
                 <i class="fa-solid fa-file-lines"></i> PDF SOP
               </a>
-              <a href="docs/Video_Panduan_SIKODOK_ALAI.mp4" download class="btn btn-outline">
+              <a href="https://drive.google.com/uc?export=download&id=1D3Ya91nvXyVeiO-KPC23Ep-gZFI6sUX5" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
                 <i class="fa-solid fa-film"></i> Unduh Video (.mp4)
               </a>
+              <button type="button" onclick="bagikanVideoPanduanWA()" class="btn btn-whatsapp">
+                <i class="fa-brands fa-whatsapp"></i> Bagikan Video ke WA
+              </button>
             </div>
           </div>
 
@@ -2117,7 +2120,7 @@
               <i class="fa-solid fa-book-open"></i> Buku Saku Digital Interaktif
             </button>
             <button type="button" class="panduan-tab-btn" id="btnModeVideoPanduan" onclick="switchPanduanSubMode('video')">
-              <i class="fa-solid fa-circle-play"></i> Video Panduan Singkat (Suara AI &bull; 03:12)
+              <i class="fa-solid fa-circle-play"></i> Video Panduan Singkat (Suara AI &bull; 04:58)
             </button>
           </div>
 
@@ -2131,31 +2134,46 @@
             <div class="video-panduan-head">
               <div>
                 <strong><i class="fa-solid fa-clapperboard"></i> Video Panduan Penggunaan SIKODOK ALAI (HD 720p &bull; Narasi Suara AI)</strong>
-                <small>Klik tombol bab di bawah pemutar untuk melompat langsung ke bagian fitur yang ingin dipelajari.</small>
+                <small>Diputar aman langsung dari Google Drive (lengkap 3 adegan SANDI-AI &amp; contoh Surat Dinas Before–After). Gunakan tombol WhatsApp atau Salin Link untuk membagikan video.</small>
               </div>
-              <a href="docs/Video_Panduan_SIKODOK_ALAI.mp4" download class="btn btn-gold btn-xs-compact" style="background:#f59e0b; color:#0f172a; font-weight:800;">
-                <i class="fa-solid fa-download"></i> Download MP4
-              </a>
+              <div class="video-head-actions">
+                <button type="button" class="btn btn-xs-compact btn-whatsapp" onclick="bagikanVideoPanduanWA()" title="Kirim link video panduan langsung ke WhatsApp">
+                  <i class="fa-brands fa-whatsapp"></i> Bagikan ke WhatsApp
+                </button>
+                <button type="button" class="btn btn-xs-compact btn-drive-copy" onclick="salinLinkVideoPanduan()" title="Salin tautan Google Drive video panduan">
+                  <i class="fa-regular fa-copy"></i> Salin Link
+                </button>
+                <a href="https://drive.google.com/file/d/1D3Ya91nvXyVeiO-KPC23Ep-gZFI6sUX5/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn btn-xs-compact btn-drive-open" title="Buka video di halaman Google Drive">
+                  <i class="fa-brands fa-google-drive"></i> Buka di Drive
+                </a>
+                <a href="https://drive.google.com/uc?export=download&id=1D3Ya91nvXyVeiO-KPC23Ep-gZFI6sUX5" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-xs-compact" style="background:#f59e0b; color:#0f172a; font-weight:800;">
+                  <i class="fa-solid fa-download"></i> Download MP4
+                </a>
+              </div>
             </div>
-            <div class="video-player-wrap">
-              <video id="videoPanduanPlayer" class="video-panduan-el" controls playsinline preload="metadata"
-                poster="assets/hero_mascot_blue.jpg"
-                src="docs/Video_Panduan_SIKODOK_ALAI.mp4">
-                Browser Anda tidak mendukung pemutaran video HTML5. Silakan unduh melalui tombol Download MP4 di atas.
-              </video>
+            <div class="video-player-wrap" style="flex-direction:column; align-items:center; gap:10px;">
+              <iframe id="videoPanduanDriveFrame" class="video-drive-iframe-el"
+                src="about:blank"
+                allow="autoplay; fullscreen"
+                allowfullscreen
+                title="Video Panduan Penggunaan SIKODOK ALAI (Google Drive)"></iframe>
             </div>
             <div class="video-chapters-bar">
-              <span class="video-chapters-label"><i class="fa-solid fa-list-ol"></i> Loncat ke Bab:</span>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(0)">00:00 Pembuka</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(16)">00:16 Login &amp; Password</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(38)">00:38 Beranda &amp; 5 Menu</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(58)">00:58 Naik Pangkat/KGB</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(76)">01:16 Tool Dokumentasi</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(96)">01:36 Agenda &amp; BURIK</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(124)">02:04 Capaian KIPApp</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(140)">02:20 Direktori Link</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(158)">02:38 Inovasi &amp; SANDI-AI</button>
-              <button type="button" class="video-chap-btn" onclick="seekVideoPanduan(178)">02:58 Buku Saku &amp; Admin</button>
+              <span class="video-chapters-label"><i class="fa-solid fa-list-ol"></i> Daftar Isi Menit Video:</span>
+              <button type="button" class="video-chap-btn active" onclick="highlightVideoChapter(this, '00:00', 'Pembuka')">00:00 Pembuka</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '00:15', 'Login & Password')">00:15 Login &amp; Password</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '00:37', 'Beranda & 5 Menu')">00:37 Beranda &amp; 5 Menu</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '00:57', 'Naik Pangkat/KGB')">00:57 Naik Pangkat/KGB</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '01:15', 'Tool Dokumentasi')">01:15 Tool Dokumentasi</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '01:35', 'Agenda & BURIK')">01:35 Agenda &amp; BURIK</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '02:02', 'Capaian KIPApp')">02:02 Capaian KIPApp</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '02:18', 'Direktori Link')">02:18 Direktori Link</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '02:37', 'Innovation Pool')">02:37 Innovation Pool</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '02:57', 'SANDI-AI: Mode & Nomor')">02:57 SANDI-AI: Mode &amp; Nomor</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '03:36', 'SANDI-AI: Preview & DB')">03:36 SANDI-AI: Preview &amp; DB</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '04:03', 'SANDI-AI: Contoh Before–After')">04:03 SANDI-AI: Contoh Before–After</button>
+              <button type="button" class="video-chap-btn" onclick="highlightVideoChapter(this, '04:44', 'Buku Saku & Admin')">04:44 Buku Saku &amp; Admin</button>
+              <span id="videoChapterHint" style="width:100%; font-size:11.5px; color:#0369a1; font-weight:700; margin-top:4px;">💡 Arahkan slider waktu di pemutar Google Drive ke menit pilihan di atas untuk melihat bagian tertentu.</span>
             </div>
           </div>
         </div>

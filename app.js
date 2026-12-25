@@ -2742,10 +2742,7 @@ function switchMainModule(moduleName) {
   const accPop = document.getElementById('userAccountDropdownPopover');
   if (accPop) accPop.classList.remove('show');
   if (moduleName !== 'bukusaku') {
-    const vp = document.getElementById('videoPanduanPlayer');
-    if (vp && !vp.paused) {
-      try { vp.pause(); } catch (e) {}
-    }
+    pauseOrStopVideoPanduan();
   }
 
   const bDok = document.getElementById('topBtnDokumentasi');
@@ -4347,7 +4344,19 @@ function renderNotificationList() {
   container.innerHTML = html;
 }
 
+const VIDEO_PANDUAN_DRIVE_ID = '1D3Ya91nvXyVeiO-KPC23Ep-gZFI6sUX5';
+const VIDEO_PANDUAN_VIEW_URL = `https://drive.google.com/file/d/${VIDEO_PANDUAN_DRIVE_ID}/view?usp=sharing`;
+const VIDEO_PANDUAN_PREVIEW_URL = `https://drive.google.com/file/d/${VIDEO_PANDUAN_DRIVE_ID}/preview`;
+const VIDEO_PANDUAN_DIRECT_URL = `https://drive.google.com/uc?export=download&id=${VIDEO_PANDUAN_DRIVE_ID}`;
+
 let currentPanduanSubMode = 'buku';
+
+function pauseOrStopVideoPanduan() {
+  const driveFrame = document.getElementById('videoPanduanDriveFrame');
+  if (driveFrame && driveFrame.getAttribute('src') !== 'about:blank') {
+    driveFrame.setAttribute('src', 'about:blank');
+  }
+}
 
 function bukaBukuSakuDigital(mode) {
   currentPanduanSubMode = (mode === 'video') ? 'video' : 'buku';
@@ -4365,7 +4374,7 @@ function switchPanduanSubMode(mode) {
   const sideBuku = document.getElementById('sideBtnBukuSaku');
   const sideVideo = document.getElementById('sideBtnVideoPanduan');
   const bsIframe = document.getElementById('bukuSakuMainIframe');
-  const vidPlayer = document.getElementById('videoPanduanPlayer');
+  const driveFrame = document.getElementById('videoPanduanDriveFrame');
 
   if (btnBuku) btnBuku.classList.toggle('active', !isVideo);
   if (btnVideo) btnVideo.classList.toggle('active', isVideo);
@@ -4376,27 +4385,62 @@ function switchPanduanSubMode(mode) {
   if (videoPanel) videoPanel.style.display = isVideo ? 'block' : 'none';
 
   if (isVideo) {
-    if (vidPlayer && !vidPlayer.getAttribute('src')) {
-      vidPlayer.setAttribute('src', 'docs/Video_Panduan_SIKODOK_ALAI.mp4');
+    if (driveFrame && driveFrame.getAttribute('src') !== VIDEO_PANDUAN_PREVIEW_URL) {
+      driveFrame.setAttribute('src', VIDEO_PANDUAN_PREVIEW_URL);
     }
   } else {
-    if (vidPlayer && !vidPlayer.paused) {
-      try { vidPlayer.pause(); } catch (e) {}
-    }
+    pauseOrStopVideoPanduan();
     if (bsIframe && (!bsIframe.src || bsIframe.src === 'about:blank' || !bsIframe.src.includes('buku-saku.html'))) {
       bsIframe.src = 'buku-saku.html';
     }
   }
 }
 
-function seekVideoPanduan(seconds) {
-  const vidPlayer = document.getElementById('videoPanduanPlayer');
-  if (!vidPlayer) return;
-  try {
-    vidPlayer.currentTime = Number(seconds) || 0;
-    const p = vidPlayer.play();
-    if (p && typeof p.catch === 'function') p.catch(() => {});
-  } catch (e) {}
+function highlightVideoChapter(btn, timeLabel, title) {
+  document.querySelectorAll('.video-chap-btn').forEach(el => el.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const hint = document.getElementById('videoChapterHint');
+  if (hint) {
+    hint.textContent = `📌 Bab terpilih: Menit ${timeLabel} (${title}) — geser slider waktu pada pemutar Google Drive ke ${timeLabel}.`;
+  }
+}
+
+function bagikanVideoPanduanWA() {
+  const pesan = [
+    'Halo rekan-rekan BPS! Berikut *Video Panduan Penggunaan SIKODOK ALAI* (HD 720p, Narasi Suara AI — lengkap Agenda, SIKODOK BURIK, Direktori Link, Innovation Pool & SANDI-AI):',
+    '',
+    VIDEO_PANDUAN_VIEW_URL,
+    '',
+    'Akses Portal SIKODOK ALAI:',
+    'https://sikodok-alai.vercel.app'
+  ].join('\n');
+  window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
+}
+
+function salinLinkVideoPanduan() {
+  const copyDone = () => {
+    showToast('Link video Google Drive berhasil disalin! Siap ditempel ke WhatsApp.', 'success');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(VIDEO_PANDUAN_VIEW_URL).then(copyDone).catch(() => {
+      fallbackCopyText(VIDEO_PANDUAN_VIEW_URL);
+      copyDone();
+    });
+  } else {
+    fallbackCopyText(VIDEO_PANDUAN_VIEW_URL);
+    copyDone();
+  }
+}
+
+function fallbackCopyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
 }
 
 function bukaModalBantuan() {

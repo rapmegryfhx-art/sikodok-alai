@@ -7117,6 +7117,91 @@ body.is-guest-mode .guest-readonly-banner {
   border-bottom: 2px solid #f59e0b;
 }
 
+.video-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-whatsapp {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border: 1px solid #15803d !important;
+  font-weight: 700 !important;
+}
+
+.btn-whatsapp:hover {
+  background: #15803d !important;
+}
+
+.btn-drive-copy {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  font-weight: 700 !important;
+}
+
+.btn-drive-copy:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+.btn-drive-open {
+  background: #ffffff !important;
+  color: #052f78 !important;
+  font-weight: 700 !important;
+}
+
+.video-source-bar {
+  background: #0b2447;
+  color: #dbeafe;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #1e3a8a;
+}
+
+.video-source-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #93c5fd;
+  margin-right: 4px;
+}
+
+.video-src-btn {
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.video-src-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.video-src-btn.active {
+  background: #38bdf8;
+  color: #0f172a;
+  border-color: #38bdf8;
+}
+
+.video-drive-iframe-el {
+  width: 100%;
+  max-width: 1020px;
+  aspect-ratio: 16 / 9;
+  min-height: 440px;
+  border: none;
+  border-radius: 10px;
+  background: #000000;
+}
+
 .video-panduan-head strong {
   display: block;
   font-size: 14px;
@@ -7173,7 +7258,8 @@ body.is-guest-mode .guest-readonly-banner {
   transition: all 0.15s ease;
 }
 
-.video-chap-btn:hover {
+.video-chap-btn:hover,
+.video-chap-btn.active {
   background: #0a74e0;
   color: #ffffff;
   border-color: #0a74e0;
